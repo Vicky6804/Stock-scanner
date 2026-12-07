@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 Momentum Scanner — Crypto & NSE</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title h1 { font-size: 1.5rem; font-weight: 700; }
+    .title p { color: var(--muted); font-size: 0.875rem; }
+    .controls { display: flex; align-items: center; gap: 12px; }
+    button {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .meta { color: var(--muted); font-size: 0.8rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+      gap: 24px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .panel h2 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15);
+      color: var(--blue);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+    .pos { color: var(--green); font-weight: 600; }
+    .rvol-hot { color: var(--amber); font-weight: 700; }
+    .score-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+    }
+    .signals { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .risk { color: var(--red); font-size: 0.75rem; font-weight: 600; }
+    .empty { color: var(--muted); padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <h1>⚡ 2026 Momentum Scanner (Ross Cameron Adapted)</h1>
+      <p>High Relative Volume (RVOL) • High Total Volume • Lower-Price Sweet Spot • High-Hold</p>
+    </div>
+    <div class="controls">
+      <span id="status" class="meta">Ready</span>
+      <select id="autoRefresh" onchange="setAutoRefresh()" style="background:#131a2a;color:#e2e8f0;border:1px solid #1e293b;padding:8px 10px;border-radius:8px;font-size:0.85rem;">
+        <option value="0">Auto: Off</option>
+        <option value="60000">Auto: 1m</option>
+        <option value="300000" selected>Auto: 5m</option>
+        <option value="900000">Auto: 15m</option>
+      </select>
+      <button id="scanBtn" onclick="runScan()">🔄 Scan Now</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>🪙 Top 5 Crypto (Binance Spot) <span class="badge">$0.05 – $20 | ≥$5M Vol</span></h2>
+      <div id="cryptoTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>🇮🇳 Top 5 Indian Stocks (NSE) <span class="badge">₹20 – ₹500 | ≥300k Vol</span></h2>
+      <div id="nseTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
+    </div>
+  </div>
+
+  <script>
+    function renderTable(rows, isCrypto) {
+      if (!rows || rows.length === 0) {
+        return '<div class="empty">No tickers matched strict momentum filters right now.</div>';
+      }
+      let html = `<table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Price</th>
+            <th>% Chg</th>
+            <th>RVOL</th>
+            <th>High Hold</th>
+            <th>Total Vol / Turnover</th>
+            <th>Score</th>
+          </tr>
+        </thead><tbody>`;
+      for (const r of rows) {
+        const volText = isCrypto
+          ? `$${r.turnover.toFixed(1)}M`
+          : `${(r.total_volume / 1e6).toFixed(2)}M (₹${r.turnover.toFixed(1)}Cr)`;
+        const rvolClass = r.rvol >= 5 ? 'rvol-hot' : '';
+        html += `<tr>
+          <td>
+            <strong>${r.symbol}</strong>
+            <div class="signals">${r.signals.join(' • ')}</div>
+            ${r.risk_flag ? `<div class="risk">${r.risk_flag}</div>` : ''}
+          </td>
+          <td>${r.currency}${r.price}</td>
+          <td class="pos">+${r.change_pct}%</td>
+          <td class="${rvolClass}">${r.rvol}x</td>
+          <td>${r.high_hold_pct}%</td>
+          <td>${volText}</td>
+          <td><span class="score-pill">${r.score}</span></td>
+        </tr>`;
+      }
+      html += '</tbody></table>';
+      return html;
+    }
+
+    async function runScan() {
+      const btn = document.getElementById('scanBtn');
+      const status = document.getElementById('status');
+      btn.disabled = true;
+      status.textContent = 'Scanning live markets...';
+      try {
+        const res = await fetch('/api/scan');
+        const data = await res.json();
+        document.getElementById('cryptoTable').innerHTML = renderTable(data.crypto, true);
+        document.getElementById('nseTable').innerHTML = renderTable(data.indian_stocks, false);
+        status.textContent = `Updated ${data.timestamp} (${data.elapsed_sec}s)`;
+      } catch (err) {
+        status.textContent = 'Scan failed: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    let refreshTimer = null;
+    function setAutoRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+      const ms = parseInt(document.getElementById('autoRefresh').value, 10);
+      if (ms > 0) {
+        refreshTimer = setInterval(runScan, ms);
+      }
+    }
+
+    setAutoRefresh();
+    runScan();
+  </script>
+</body>
+</html>

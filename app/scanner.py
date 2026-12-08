@@ -1,9 +1,10 @@
 """
-2026 Ross Cameron-Adapted Momentum Scanner for Crypto (Binance) & Indian Stocks (NSE).
+2026 Ross Cameron-Adapted Momentum Scanner for Crypto, Indian, and US stocks.
 """
 from __future__ import annotations
 
 import concurrent.futures
+import math
 import time
 from dataclasses import dataclass, asdict
 from typing import List, Optional, Dict, Any
@@ -33,6 +34,16 @@ NSE_UNIVERSE = [
     "BIOCON.NS", "LAURUSLABS.NS", "GRANULES.NS", "MOREPENLAB.NS", "MARKSANS.NS",
 ]
 
+# Curated liquid US common stocks. This is a watchlist, not all US listings.
+US_UNIVERSE = [
+    "SOFI", "HOOD", "NU", "AFRM", "UPST", "PYPL", "HIMS", "CLOV",
+    "RIVN", "LCID", "NIO", "LI", "XPEV", "CHPT", "EVGO", "QS",
+    "ACHR", "JOBY", "LUNR", "RKLB", "ASTS", "PL", "SOUN", "BBAI",
+    "AI", "PATH", "IONQ", "RGTI", "QUBT", "QBTS", "MARA", "RIOT",
+    "CLSK", "HUT", "IREN", "BITF", "OPEN", "SNAP", "PINS", "DKNG",
+    "GME", "AMC", "BB", "NOK", "F", "AAL", "CCL", "WBD",
+]
+
 STABLECOINS = {
     "USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT",
     "DAIUSDT", "EURUSDT", "USDEUSDT", "USD1USDT", "XUSDUSDT",
@@ -42,13 +53,13 @@ STABLECOINS = {
 @dataclass
 class ScanResult:
     symbol: str
-    market: str  # "CRYPTO" or "NSE"
+    market: str  # "CRYPTO", "NSE", or "US"
     price: float
     currency: str
     change_pct: float
     rvol: float
-    total_volume: float  # Quote volume in USD (Crypto) or Shares (NSE)
-    turnover: float      # USD (Crypto) or INR Crores (NSE)
+    total_volume: float  # Quote volume in USD (Crypto) or shares (stocks)
+    turnover: float      # USD millions (Crypto/US) or INR crores (NSE)
     day_high: float
     day_low: float
     high_hold_pct: float  # How close price is to day high (0-100%)
@@ -109,6 +120,9 @@ def scan_crypto(limit: int = 5) -> List[ScanResult]:
     resp.raise_for_status()
     tickers = resp.json()
 
+    if not isinstance(tickers, list):
+        raise ValueError("Binance returned an invalid ticker response")
+
     # Pre-filter liquid, lower-priced, green USDT pairs
     candidates = []
     for t in tickers:
@@ -125,7 +139,7 @@ def scan_crypto(limit: int = 5) -> List[ScanResult]:
             continue
 
         # Lower price ($0.05 - $20.00), min $5M 24h volume, green on day (>= 3%)
-        if 0.05 <= price <= 20.0 and qvol >= 5_000_000 and chg >= 3.0:
+        if all(math.isfinite(v) for v in (price, chg, qvol, high, low)) and 0.05 <= price <= 20.0 and qvol >= 5_000_000 and chg >= 3.0 and low <= price <= high:
             candidates.append((sym, price, chg, qvol, high, low))
 
     # Sort by % change * log-volume proxy to pick top 25 for 14-day RVOL check
@@ -139,12 +153,14 @@ def scan_crypto(limit: int = 5) -> List[ScanResult]:
             kr = requests.get(k_url, timeout=6)
             kr.raise_for_status()
             klines = kr.json()
-            if len(klines) < 3:
+            if not isinstance(klines, list) or len(klines) < 15:
                 return None
             # Exclude today's incomplete candle (last element)
             hist_qvols = [float(k[7]) for k in klines[:-1]]
-            avg_qvol = sum(hist_qvols) / len(hist_qvols) if hist_qvols else qvol
-            rvol = round(qvol / avg_qvol, 2) if avg_qvol > 0 else 1.0
+            if len(hist_qvols) < 14 or not all(math.isfinite(v) and v > 0 for v in hist_qvols):
+                return None
+            avg_qvol = sum(hist_qvols) / len(hist_qvols)
+            rvol = round(qvol / avg_qvol, 2)
 
             rng = high - low
             high_hold = round(((price - low) / rng) * 100.0, 1) if rng > 0 else 50.0
@@ -223,7 +239,7 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
     for sym in NSE_UNIVERSE:
         try:
             df = data[sym].dropna()
-            if len(df) < 5:
+            if len(df) < 15:
                 continue
 
             today = df.iloc[-1]
@@ -234,7 +250,7 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
             high = float(today["High"])
             low = float(today["Low"])
 
-            if price <= 0 or prev_close <= 0 or vol <= 0:
+            if not all(math.isfinite(v) for v in (price, prev_close, vol, high, low)) or price <= 0 or prev_close <= 0 or vol <= 0 or not low <= price <= high:
                 continue
 
             # Lower-price filter (₹20 - ₹500) & min liquidity (300k shares)
@@ -246,7 +262,9 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
                 continue
 
             avg_vol = float(df["Volume"].iloc[:-1].tail(14).mean())
-            rvol = round(vol / avg_vol, 2) if avg_vol > 0 else 1.0
+            if not math.isfinite(avg_vol) or avg_vol <= 0:
+                continue
+            rvol = round(vol / avg_vol, 2)
 
             turnover_cr = (price * vol) / 1e7  # INR Crores
             rng = high - low
@@ -301,19 +319,117 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
     return results[:limit]
 
 
+def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
+    """Rank a curated US common-stock watchlist from daily Yahoo candles."""
+    data = yf.download(
+        tickers=US_UNIVERSE,
+        period="1mo",
+        interval="1d",
+        group_by="ticker",
+        threads=True,
+        progress=False,
+        timeout=15,
+    )
+    if data is None or data.empty:
+        raise ValueError("US market data unavailable")
+
+    results: List[ScanResult] = []
+    usable_symbols = 0
+    for sym in US_UNIVERSE:
+        try:
+            df = data[sym].dropna(subset=["Close", "High", "Low", "Volume"])
+            if len(df) < 15:
+                continue
+            usable_symbols += 1
+            latest, previous = df.iloc[-1], df.iloc[-2]
+            price = float(latest["Close"])
+            prev_close = float(previous["Close"])
+            volume = float(latest["Volume"])
+            high = float(latest["High"])
+            low = float(latest["Low"])
+            if not all(math.isfinite(v) for v in (price, prev_close, volume, high, low)):
+                continue
+            if prev_close <= 0 or not low <= price <= high:
+                continue
+            if not 1.0 <= price <= 20.0 or volume < 500_000:
+                continue
+
+            change = (price / prev_close - 1.0) * 100.0
+            if change < 2.0:
+                continue
+            baseline = df["Volume"].iloc[:-1].tail(14)
+            if len(baseline) != 14 or not all(math.isfinite(float(v)) and float(v) > 0 for v in baseline):
+                continue
+            rvol = round(volume / float(baseline.mean()), 2)
+            turnover_m = price * volume / 1_000_000.0
+            high_hold = round((price - low) / (high - low) * 100.0, 1) if high > low else 50.0
+            signals = []
+            if rvol >= 5.0:
+                signals.append(f"🔥 {rvol}x RVOL (5x+)")
+            elif rvol >= 2.0:
+                signals.append(f"⚡ {rvol}x RVOL")
+            if change >= 10.0:
+                signals.append(f"🚀 +{change:.1f}% Momentum")
+            elif change >= 4.0:
+                signals.append(f"📈 +{change:.1f}% Breakout")
+            if high_hold >= 75.0:
+                signals.append("💪 Holding Near Highs")
+
+            results.append(ScanResult(
+                symbol=sym,
+                market="US",
+                price=round(price, 2),
+                currency="$",
+                change_pct=round(change, 2),
+                rvol=rvol,
+                total_volume=round(volume, 0),
+                turnover=round(turnover_m, 2),
+                day_high=round(high, 2),
+                day_low=round(low, 2),
+                high_hold_pct=high_hold,
+                float_or_mcap=f"${turnover_m:.1f}M Turnover",
+                score=_score_candidate(rvol, change, turnover_m, 2.0 <= price <= 10.0, high_hold),
+                signals=signals or ["Momentum Watch"],
+                risk_flag="⚠️ Extended (>30%)" if change > 30.0 else None,
+            ))
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+    if usable_symbols == 0:
+        raise ValueError("US market data has no usable symbols")
+    results.sort(key=lambda r: r.score, reverse=True)
+    return results[:limit]
+
+
 def run_full_scan() -> Dict[str, Any]:
     t0 = time.time()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
         f_crypto = ex.submit(scan_crypto, 5)
         f_nse = ex.submit(scan_indian_stocks, 5)
-        crypto = [r.to_dict() for r in f_crypto.result()]
-        nse = [r.to_dict() for r in f_nse.result()]
+        f_us = ex.submit(scan_us_stocks, 5)
+        errors = {}
+        try:
+            crypto = [r.to_dict() for r in f_crypto.result()]
+        except Exception:
+            crypto = []
+            errors["crypto"] = "Market data unavailable"
+        try:
+            nse = [r.to_dict() for r in f_nse.result()]
+        except Exception:
+            nse = []
+            errors["indian_stocks"] = "Market data unavailable"
+        try:
+            us = [r.to_dict() for r in f_us.result()]
+        except Exception:
+            us = []
+            errors["us_stocks"] = "Market data unavailable"
 
     return {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "elapsed_sec": round(time.time() - t0, 2),
         "crypto": crypto,
         "indian_stocks": nse,
+        "us_stocks": us,
+        "errors": errors,
     }
 
 

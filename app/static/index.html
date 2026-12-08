@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 Momentum Scanner — Crypto & NSE</title>
+  <title>2026 Momentum Scanner — Crypto, NSE & US</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -121,10 +121,18 @@
       <h2>🇮🇳 Top 5 Indian Stocks (NSE) <span class="badge">₹20 – ₹500 | ≥300k Vol</span></h2>
       <div id="nseTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
     </div>
+
+    <div class="panel">
+      <h2>🇺🇸 Top 5 US Stocks <span class="badge">$1 – $20 | ≥500k Vol</span></h2>
+      <div id="usTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
+    </div>
   </div>
 
   <script>
-    function renderTable(rows, isCrypto) {
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    }
+    function renderTable(rows, market) {
       if (!rows || rows.length === 0) {
         return '<div class="empty">No tickers matched strict momentum filters right now.</div>';
       }
@@ -141,15 +149,17 @@
           </tr>
         </thead><tbody>`;
       for (const r of rows) {
-        const volText = isCrypto
+        const volText = market === 'crypto'
           ? `$${r.turnover.toFixed(1)}M`
-          : `${(r.total_volume / 1e6).toFixed(2)}M (₹${r.turnover.toFixed(1)}Cr)`;
+          : market === 'us'
+            ? `${(r.total_volume / 1e6).toFixed(2)}M ($${r.turnover.toFixed(1)}M)`
+            : `${(r.total_volume / 1e6).toFixed(2)}M (₹${r.turnover.toFixed(1)}Cr)`;
         const rvolClass = r.rvol >= 5 ? 'rvol-hot' : '';
         html += `<tr>
           <td>
-            <strong>${r.symbol}</strong>
-            <div class="signals">${r.signals.join(' • ')}</div>
-            ${r.risk_flag ? `<div class="risk">${r.risk_flag}</div>` : ''}
+            <strong>${escapeHtml(r.symbol)}</strong>
+            <div class="signals">${r.signals.map(escapeHtml).join(' • ')}</div>
+            ${r.risk_flag ? `<div class="risk">${escapeHtml(r.risk_flag)}</div>` : ''}
           </td>
           <td>${r.currency}${r.price}</td>
           <td class="pos">+${r.change_pct}%</td>
@@ -170,10 +180,12 @@
       status.textContent = 'Scanning live markets...';
       try {
         const res = await fetch('/api/scan');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        document.getElementById('cryptoTable').innerHTML = renderTable(data.crypto, true);
-        document.getElementById('nseTable').innerHTML = renderTable(data.indian_stocks, false);
-        status.textContent = `Updated ${data.timestamp} (${data.elapsed_sec}s)`;
+        document.getElementById('cryptoTable').innerHTML = data.errors?.crypto ? '<div class="empty">Crypto market data unavailable. Try again shortly.</div>' : renderTable(data.crypto, 'crypto');
+        document.getElementById('nseTable').innerHTML = data.errors?.indian_stocks ? '<div class="empty">NSE market data unavailable. Try again shortly.</div>' : renderTable(data.indian_stocks, 'nse');
+        document.getElementById('usTable').innerHTML = data.errors?.us_stocks ? '<div class="empty">US market data unavailable. Try again shortly.</div>' : renderTable(data.us_stocks, 'us');
+        status.textContent = `Updated ${data.timestamp} (${data.elapsed_sec}s)${data.cached ? ' · cached' : ''}`;
       } catch (err) {
         status.textContent = 'Scan failed: ' + err.message;
       } finally {

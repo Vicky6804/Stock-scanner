@@ -60,7 +60,19 @@ The score is capped at 100 and weights RVOL, change, liquidity, price range, and
 
 ## Growing the project
 
-The 60-second cache is per process. For multiple workers or servers, use a shared cache and a scheduled scan job so provider traffic does not grow with worker count. Add authentication and request limits before exposing the API publicly. Before treating the score as a predictive model, record historical scan snapshots and measure forward returns, drawdown, and turnover with walk-forward validation. The current weights and universe are hand selected and have not been backtested.
+### Reliability and scaling roadmap
+
+The current design is suitable for a small dashboard. `GET /api/scan` starts a scan when its in-process 60-second cache expires, then waits for all three markets. Concurrent requests share work within one process, but each worker or server has its own cache and can make the same provider calls. A slow provider therefore delays responses, and adding web workers can multiply traffic to Binance and Yahoo Finance.
+
+Implement the following in order:
+
+1. **Separate scanning from requests.** Run scans on a schedule in one worker. Store the latest completed result, scan time, provider status, and duration in a shared store such as Redis. Let web workers serve that snapshot immediately. Keep the last successful result during a temporary provider failure and show its age and affected market clearly. Set a maximum acceptable age so old data is never presented as current.
+2. **Bound provider work.** Set explicit timeouts for every outbound call, including the NSE Yahoo download. Limit concurrent calls, add bounded retries with backoff for transient failures, and stop retrying during sustained rate limits. Reuse HTTP connections where supported. Binance currently makes up to 26 requests per scan: one ticker request and up to 25 daily-candle requests. Check provider quotas and terms before increasing scan frequency or the symbol universe.
+3. **Make failures visible.** Record per-market success, failure, duration, and last successful scan. Log exceptions with enough context to diagnose a provider failure while keeping the public API error messages safe. Add a readiness check that verifies the shared store and snapshot freshness; `/health` currently confirms only that the web process responds.
+4. **Protect the public API.** Add request limits and, if the dashboard is not meant to be public, authentication. Set deployment resource limits and run multiple stateless web workers only after scan state is shared. Keep the scheduled scanner single-owner through a job queue or distributed lock.
+5. **Validate before increasing load.** Add tests for cache expiry, overlapping requests, provider timeouts, partial-market failure, stale snapshots, and recovery. Load-test the snapshot-serving endpoint and measure response latency, provider request count, error rate, and snapshot age. Increase users or scan frequency only after those measures meet targets.
+
+Data quality needs separate validation. Crypto uses a rolling 24-hour ticker against completed daily candles, so its RVOL is not a like-for-like time window. NSE and US results use daily candles and can reflect the previous session after market close. Record historical snapshots and measure forward returns, drawdown, and turnover before treating the hand-selected scores as predictive.
 
 ## Notes
 

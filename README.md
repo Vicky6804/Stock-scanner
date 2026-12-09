@@ -80,3 +80,27 @@ Data quality needs separate validation. Crypto uses a rolling 24-hour ticker aga
 - The US universe is a curated watchlist in `app/scanner.py`, not every listed US stock. It does not verify free float, exchange listing status, or real-time premarket activity.
 - No API keys or mock data are required.
 - Local reference documents are not needed to run the application.
+
+## Two candidate profiles
+
+The dashboard selector offers custom momentum and strict intraday evidence modes.
+Stock prices must be positive and at most ₹500 (NSE) or $50 (US). Zero prices
+are invalid. The universe remains the curated watchlists, not every listing.
+Custom mode requires RVOL >= 1.5 and positive change, in addition to the existing
+market volume thresholds. It displays reported float and headlines from the last
+24 hours where available. Missing evidence is explicitly unknown.
+
+Strict mode additionally requires RVOL >= 2, change between 2% and 20%, high hold
+>= 75%, at least three five-minute regular-session bars, a latest bar no more than
+15 minutes old, price above the session VWAP estimate, a recent headline, and
+reported float below 20 million shares. These are provisional research thresholds,
+not validated trade recommendations. News presence is not sentiment or catalyst
+verification. Crypto strict results are empty until crypto intraday evidence is
+implemented. Closed stock sessions normally produce no strict candidates.
+
+Only the top five daily-ranked candidates per market are enriched to limit provider
+traffic; this can miss eligible candidates elsewhere in the universe. Daily RVOL
+is still a partial-day comparison rather than volume adjusted for time of day.
+Yahoo float/news may be missing or delayed. Spreads, order-book depth, trading halts,
+circuit limits, and execution costs are not verified. Do not interpret results as
+guaranteed trades. Live provider behavior and performance have not been validated.

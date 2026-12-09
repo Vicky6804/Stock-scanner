@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 Momentum Scanner — Crypto, NSE & US</title>
+  <title>Momentum Scanner | Market workspace</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -91,13 +91,26 @@
     .signals { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
     .risk { color: var(--red); font-size: 0.75rem; font-weight: 600; }
     .empty { color: var(--muted); padding: 24px; text-align: center; }
+    body { max-width:1600px; margin:auto; }
+    .controls { flex-wrap:wrap; }
+    select { background:var(--card); color:var(--text); border:1px solid var(--border); padding:10px; border-radius:8px; }
+    .grid { grid-template-columns:1fr; }
+    .panel { overflow-x:auto; }
+    .notice { padding:16px 20px; border:1px solid var(--border); border-left:4px solid var(--blue); background:var(--card); border-radius:10px; margin-bottom:20px; }
+    .notice.error { border-left-color:var(--red); }
+    .notice p { color:var(--muted); margin-top:6px; font-size:.9rem; }
+    .market-status { color:var(--muted); font-size:.85rem; margin-bottom:12px; }
+    .empty { padding:32px 16px; text-align:left; }
+    .empty strong { display:block; color:var(--text); margin-bottom:8px; }
+    .evidence { padding:16px; white-space:pre-wrap; color:var(--muted); font-size:.8rem; }
+    @media(max-width:650px) { body { padding:12px; } .panel { padding:12px; } .panel h2 { align-items:flex-start; flex-direction:column; gap:8px; } .title h1 { font-size:1.4rem; } }
   </style>
 </head>
 <body>
   <div class="header">
     <div class="title">
-      <h1>⚡ 2026 Momentum Scanner (Ross Cameron Adapted)</h1>
-      <p>High Relative Volume (RVOL) • High Total Volume • Lower-Price Sweet Spot • High-Hold</p>
+      <h1>Momentum Scanner</h1>
+      <p>Market workspace · Crypto, India and US · Evidence before action</p>
     </div>
     <div class="controls">
       <span id="status" class="meta">Ready</span>
@@ -111,6 +124,8 @@
     </div>
   </div>
 
+  <div id="scanSummary" class="notice" role="status" aria-live="polite"><strong>Ready to scan</strong><p>Scans use public providers. No matches and provider outages are reported separately.</p></div>
+  <div class="notice"><strong id="profileTitle">Custom momentum candidates</strong><p id="profileDescription">Positive momentum and RVOL ≥ 1.5. Float and news may be unavailable. Curated stock watchlists; daily volume is not adjusted for time of day.</p></div>
   <div class="grid">
     <div class="panel">
       <h2>🪙 Top 5 Crypto (Binance Spot) <span class="badge">$0.05 – $20 | ≥$5M Vol</span></h2>
@@ -118,12 +133,12 @@
     </div>
 
     <div class="panel">
-      <h2>🇮🇳 Top 5 Indian Stocks (NSE) <span class="badge">₹20 – ₹500 | ≥300k Vol</span></h2>
+      <h2>🇮🇳 Top 5 Indian Stocks (NSE) <span class="badge">₹0 < price ≤ ₹500 | ≥300k Vol</span></h2>
       <div id="nseTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
     </div>
 
     <div class="panel">
-      <h2>🇺🇸 Top 5 US Stocks <span class="badge">$1 – $20 | ≥500k Vol</span></h2>
+      <h2>🇺🇸 Top 5 US Stocks <span class="badge">$0 < price ≤ $50 | ≥500k Vol</span></h2>
       <div id="usTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
     </div>
   </div>
@@ -145,7 +160,7 @@
             <th>RVOL</th>
             <th>High Hold</th>
             <th>Total Vol / Turnover</th>
-            <th>Score</th>
+            <th>Score</th><th>Evidence</th>
           </tr>
         </thead><tbody>`;
       for (const r of rows) {
@@ -167,29 +182,72 @@
           <td>${r.high_hold_pct}%</td>
           <td>${volText}</td>
           <td><span class="score-pill">${r.score}</span></td>
+          <td><div class="signals">Float: ${r.float_shares ? Number(r.float_shares).toLocaleString() : 'unknown'}<br>Intraday: ${r.intraday_verified ? 'fresh / above VWAP' : 'unverified'}<br>News: ${r.news?.length ? r.news.map(n => escapeHtml(n.title || 'Untitled')).join(' · ') : 'none verified'}</div></td>
         </tr>`;
       }
       html += '</tbody></table>';
       return html;
     }
 
+    const profile = document.createElement('select');
+    profile.id = 'scanProfile';
+    profile.setAttribute('aria-label', 'Scanner profile');
+    profile.innerHTML = '<option value="custom">Custom momentum</option><option value="intraday">Strict intraday evidence</option>';
+    document.getElementById('scanBtn').before(profile);
+    let lastScan = null;
+    let scanning = false;
+    function renderScan() {
+      const selected = profile.value;
+      document.getElementById('profileTitle').textContent = selected === 'custom' ? 'Custom momentum candidates' : 'Strict intraday evidence';
+      document.getElementById('profileDescription').textContent = selected === 'custom'
+        ? 'Positive momentum and RVOL ≥ 1.5. Float and news may be unavailable. Curated stock watchlists; daily volume is not adjusted for time of day.'
+        : 'Requires fresh 5-minute bars above VWAP, RVOL ≥ 2, change 2–20%, high hold ≥ 75%, recent news and float below 20M. Closed sessions or missing evidence can produce no matches. Crypto verification is not yet supported.';
+      if (!lastScan) return;
+      const data = lastScan;
+      const rows = data.versions?.[selected] || data;
+      let total = 0;
+      for (const [key, id, market] of [['crypto','cryptoTable','crypto'],['indian_stocks','nseTable','nse'],['us_stocks','usTable','us']]) {
+        const values = rows[key] || [];
+        const error = data.errors?.[key];
+        total += values.length;
+        let content;
+        if (error) content = '<div class="empty"><strong>Provider unavailable</strong>Market data could not be fetched. Check provider access, rate limits and network settings. This is not a no-match result.</div>';
+        else if (selected === 'intraday' && key === 'crypto') content = '<div class="empty"><strong>Intraday verification unavailable</strong>Use Custom momentum for crypto research candidates.</div>';
+        else if (!values.length) content = '<div class="empty"><strong>No candidates passed this profile</strong>' + (selected === 'intraday' ? 'Fresh intraday data, float or news may be missing, the market may be closed, or filters may exclude the candidates. Try Custom momentum.' : 'No candidates passed the volume, price and momentum criteria in this watchlist.') + '</div>';
+        else content = renderTable(values, market);
+        document.getElementById(id).innerHTML = '<div class="market-status">' + (error ? 'Data unavailable' : values.length + ' candidates · ' + (data.cached ? 'cached scan' : 'completed scan')) + '</div>' + content;
+      }
+      const failed = Object.keys(data.errors || {}).length;
+      const summary = document.getElementById('scanSummary');
+      summary.className = 'notice' + (failed ? ' error' : '');
+      summary.innerHTML = '<strong>' + (failed ? failed + ' market provider(s) unavailable' : total + ' candidates in this profile') + '</strong><p>' + (failed ? 'Some market data could not be fetched. Empty results for those markets do not mean no stocks qualify.' : 'Candidates are research leads. Review freshness, news and execution conditions before trading.') + '</p>';
+      document.getElementById('status').textContent = `Last scan ${data.timestamp} · ${data.elapsed_sec}s${data.cached ? ' · cached' : ''}`;
+    }
+    profile.addEventListener('change', renderScan);
     async function runScan() {
+      if (scanning) return;
+      scanning = true;
       const btn = document.getElementById('scanBtn');
-      const status = document.getElementById('status');
       btn.disabled = true;
-      status.textContent = 'Scanning live markets...';
+      btn.textContent = 'Scanning…';
+      document.getElementById('status').textContent = 'Fetching market data and checking evidence…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90000);
       try {
-        const res = await fetch('/api/scan');
+        const res = await fetch('/api/scan', {signal:controller.signal});
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        document.getElementById('cryptoTable').innerHTML = data.errors?.crypto ? '<div class="empty">Crypto market data unavailable. Try again shortly.</div>' : renderTable(data.crypto, 'crypto');
-        document.getElementById('nseTable').innerHTML = data.errors?.indian_stocks ? '<div class="empty">NSE market data unavailable. Try again shortly.</div>' : renderTable(data.indian_stocks, 'nse');
-        document.getElementById('usTable').innerHTML = data.errors?.us_stocks ? '<div class="empty">US market data unavailable. Try again shortly.</div>' : renderTable(data.us_stocks, 'us');
-        status.textContent = `Updated ${data.timestamp} (${data.elapsed_sec}s)${data.cached ? ' · cached' : ''}`;
+        lastScan = await res.json();
+        renderScan();
       } catch (err) {
-        status.textContent = 'Scan failed: ' + err.message;
+        const summary = document.getElementById('scanSummary');
+        summary.className = 'notice error';
+        summary.textContent = err.name === 'AbortError' ? 'Scan timed out. Providers may be slow or unreachable. Try again shortly.' : 'Scan failed: ' + err.message;
+        document.getElementById('status').textContent = lastScan ? 'Showing the previous scan' : 'No scan data available';
       } finally {
+        clearTimeout(timeout);
+        scanning = false;
         btn.disabled = false;
+        btn.textContent = 'Scan Now';
       }
     }
 

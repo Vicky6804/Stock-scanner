@@ -235,6 +235,9 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
         progress=False,
     )
 
+    if data is None or data.empty or data.dropna(how="all").empty:
+        raise ValueError("NSE market data unavailable")
+
     results: List[ScanResult] = []
     for sym in NSE_UNIVERSE:
         try:
@@ -254,7 +257,7 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
                 continue
 
             # Lower-price filter (₹20 - ₹500) & min liquidity (300k shares)
-            if not (20.0 <= price <= 500.0) or vol < 300_000:
+            if not (0 < price <= 500.0) or vol < 300_000:
                 continue
 
             chg = ((price - prev_close) / prev_close) * 100.0
@@ -351,7 +354,7 @@ def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
                 continue
             if prev_close <= 0 or not low <= price <= high:
                 continue
-            if not 1.0 <= price <= 20.0 or volume < 500_000:
+            if not 0 < price <= 50.0 or volume < 500_000:
                 continue
 
             change = (price / prev_close - 1.0) * 100.0
@@ -403,9 +406,9 @@ def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
 def run_full_scan() -> Dict[str, Any]:
     t0 = time.time()
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-        f_crypto = ex.submit(scan_crypto, 5)
-        f_nse = ex.submit(scan_indian_stocks, 5)
-        f_us = ex.submit(scan_us_stocks, 5)
+        f_crypto = ex.submit(scan_crypto, 25)
+        f_nse = ex.submit(scan_indian_stocks, 25)
+        f_us = ex.submit(scan_us_stocks, 25)
         errors = {}
         try:
             crypto = [r.to_dict() for r in f_crypto.result()]
@@ -423,7 +426,7 @@ def run_full_scan() -> Dict[str, Any]:
             us = []
             errors["us_stocks"] = "Market data unavailable"
 
-    return {
+    result = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "elapsed_sec": round(time.time() - t0, 2),
         "crypto": crypto,
@@ -431,6 +434,10 @@ def run_full_scan() -> Dict[str, Any]:
         "us_stocks": us,
         "errors": errors,
     }
+
+    from app.profiles import build_versions
+    result["versions"] = build_versions(result)
+    return result
 
 
 if __name__ == "__main__":

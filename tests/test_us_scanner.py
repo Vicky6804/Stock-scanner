@@ -28,7 +28,7 @@ class USScannerTests(unittest.TestCase):
                 scanner.scan_us_stocks()
 
     def test_us_failure_does_not_hide_other_markets(self):
-        with patch.object(scanner, "scan_crypto", return_value=[]), patch.object(scanner, "scan_indian_stocks", return_value=[]), patch.object(scanner, "scan_us_stocks", side_effect=RuntimeError("provider down")):
+        with patch.object(scanner, "scan_gainers", return_value={"markets": {}, "errors": {}}), patch.object(scanner, "scan_crypto", return_value=[]), patch.object(scanner, "scan_indian_stocks", return_value=[]), patch.object(scanner, "scan_us_stocks", side_effect=RuntimeError("provider down")):
             result = scanner.run_full_scan()
         self.assertEqual(result["us_stocks"], [])
         self.assertIn("us_stocks", result["errors"])

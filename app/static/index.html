@@ -1,209 +1,163 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 Momentum Scanner — Crypto, NSE & US</title>
-  <style>
-    :root {
-      --bg: #0b0f19;
-      --card: #131a2a;
-      --border: #1e293b;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --green: #10b981;
-      --amber: #f59e0b;
-      --blue: #3b82f6;
-      --red: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 24px;
-      line-height: 1.5;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .title h1 { font-size: 1.5rem; font-weight: 700; }
-    .title p { color: var(--muted); font-size: 0.875rem; }
-    .controls { display: flex; align-items: center; gap: 12px; }
-    button {
-      background: var(--blue);
-      color: #fff;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.2s;
-    }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .meta { color: var(--muted); font-size: 0.8rem; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
-      gap: 24px;
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-    }
-    .panel h2 {
-      font-size: 1.15rem;
-      margin-bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .badge {
-      font-size: 0.75rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.15);
-      color: var(--blue);
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
-    .pos { color: var(--green); font-weight: 600; }
-    .rvol-hot { color: var(--amber); font-weight: 700; }
-    .score-pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-weight: 700;
-      background: rgba(16, 185, 129, 0.15);
-      color: var(--green);
-    }
-    .signals { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
-    .risk { color: var(--red); font-size: 0.75rem; font-weight: 600; }
-    .empty { color: var(--muted); padding: 24px; text-align: center; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111a">
+  <title>Momentum Desk</title>
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script type="module" src="/static/dashboard.js"></script>
 </head>
 <body>
-  <div class="header">
-    <div class="title">
-      <h1>⚡ 2026 Momentum Scanner (Ross Cameron Adapted)</h1>
-      <p>High Relative Volume (RVOL) • High Total Volume • Lower-Price Sweet Spot • High-Hold</p>
+  <main>
+    <header class="page-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">MD</span>
+        <div>
+          <h1>Momentum Desk</h1>
+          <p>Price history and market movers</p>
+        </div>
+      </div>
+      <div class="page-controls">
+        <span id="status" role="status">Connecting to market feeds</span>
+        <label for="interval" class="sr-only">Dashboard refresh frequency</label>
+        <select id="interval">
+          <option value="60000">Auto · 1 minute</option>
+          <option value="300000">Auto · 5 minutes</option>
+          <option value="0">Auto · Off</option>
+        </select>
+        <button id="refresh" type="button">Refresh data</button>
+      </div>
+    </header>
+
+    <div class="market-bar">
+      <nav class="market-tabs" aria-label="Market">
+        <button type="button" data-market="crypto" aria-pressed="true">Crypto</button>
+        <button type="button" data-market="indian_stocks" aria-pressed="false">India / NSE</button>
+        <button type="button" data-market="us_stocks" aria-pressed="false">United States</button>
+      </nav>
+      <span id="market-source" class="muted">Binance Spot · USDT pairs</span>
     </div>
-    <div class="controls">
-      <span id="status" class="meta">Ready</span>
-      <select id="autoRefresh" onchange="setAutoRefresh()" style="background:#131a2a;color:#e2e8f0;border:1px solid #1e293b;padding:8px 10px;border-radius:8px;font-size:0.85rem;">
-        <option value="0">Auto: Off</option>
-        <option value="60000">Auto: 1m</option>
-        <option value="300000" selected>Auto: 5m</option>
-        <option value="900000">Auto: 15m</option>
-      </select>
-      <button id="scanBtn" onclick="runScan()">🔄 Scan Now</button>
+
+    <section class="panel chart-panel" id="price-chart" aria-labelledby="chart-title">
+      <div class="panel-header chart-header">
+        <div>
+          <div class="overline">Price history</div>
+          <h2 id="chart-title" tabindex="-1">BTC/USDT</h2>
+          <div id="chart-source" class="muted">Loading history</div>
+        </div>
+        <form id="symbol-form" class="symbol-form">
+          <label class="sr-only" for="chart-symbol">Chart symbol</label>
+          <input id="chart-symbol" type="search" placeholder="Symbol" maxlength="30" value="BTCUSDT" autocomplete="off" spellcheck="false" required>
+          <button type="submit">View chart</button>
+        </form>
+      </div>
+
+      <div class="chart-overview" aria-live="polite">
+        <div>
+          <span class="metric-label">Last price in range</span>
+          <strong id="chart-price">—</strong>
+        </div>
+        <div>
+          <span class="metric-label">Range change</span>
+          <strong id="chart-change">—</strong>
+        </div>
+        <div>
+          <span class="metric-label">Displayed dates</span>
+          <strong id="chart-dates">—</strong>
+        </div>
+      </div>
+
+      <div class="chart-toolbar">
+        <div class="ranges" role="group" aria-label="Chart range">
+          <button type="button" data-range="1d" aria-pressed="false">1D</button>
+          <button type="button" data-range="5d" aria-pressed="false">5D</button>
+          <button type="button" data-range="1mo" aria-pressed="false">1M</button>
+          <button type="button" data-range="60d" aria-pressed="false">60D</button>
+          <button type="button" data-range="3mo" aria-pressed="true">3M</button>
+          <button type="button" data-range="6mo" aria-pressed="false">6M</button>
+          <button type="button" data-range="ytd" aria-pressed="false">YTD</button>
+          <button type="button" data-range="1y" aria-pressed="false">1Y</button>
+          <button type="button" data-range="5y" aria-pressed="false">5Y</button>
+          <button type="button" data-range="max" aria-pressed="false">Max</button>
+          <button type="button" data-range="custom" aria-pressed="false">Custom</button>
+        </div>
+        <div class="chart-options">
+          <label for="chart-interval" class="sr-only">Bar interval</label>
+          <select id="chart-interval">
+            <option value="auto">Interval · Auto</option>
+            <option value="1m">1 minute</option>
+            <option value="5m">5 minutes</option>
+            <option value="15m">15 minutes</option>
+            <option value="1h">1 hour</option>
+            <option value="1d">1 day</option>
+            <option value="1wk">1 week</option>
+            <option value="1mo">1 month</option>
+          </select>
+          <label for="chart-style" class="sr-only">Chart style</label>
+          <select id="chart-style">
+            <option value="line">Area</option>
+            <option value="candles">Candlesticks</option>
+          </select>
+        </div>
+      </div>
+      <form id="custom-form" class="date-form" hidden>
+        <label for="chart-start">From <input id="chart-start" type="date" required></label>
+        <label for="chart-end">To <input id="chart-end" type="date" required></label>
+        <button type="submit">Apply range</button>
+      </form>
+      <div id="chart-error" class="chart-message" role="status" hidden></div>
+      <div id="chart-plot" class="plot">
+        <canvas id="chart-canvas" tabindex="0" aria-label="Interactive price chart" aria-describedby="chart-hint">
+          Use the chart readout and arrow buttons to inspect history.
+        </canvas>
+      </div>
+      <div id="chart-details" class="chart-details" hidden>
+        <div class="cursor-nav" role="group" aria-label="Move chart cursor">
+          <button type="button" id="chart-prev" aria-label="Previous chart point">←</button>
+          <button type="button" id="chart-next" aria-label="Next chart point">→</button>
+        </div>
+        <div id="chart-cursor" class="cursor-readout" aria-live="off"></div>
+        <div class="compare-actions">
+          <button type="button" id="chart-pin">Pin point</button>
+          <button type="button" id="chart-clear" hidden>Reset comparison</button>
+        </div>
+      </div>
+      <div id="chart-comparison" class="comparison" aria-live="polite" hidden></div>
+      <p id="chart-hint" class="chart-hint muted">Hover or use the arrow keys to inspect a point. Click, tap, or press Enter on two points to compare their prices.</p>
+    </section>
+
+    <div class="list-heading">
+      <h2>Market movers</h2>
+      <label class="sr-only" for="search">Filter displayed symbols</label>
+      <input id="search" type="search" placeholder="Filter displayed symbols">
     </div>
-  </div>
-
-  <div class="grid">
-    <div class="panel">
-      <h2>🪙 Top 5 Crypto (Binance Spot) <span class="badge">$0.05 – $20 | ≥$5M Vol</span></h2>
-      <div id="cryptoTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
+    <div class="market-lists">
+      <section class="panel table-panel" aria-labelledby="gainers-title">
+        <div class="panel-header">
+          <h3 id="gainers-title">Session gainers</h3>
+          <span id="gainerMeta" class="badge"></span>
+        </div>
+        <p id="daily-description" class="muted">Rolling 24-hour gains in liquid Binance USDT pairs.</p>
+        <div id="gainers" class="scroll"></div>
+      </section>
+      <section class="panel table-panel" aria-labelledby="gainers-60d-title">
+        <div class="panel-header">
+          <h3 id="gainers-60d-title">60-day gainers</h3>
+          <span id="gainer60Meta" class="badge"></span>
+        </div>
+        <p id="gainers-60d-coverage" class="muted">Checking available market history.</p>
+        <div id="gainers-60d" class="scroll"></div>
+      </section>
     </div>
-
-    <div class="panel">
-      <h2>🇮🇳 Top 5 Indian Stocks (NSE) <span class="badge">₹20 – ₹500 | ≥300k Vol</span></h2>
-      <div id="nseTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
-    </div>
-
-    <div class="panel">
-      <h2>🇺🇸 Top 5 US Stocks <span class="badge">$1 – $20 | ≥500k Vol</span></h2>
-      <div id="usTable"><div class="empty">Click "Scan Now" to fetch live market data...</div></div>
-    </div>
-  </div>
-
-  <script>
-    function escapeHtml(value) {
-      return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-    }
-    function renderTable(rows, market) {
-      if (!rows || rows.length === 0) {
-        return '<div class="empty">No tickers matched strict momentum filters right now.</div>';
-      }
-      let html = `<table>
-        <thead>
-          <tr>
-            <th>Symbol</th>
-            <th>Price</th>
-            <th>% Chg</th>
-            <th>RVOL</th>
-            <th>High Hold</th>
-            <th>Total Vol / Turnover</th>
-            <th>Score</th>
-          </tr>
-        </thead><tbody>`;
-      for (const r of rows) {
-        const volText = market === 'crypto'
-          ? `$${r.turnover.toFixed(1)}M`
-          : market === 'us'
-            ? `${(r.total_volume / 1e6).toFixed(2)}M ($${r.turnover.toFixed(1)}M)`
-            : `${(r.total_volume / 1e6).toFixed(2)}M (₹${r.turnover.toFixed(1)}Cr)`;
-        const rvolClass = r.rvol >= 5 ? 'rvol-hot' : '';
-        html += `<tr>
-          <td>
-            <strong>${escapeHtml(r.symbol)}</strong>
-            <div class="signals">${r.signals.map(escapeHtml).join(' • ')}</div>
-            ${r.risk_flag ? `<div class="risk">${escapeHtml(r.risk_flag)}</div>` : ''}
-          </td>
-          <td>${r.currency}${r.price}</td>
-          <td class="pos">+${r.change_pct}%</td>
-          <td class="${rvolClass}">${r.rvol}x</td>
-          <td>${r.high_hold_pct}%</td>
-          <td>${volText}</td>
-          <td><span class="score-pill">${r.score}</span></td>
-        </tr>`;
-      }
-      html += '</tbody></table>';
-      return html;
-    }
-
-    async function runScan() {
-      const btn = document.getElementById('scanBtn');
-      const status = document.getElementById('status');
-      btn.disabled = true;
-      status.textContent = 'Scanning live markets...';
-      try {
-        const res = await fetch('/api/scan');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        document.getElementById('cryptoTable').innerHTML = data.errors?.crypto ? '<div class="empty">Crypto market data unavailable. Try again shortly.</div>' : renderTable(data.crypto, 'crypto');
-        document.getElementById('nseTable').innerHTML = data.errors?.indian_stocks ? '<div class="empty">NSE market data unavailable. Try again shortly.</div>' : renderTable(data.indian_stocks, 'nse');
-        document.getElementById('usTable').innerHTML = data.errors?.us_stocks ? '<div class="empty">US market data unavailable. Try again shortly.</div>' : renderTable(data.us_stocks, 'us');
-        status.textContent = `Updated ${data.timestamp} (${data.elapsed_sec}s)${data.cached ? ' · cached' : ''}`;
-      } catch (err) {
-        status.textContent = 'Scan failed: ' + err.message;
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    let refreshTimer = null;
-    function setAutoRefresh() {
-      if (refreshTimer) clearInterval(refreshTimer);
-      const ms = parseInt(document.getElementById('autoRefresh').value, 10);
-      if (ms > 0) {
-        refreshTimer = setInterval(runScan, ms);
-      }
-    }
-
-    setAutoRefresh();
-    runScan();
-  </script>
+    <section class="panel table-panel momentum-panel" aria-labelledby="momentum-title">
+      <div class="panel-header">
+        <h3 id="momentum-title">Momentum shortlist</h3>
+        <span id="momentumMeta" class="badge"></span>
+      </div>
+      <p class="muted">Filtered candidates ranked by a momentum score. Daily stock RVOL may reflect a partial session.</p>
+      <div id="momentum" class="scroll"></div>
+    </section>
+  </main>
 </body>
 </html>

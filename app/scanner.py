@@ -414,50 +414,90 @@ def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
     return results[:limit]
 
 
-def scan_gainers():
-    """Unfiltered gainers: Binance USDT universe and curated stock watchlists."""
-    output, errors = {}, {}
-    def crypto():
+def _timestamp(value, scale=1):
+    try:
+        stamp = float(value) / scale
+        if math.isfinite(stamp) and stamp > 0:
+            return datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+    except (ValueError, OverflowError, OSError, TypeError):
+        pass
+    return None
+
+
+def scan_session_movers(market, mode="gainers", limit=10):
+    """Rank movers by regular-session change or shares, or Binance 24h statistics."""
+    rows = []
+    if market == "crypto":
         response = requests.get("https://api.binance.com/api/v3/ticker/24hr", timeout=10)
         response.raise_for_status()
-        rows = []
-        for row in response.json():
+        tickers = response.json()
+        if not isinstance(tickers, list) or not tickers:
+            raise ValueError("Invalid Binance ticker response")
+        for ticker in tickers:
             try:
-                price, change, volume = float(row["lastPrice"]), float(row["priceChangePercent"]), float(row["quoteVolume"])
-                if row["symbol"].endswith("USDT") and row["symbol"] not in STABLECOINS and all(math.isfinite(v) for v in (price, change, volume)) and price > 0 and change > 0 and volume >= 1000000:
-                    rows.append(dict(symbol=row["symbol"], price=price, change_pct=change, turnover=volume / 1e6, as_of=datetime.fromtimestamp(float(row['closeTime']) / 1000, timezone.utc).isoformat() if row.get('closeTime') else None))
-            except (KeyError, ValueError, TypeError):
-                continue
-        return sorted(rows, key=lambda r: r["change_pct"], reverse=True)[:10]
-    def stocks(universe):
-        query = yf.EquityQuery('and', [
-            yf.EquityQuery('eq', ['exchange', 'NSI']) if universe is NSE_UNIVERSE else yf.EquityQuery('is-in', ['exchange', 'NMS', 'NYQ', 'ASE', 'NGM', 'NCM']),
-            yf.EquityQuery('gt', ['percentchange', 0]),
-            yf.EquityQuery('gt', ['dayvolume', 0]),
-        ])
-        response = yf.screen(query, size=25, sortField='percentchange', sortAsc=False)
-        if not isinstance(response, dict) or not isinstance(response.get('quotes'), list):
-            raise ValueError('Invalid screener response')
-        rows = []
-        for quote in response['quotes']:
-            try:
-                price = float(quote['regularMarketPrice'])
-                change = float(quote['regularMarketChangePercent'])
-                volume = float(quote['regularMarketVolume'])
-                if not all(math.isfinite(v) for v in (price, change, volume)) or price <= 0 or change <= 0:
+                symbol = ticker["symbol"]
+                if not symbol.endswith("USDT") or symbol in STABLECOINS:
                     continue
-                timestamp = quote.get('regularMarketTime')
-                rows.append(dict(symbol=quote['symbol'], price=price, change_pct=change,
-                    turnover=price * volume / 1e6,
-                    as_of=datetime.fromtimestamp(timestamp, timezone.utc).isoformat() if timestamp else None,
-                    market_state=quote.get('marketState', 'UNKNOWN'), feed='Yahoo screener - may be delayed'))
+                price = float(ticker["lastPrice"])
+                change = float(ticker["priceChangePercent"])
+                turnover = float(ticker["quoteVolume"])
+                if not all(math.isfinite(v) for v in (price, change, turnover)) or price <= 0 or turnover < 1_000_000:
+                    continue
+                rows.append(dict(symbol=symbol, price=price, change_pct=change, turnover=turnover / 1e6,
+                                 as_of=_timestamp(ticker.get("closeTime"), 1000)))
+            except (AttributeError, KeyError, ValueError, TypeError):
+                continue
+        activity_key = "turnover"
+    else:
+        exchange = (
+            yf.EquityQuery("eq", ["exchange", "NSI"]) if market == "indian_stocks" else
+            yf.EquityQuery("is-in", ["exchange", "NMS", "NYQ", "ASE", "NGM", "NCM"])
+        )
+        filters = [exchange, yf.EquityQuery("gt", ["dayvolume", 0])]
+        if mode != "active":
+            filters.append(yf.EquityQuery("gt" if mode == "gainers" else "lt", ["percentchange", 0]))
+        response = yf.screen(yf.EquityQuery("and", filters), size=max(25, limit),
+                             sortField="dayvolume" if mode == "active" else "percentchange",
+                             sortAsc=mode == "losers")
+        if not isinstance(response, dict) or not isinstance(response.get("quotes"), list):
+            raise ValueError("Invalid Yahoo screener response")
+        for quote in response["quotes"]:
+            try:
+                symbol = quote["symbol"]
+                if not isinstance(symbol, str) or not symbol:
+                    continue
+                price = float(quote["regularMarketPrice"])
+                change = float(quote["regularMarketChangePercent"])
+                volume = float(quote["regularMarketVolume"])
+                if not all(math.isfinite(v) for v in (price, change, volume)) or price <= 0 or volume <= 0:
+                    continue
+                turnover = price * (volume / 1e6)
+                if not math.isfinite(turnover):
+                    continue
+                rows.append(dict(symbol=symbol, price=price, change_pct=change, volume=volume,
+                                 turnover=turnover, as_of=_timestamp(quote.get("regularMarketTime")),
+                                 market_state=quote.get("marketState", "UNKNOWN"),
+                                 feed="Yahoo screener - may be delayed"))
             except (KeyError, TypeError, ValueError, OverflowError):
                 continue
-        if response['quotes'] and not rows:
-            raise ValueError('No valid screener quotes')
-        return sorted(rows, key=lambda r: r['change_pct'], reverse=True)[:10]
+        if response["quotes"] and not rows:
+            raise ValueError("No valid screener quotes")
+        activity_key = "volume"
+
+    if mode == "gainers":
+        rows = [row for row in rows if row["change_pct"] > 0]
+    elif mode == "losers":
+        rows = [row for row in rows if row["change_pct"] < 0]
+    sort_key = activity_key if mode == "active" else "change_pct"
+    return sorted(rows, key=lambda row: row[sort_key], reverse=mode != "losers")[:limit]
+
+
+def scan_gainers():
+    """Fetch each market's session gainers independently."""
+    output, errors = {}, {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
-        jobs = {"crypto": executor.submit(crypto), "indian_stocks": executor.submit(stocks, NSE_UNIVERSE), "us_stocks": executor.submit(stocks, US_UNIVERSE)}
+        jobs = {market: executor.submit(scan_session_movers, market)
+                for market in ("crypto", "indian_stocks", "us_stocks")}
         for market, future in jobs.items():
             try:
                 output[market] = future.result()

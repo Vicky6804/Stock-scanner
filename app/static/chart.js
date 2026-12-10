@@ -80,7 +80,7 @@ const context = canvas.getContext("2d");
 
 let market = "crypto";
 let symbol = "BTCUSDT";
-let activeRange = "3mo";
+let activeRange = "1d";
 let activeChart = null;
 let request = null;
 let loadedQuery = null;
@@ -89,6 +89,7 @@ let selection = [];
 let geometry = null;
 let formatDateTime = null;
 let formatAxisDate = null;
+let sessionSnapshot = null;
 
 function points() {
   return activeChart?.points ?? [];
@@ -99,6 +100,7 @@ function showMessage(message) {
   chartMessage.hidden = !message;
   plot.hidden = Boolean(message);
   chartDetails.hidden = Boolean(message);
+  if (message) byId("chart-levels-legend").hidden = true;
 }
 
 function updateRangeControls() {
@@ -251,6 +253,11 @@ export function refreshChart() {
   if (!request) return loadChart(Boolean(activeChart));
 }
 
+export function setSessionLevels(snapshot) {
+  sessionSnapshot = snapshot;
+  drawChart();
+}
+
 export function openChart(nextMarket, nextSymbol, period = null) {
   market = nextMarket;
   symbol = nextSymbol.trim().toUpperCase();
@@ -263,7 +270,7 @@ export function openChart(nextMarket, nextSymbol, period = null) {
     setDateBounds(period.start, period.end);
     intervalInput.value = "1d";
   } else {
-    if (activeRange === "custom") activeRange = "3mo";
+    if (activeRange === "custom") activeRange = "1d";
     intervalInput.value = "auto";
   }
   endInput.setCustomValidity("");
@@ -448,6 +455,46 @@ function drawMarkers(x, y, top, bottom, left, right) {
   context.fill();
 }
 
+function chartLevels() {
+  if (!byId("chart-levels-toggle").checked || activeRange !== "1d") return [];
+  const match = sessionSnapshot?.market === activeChart.market
+    && sessionSnapshot?.symbol === activeChart.symbol
+    && sessionSnapshot?.session?.date === points().at(-1)?.session_date;
+  if (!match) return [];
+  const { session, prior } = sessionSnapshot;
+  return [
+    ["Latest session VWAP", session.vwap, "#f4c481"],
+    ["Prior close", prior?.close, "#a9ccff"],
+    ["Prior high", prior?.high, "#a9ccff"],
+    ["Prior low", prior?.low, "#a9ccff"],
+    ["5m opening high", session.opening_range_5m?.high, "#5adbb5"],
+    ["5m opening low", session.opening_range_5m?.low, "#5adbb5"],
+    ["15m opening high", session.opening_range_15m?.high, "#c6a5f8"],
+    ["15m opening low", session.opening_range_15m?.low, "#c6a5f8"],
+  ].filter(([, value]) => Number.isFinite(value) && value > 0);
+}
+
+function drawLevels(levels, y, left, right) {
+  const legend = byId("chart-levels-legend");
+  legend.hidden = !byId("chart-levels-toggle").checked;
+  if (!levels.length) {
+    if (!legend.hidden) legend.textContent = "Session levels appear on the 1D chart when matching source data is available.";
+    return;
+  }
+  const summary = levels.map(([label, value]) => label + " " + priceText(value, activeChart.currency)).join(" · ");
+  if (legend.textContent !== summary) legend.textContent = summary;
+  context.save();
+  context.setLineDash([5, 5]);
+  for (const [, value, color] of levels) {
+    context.strokeStyle = color;
+    context.beginPath();
+    context.moveTo(left, y(value));
+    context.lineTo(right, y(value));
+    context.stroke();
+  }
+  context.restore();
+}
+
 function drawChart() {
   if (!context || !activeChart || plot.hidden) return;
   const { width, height } = canvas.getBoundingClientRect();
@@ -462,10 +509,12 @@ function drawChart() {
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, width, height);
   const bars = points();
+  const levels = chartLevels();
   const candles = byId("chart-style").value === "candles";
   const volume = Math.max(0, ...bars.map(point => point.volume ?? 0));
-  const min = Math.min(...bars.map(point => candles ? point.low : point.close));
-  const max = Math.max(...bars.map(point => candles ? point.high : point.close));
+  const levelValues = levels.map(([, value]) => value);
+  const min = Math.min(...bars.map(point => candles ? point.low : point.close), ...levelValues);
+  const max = Math.max(...bars.map(point => candles ? point.high : point.close), ...levelValues);
   const pad = Math.max((max - min) * .09, max * .0002, 1e-12);
   const low = Math.max(0, min - pad);
   const high = max + pad;
@@ -489,6 +538,7 @@ function drawChart() {
     });
   }
   drawSeries(bars, x, y, priceBottom, activeChart.change < 0 ? colors.falling : colors.rising, candles);
+  drawLevels(levels, y, left, right);
   drawMarkers(x, y, top, volumeBottom, left, right);
 }
 
@@ -511,13 +561,6 @@ for (const button of rangeButtons) {
     loadChart();
   });
 }
-byId("symbol-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const next = symbolInput.value.trim().toUpperCase();
-  if (!next) return;
-  symbol = next;
-  loadChart();
-});
 dateForm.addEventListener("submit", event => {
   event.preventDefault();
   loadChart();
@@ -527,6 +570,7 @@ for (const input of [startInput, endInput]) {
 }
 intervalInput.addEventListener("change", () => loadChart());
 byId("chart-style").addEventListener("change", drawChart);
+byId("chart-levels-toggle").addEventListener("change", drawChart);
 new ResizeObserver(drawChart).observe(plot);
 canvas.addEventListener("pointermove", event => {
   if (event.pointerType !== "touch") choosePoint(pointAt(event));

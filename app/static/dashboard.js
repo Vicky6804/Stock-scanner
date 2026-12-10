@@ -1,4 +1,5 @@
 import { openChart, refreshChart, percentText, priceText, sessionText } from "./chart.js";
+import { initializeTrade, showTrade, refreshTrade, showMarketOverview, refreshMarketOverview } from "./trade.js";
 
 const byId = id => document.getElementById(id);
 const symbols = {
@@ -30,6 +31,11 @@ const dailyFeed = { url: "/api/scan", data: null, error: "", pending: false, pol
 const historicalFeed = { url: "/api/gainers/60d", data: null, error: "", pending: false, poll: undefined };
 let market = "crypto";
 let intervalTimer;
+let moversRequest = null;
+let moversData = null;
+const modeInput = byId("mover-mode");
+const modeTitles = { gainers: "Session gainers", losers: "Session losers", active: "Most active" };
+const filterInputs = ["mover-min-price", "mover-max-price", "mover-min-move"].map(byId);
 
 function dateTime(value) {
   if (!value) return "—";
@@ -51,16 +57,49 @@ function statusMessage(container, text, warning = false) {
 
 function filtered(rows) {
   const query = byId("search").value.toUpperCase().trim();
-  return rows.filter(row => row.symbol.toUpperCase().includes(query));
+  const [minPrice, maxPrice, minMove] = filterInputs.map(input => input.valueAsNumber);
+  return rows.filter(row => row.symbol.toUpperCase().includes(query)
+    && (!Number.isFinite(minPrice) || row.price >= minPrice)
+    && (!Number.isFinite(maxPrice) || row.price <= maxPrice)
+    && (!Number.isFinite(minMove) || Math.abs(row.change_pct) >= minMove));
 }
 
-function selectRow(row, historical = false) {
-  symbols[market] = row.symbol;
-  const period = historical ? { start: row.baseline_date, end: row.as_of } : null;
-  openChart(market, row.symbol, period);
+function cleanSymbol(activeMarket, value) {
+  const symbol = value.trim().toUpperCase();
+  if (activeMarket === "crypto" && /^[A-Z0-9]+[/\-]?USDT$/.test(symbol)) return symbol.replace(/[/\-]/, "");
+  if (activeMarket === "crypto" && /^[A-Z0-9]+$/.test(symbol)) return symbol + "USDT";
+  if (activeMarket === "indian_stocks" && /^[A-Z0-9&\-]+$/.test(symbol)) return symbol + ".NS";
+  if (activeMarket === "us_stocks" && /^[A-Z0-9]+\.[A-Z]$/.test(symbol)) return symbol.replace(".", "-");
+  return symbol;
+}
+
+function selectSymbol(nextMarket, rawSymbol, period = null) {
+  const symbol = cleanSymbol(nextMarket, rawSymbol);
+  if (!symbol) return;
+  const changed = market !== nextMarket;
+  market = nextMarket;
+  symbols[market] = symbol;
+  if (changed) {
+    for (const input of filterInputs.slice(0, 2)) input.value = "";
+    for (const item of marketButtons) item.setAttribute("aria-pressed", String(item.dataset.market === market));
+    showMarketOverview(market);
+    refreshOtherMovers();
+    render();
+  }
+  showTrade(market, symbol);
+  openChart(market, symbol, period);
+}
+
+function scrollToChart() {
   byId("chart-title").focus({ preventScroll: true });
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   byId("price-chart").scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+}
+
+function selectRow(row, historical = false) {
+  const period = historical ? { start: row.baseline_date, end: row.as_of } : null;
+  selectSymbol(market, row.symbol, period);
+  scrollToChart();
 }
 
 function symbolButton(row, historical) {
@@ -153,7 +192,7 @@ function renderDaily(kind) {
   if (!rows.length) {
     const waiting = !data || data.loading;
     statusMessage(container, waiting ? "Scanning market data…" : rawRows.length
-      ? "No displayed symbols match your search." : "No candidates matched the filters.");
+      ? "No displayed rows match your filters." : "No candidates matched the filters.");
     return;
   }
 
@@ -177,6 +216,72 @@ function renderDaily(kind) {
     textNode(number(row.score), "score"),
     signalCell(row),
   ]);
+}
+
+function renderSessionMovers() {
+  const mode = modeInput.value;
+  byId("gainers-title").textContent = modeTitles[mode];
+  const description = byId("daily-description");
+  if (mode === "gainers") {
+    description.textContent = marketSettings[market].description;
+    renderDaily("gainers");
+    return;
+  }
+  const container = byId("gainers");
+  const badge = byId("gainerMeta");
+  container.replaceChildren();
+  const data = moversData?.market === market && moversData?.mode === mode ? moversData : null;
+  description.textContent = data ? [data.source, data.basis].filter(Boolean).join(" · ") : "Checking the selected market feed.";
+  if (!data || data.status !== "ok") {
+    badge.textContent = data ? "Unavailable" : "Loading";
+    statusMessage(container, data ? "The market feed is unavailable. Refresh to try again." : "Loading session movers…", Boolean(data));
+    return;
+  }
+  const rows = filtered(data.rows ?? []);
+  badge.textContent = "Top 10";
+  if (!rows.length) {
+    statusMessage(container, data.rows?.length ? "No displayed rows match your filters." : "No results returned by the source.");
+    return;
+  }
+  const currency = marketSettings[market].currency;
+  const showShares = mode === "active" && market !== "crypto";
+  const volumeColumns = showShares ? ["Shares traded", "Turnover (M)"] : ["Turnover (M)"];
+  table(container, modeTitles[mode], ["Symbol", "Price", "Change", ...volumeColumns, "Quote time"], rows, row => [
+    symbolButton(row, false), priceText(row.price, currency), changeCell(row.change_pct),
+    ...(showShares ? [number(row.volume)] : []),
+    validTurnover(row.turnover, currency), textNode(dateTime(row.as_of), "muted"),
+  ]);
+}
+
+function validTurnover(value, currency) {
+  return Number.isFinite(value) ? number(value) + " " + currency : "—";
+}
+
+async function refreshOtherMovers() {
+  const mode = modeInput.value;
+  const requestedMarket = market;
+  if (moversRequest?.market === requestedMarket && moversRequest?.mode === mode) return;
+  moversRequest?.controller.abort();
+  moversRequest = null;
+  if (mode === "gainers") return;
+  const controller = new AbortController();
+  const request = { market: requestedMarket, mode, controller };
+  moversRequest = request;
+  try {
+    const params = new URLSearchParams({ market: requestedMarket, mode });
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    const response = await fetch("/api/session-movers?" + params, { signal, cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    if (moversRequest === request) moversData = data;
+  } catch {
+    if (moversRequest === request) moversData = { market: requestedMarket, mode, status: "unavailable" };
+  } finally {
+    if (moversRequest === request) {
+      moversRequest = null;
+      renderSessionMovers();
+    }
+  }
 }
 
 function renderHistory() {
@@ -207,7 +312,7 @@ function renderHistory() {
     if (!state?.message) {
       const waiting = !state || state.state === "loading";
       statusMessage(container, waiting ? "Comparing daily closes…" : rawRows.length
-        ? "No displayed symbols match your search." : "No positive 60-day returns in this scan.");
+        ? "No displayed rows match your filters." : "No positive 60-day returns in this scan.");
     }
     return;
   }
@@ -222,10 +327,15 @@ function renderHistory() {
 
 function render() {
   byId("market-source").textContent = marketSettings[market].source;
-  byId("daily-description").textContent = marketSettings[market].description;
-  renderDaily("gainers");
+  renderSessionMovers();
   renderDaily("momentum");
   renderHistory();
+  const [minPrice, maxPrice] = filterInputs.map(input => input.valueAsNumber);
+  const note = byId("mover-filter-note");
+  const invalidRange = Number.isFinite(minPrice) && Number.isFinite(maxPrice) && minPrice > maxPrice;
+  note.classList.toggle("warning", invalidRange);
+  note.textContent = invalidRange ? "Minimum price is above maximum price."
+    : "Filters narrow the rows already returned by each board. Prices use " + marketSettings[market].currency + ".";
 }
 
 function updateStatus() {
@@ -269,24 +379,42 @@ async function refreshFeed(feed) {
 function refresh() {
   refreshFeed(dailyFeed);
   refreshFeed(historicalFeed);
+  refreshOtherMovers();
+  refreshTrade();
+  refreshMarketOverview();
 }
 
 function schedule() {
   clearInterval(intervalTimer);
   const interval = Number(byId("interval").value);
-  if (interval > 0) intervalTimer = setInterval(refresh, interval);
+  if (interval <= 0) return;
+  intervalTimer = setInterval(() => {
+    if (document.hidden) return;
+    refresh();
+    if (document.querySelector('[data-range="1d"][aria-pressed="true"]')) refreshChart();
+  }, interval);
 }
 
 for (const button of marketButtons) {
   button.addEventListener("click", () => {
     if (market === button.dataset.market) return;
-    market = button.dataset.market;
-    for (const item of marketButtons) item.setAttribute("aria-pressed", String(item === button));
-    render();
-    openChart(market, symbols[market]);
+    selectSymbol(button.dataset.market, symbols[button.dataset.market]);
   });
 }
+byId("symbol-form").addEventListener("submit", event => {
+  event.preventDefault();
+  selectSymbol(market, byId("chart-symbol").value);
+});
+modeInput.addEventListener("change", () => {
+  refreshOtherMovers();
+  renderSessionMovers();
+});
 byId("search").addEventListener("input", render);
+for (const input of filterInputs) input.addEventListener("input", render);
+byId("mover-reset-filters").addEventListener("click", () => {
+  for (const input of filterInputs) input.value = "";
+  render();
+});
 byId("refresh").addEventListener("click", () => {
   refresh();
   refreshChart();
@@ -296,7 +424,12 @@ setInterval(() => {
   const data = dailyFeed.data;
   if (data?.timestamp && Date.now() - Date.parse(data.timestamp) > daySnapshotLifetime) render();
 }, 10000);
+initializeTrade(item => {
+  selectSymbol(item.market, item.symbol);
+  scrollToChart();
+});
+showMarketOverview(market);
+selectSymbol(market, symbols[market]);
 render();
 schedule();
 refresh();
-openChart(market, symbols[market]);

@@ -15,7 +15,7 @@
         <span class="brand-mark" aria-hidden="true">MD</span>
         <div>
           <h1>Momentum Desk</h1>
-          <p>Price history and market movers</p>
+          <p>Day trading research</p>
         </div>
       </div>
       <div class="page-controls">
@@ -37,7 +37,27 @@
         <button type="button" data-market="us_stocks" aria-pressed="false">United States</button>
       </nav>
       <span id="market-source" class="muted">Binance Spot · USDT pairs</span>
+      <nav class="workspace-links" aria-label="Workspace sections">
+        <a href="#price-chart">Chart</a>
+        <a href="#trade-title">Session</a>
+        <a href="#research-title">Research</a>
+        <a href="#plan-title">Position size</a>
+        <a href="#movers-title">Movers</a>
+      </nav>
     </div>
+
+    <section id="market-overview" class="market-context" aria-label="Market benchmarks">
+      <p class="muted">Checking market benchmarks…</p>
+    </section>
+
+    <section class="watchlist" aria-labelledby="watchlist-title">
+      <div class="panel-header">
+        <h2 id="watchlist-title">Watchlist</h2>
+        <button type="button" id="watch-add">Save current symbol</button>
+      </div>
+      <ul id="watch-items" aria-label="Saved symbols"></ul>
+      <p id="watch-message" class="muted" role="status"></p>
+    </section>
 
     <section class="panel chart-panel" id="price-chart" aria-labelledby="chart-title">
       <div class="panel-header chart-header">
@@ -70,11 +90,11 @@
 
       <div class="chart-toolbar">
         <div class="ranges" role="group" aria-label="Chart range">
-          <button type="button" data-range="1d" aria-pressed="false">1D</button>
+          <button type="button" data-range="1d" aria-pressed="true">1D</button>
           <button type="button" data-range="5d" aria-pressed="false">5D</button>
           <button type="button" data-range="1mo" aria-pressed="false">1M</button>
           <button type="button" data-range="60d" aria-pressed="false">60D</button>
-          <button type="button" data-range="3mo" aria-pressed="true">3M</button>
+          <button type="button" data-range="3mo" aria-pressed="false">3M</button>
           <button type="button" data-range="6mo" aria-pressed="false">6M</button>
           <button type="button" data-range="ytd" aria-pressed="false">YTD</button>
           <button type="button" data-range="1y" aria-pressed="false">1Y</button>
@@ -97,8 +117,9 @@
           <label for="chart-style" class="sr-only">Chart style</label>
           <select id="chart-style">
             <option value="line">Area</option>
-            <option value="candles">Candlesticks</option>
+            <option value="candles" selected>Candlesticks</option>
           </select>
+          <label class="level-control"><input id="chart-levels-toggle" type="checkbox"> Session levels</label>
         </div>
       </div>
       <form id="custom-form" class="date-form" hidden>
@@ -123,20 +144,76 @@
           <button type="button" id="chart-clear" hidden>Reset comparison</button>
         </div>
       </div>
+      <div id="chart-levels-legend" class="chart-levels-legend muted" hidden></div>
       <div id="chart-comparison" class="comparison" aria-live="polite" hidden></div>
       <p id="chart-hint" class="chart-hint muted">Hover or use the arrow keys to inspect a point. Click, tap, or press Enter on two points to compare their prices.</p>
     </section>
 
+    <div class="trade-grid">
+      <section class="panel trade-panel" aria-labelledby="trade-title">
+        <div class="panel-header">
+          <h2 id="trade-title">Session snapshot</h2>
+          <span id="trade-symbol" class="trade-symbol"></span>
+        </div>
+        <div id="trade-snapshot" aria-live="polite"></div>
+      </section>
+      <section class="panel trade-panel" aria-labelledby="research-title">
+        <div class="panel-header">
+          <h2 id="research-title">Symbol research</h2>
+          <span id="research-symbol" class="trade-symbol"></span>
+        </div>
+        <div id="trade-research" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <section class="panel trade-panel planning-panel" aria-labelledby="plan-title">
+      <div class="panel-header">
+        <h2 id="plan-title">Position size calculator</h2>
+        <span id="plan-currency" class="trade-symbol">USDT</span>
+      </div>
+      <p class="muted panel-note">Enter your own prices and loss budget. The estimate includes the fees and slippage you enter. Actual fills and loss can differ.</p>
+      <form id="risk-plan" class="risk-form">
+        <label>Direction <select id="plan-side"><option value="long">Long</option><option value="short">Short</option></select></label>
+        <label>Entry <input id="plan-entry" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label>Stop <input id="plan-stop" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label>Target <input id="plan-target" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label>Loss budget <input id="plan-risk" type="number" min="0" step="any" inputmode="decimal" required></label>
+        <label>Max position value <input id="plan-cap" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional"></label>
+        <label>Fee per side (%) <input id="plan-fee" type="number" min="0" max="99" step="any" inputmode="decimal" placeholder="Enter rate"></label>
+        <label>Slippage per side (%) <input id="plan-slip" type="number" min="0" max="99" step="any" inputmode="decimal" placeholder="Enter rate"></label>
+        <button type="submit">Calculate</button>
+      </form>
+      <div id="plan-result" aria-live="polite"></div>
+    </section>
+
     <div class="list-heading">
-      <h2>Market movers</h2>
+      <h2 id="movers-title">Market movers</h2>
       <label class="sr-only" for="search">Filter displayed symbols</label>
       <input id="search" type="search" placeholder="Filter displayed symbols">
     </div>
+    <details class="mover-filters">
+      <summary>Filter displayed rows</summary>
+      <div class="mover-filter-inputs">
+        <label>Min price <input id="mover-min-price" type="number" min="0" step="any" inputmode="decimal" placeholder="No minimum"></label>
+        <label>Max price <input id="mover-max-price" type="number" min="0" step="any" inputmode="decimal" placeholder="No maximum"></label>
+        <label>Min absolute move (%) <input id="mover-min-move" type="number" min="0" step="any" inputmode="decimal" placeholder="Any move"></label>
+        <button id="mover-reset-filters" type="button">Clear filters</button>
+      </div>
+      <p class="muted panel-note" id="mover-filter-note">Filters narrow the rows already returned by each board. Prices use the selected market’s currency.</p>
+    </details>
     <div class="market-lists">
       <section class="panel table-panel" aria-labelledby="gainers-title">
         <div class="panel-header">
           <h3 id="gainers-title">Session gainers</h3>
-          <span id="gainerMeta" class="badge"></span>
+          <div class="mover-controls">
+            <span id="gainerMeta" class="badge"></span>
+            <label class="sr-only" for="mover-mode">Session movers view</label>
+            <select id="mover-mode">
+              <option value="gainers">Gainers</option>
+              <option value="losers">Losers</option>
+              <option value="active">Most active</option>
+            </select>
+          </div>
         </div>
         <p id="daily-description" class="muted">Rolling 24-hour gains in liquid Binance USDT pairs.</p>
         <div id="gainers" class="scroll"></div>

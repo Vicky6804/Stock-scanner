@@ -11,7 +11,10 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from app.charts import chart_router
 from app.gainers import gainers_router
+from app.market_overview import market_overview_router
+from app.research import research_router
 from app.scanner import run_full_scan
+from app.trade_context import trade_context_router
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
@@ -67,6 +70,9 @@ app = FastAPI(title='Momentum Desk', lifespan=lifespan)
 app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
 app.include_router(chart_router)
 app.include_router(gainers_router)
+app.include_router(market_overview_router)
+app.include_router(research_router)
+app.include_router(trade_context_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():

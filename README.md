@@ -1,6 +1,6 @@
 # Momentum Desk
 
-FastAPI market dashboard with interactive price charts, session and 60-day gainers, and a momentum shortlist for Binance Spot USDT pairs, NSE equities, and major listed US exchanges.
+FastAPI day-trading research workspace for Binance Spot USDT pairs, NSE equities, and major US listed exchanges. It includes interactive price charts, market movers, session analytics, and symbol research.
 
 ## Run
 
@@ -14,6 +14,16 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000. Run tests with `python -m unittest discover -s tests -v`.
+
+## Day-trading workspace
+
+- **Market context.** Benchmarks update with the selected market, alongside links to exchange calendars, official announcements, economic release schedules, and the US trading halts page. The movers board switches between session gainers, losers, and most active. Stock activity ranks by shares traded and Binance activity ranks by rolling quote volume. Price and move filters narrow the displayed rows.
+- **Session snapshot.** Select a symbol to see its latest observed price, session range, opening gap, prior-session levels, 14-session ATR, and volume versus the average of 20 completed sessions. The full-day volume ratio can compare a partial session with full sessions. For stocks, same-time relative volume uses the same number of completed five-minute bars from recent sessions when enough matching history exists. US premarket and after-hours summaries appear when Yahoo provides the bars and session boundaries. Binance uses a UTC day.
+- **Chart levels.** The 1D chart can overlay the prior high, low and close, completed 5- and 15-minute opening ranges, and session VWAP where available. Stock VWAP estimates typical price weighted by five-minute share volume. Binance VWAP divides cumulative quote volume by base volume.
+- **Research.** Stock company data, reported float and shares outstanding, bid and ask, earnings windows, corporate actions, and publisher headlines are shown when available. Binance Spot provides top-of-book quotes and pair details, with direct links to its announcements. Yahoo Finance Search supplies matched headlines and covers Bitcoin, Ether, and Solana through their underlying asset symbols. Quote times, receipt times, and retrieval times are labeled separately. Earnings estimates can change, and headlines can provide context for further research.
+- **Trade planning.** The watchlist is stored in the current browser. The position size calculator models manually entered entry, stop, target, loss budget, position cap, fees, and slippage. For Binance Spot longs it uses the reported quantity increment and flags the reported minimum order value when available. Actual fills can differ from the entered prices.
+
+The new routes are `GET /api/market-overview?market=...`, `GET /api/session-movers?market=...&mode=...`, `GET /api/trade-context?market=...&symbol=...`, and `GET /api/research?market=...&symbol=...`. Missing fields are shown as unavailable. Exchange-level stock order books, halt status, broker borrow/locate availability, and guaranteed real-time stock quotes require other feeds.
 
 ## Charts
 
@@ -42,7 +52,7 @@ Gainers show the ten highest positive changes in provider coverage, without the 
 
 Historical coverage includes up to 80 liquid Binance USDT pairs and up to 50 liquid screener picks per stock market plus the existing watchlists. Rankings are cached for 30 minutes. Each market reports its coverage and refresh state independently.
 
-Momentum filters: crypto $0.05-$20, $5M volume, +3%; NSE INR20-INR500, 300k shares, above +0.5%; US $1-$20, 500k shares, +2%. RVOL compares current volume with 14 completed daily sessions. Intraday stock volume is partial; crypto uses a rolling window against calendar days. Scores are heuristic, not backtested, and not comparable across markets. The app does not check float, catalysts, spreads, execution quality, or predict returns.
+Momentum filters: crypto $0.05-$20, $5M volume, +3%; NSE INR20-INR500, 300k shares, above +0.5%; US $1-$20, 500k shares, +2%. RVOL compares current volume with 14 completed daily sessions. Intraday stock volume is partial; crypto uses a rolling window against calendar days. Scores are heuristic, with each market ranked separately. Float, headlines and bid/ask are available in symbol research where the provider supplies them.
 
 ## Refresh and failures
 
@@ -58,6 +68,9 @@ The cache is in memory and resets on restart. Run one web worker for this small 
 - app/scanner.py: providers, filters, scoring and gainers
 - app/charts.py: symbol history, time frames, and chart returns
 - app/gainers.py: 60-day ranking and history cache
+- app/market_overview.py: benchmark quotes, official reference links, and session mover endpoint
+- app/trade_context.py: session statistics, opening ranges, and liquidity and volatility metrics
+- app/research.py: provider company information, quotes, events, and headlines
 - app/static/: responsive dashboard and interactive charts
 - tests/: provider parsing, rankings, isolation, cache and stale expiry tests
 - docs/screenshots/: dashboard captures

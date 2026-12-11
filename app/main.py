@@ -1,5 +1,7 @@
 """HTTP dashboard and nonblocking, single-process snapshot cache."""
 from contextlib import asynccontextmanager
+import asyncio
+from contextlib import suppress
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +17,8 @@ from app.market_overview import market_overview_router
 from app.research import research_router
 from app.scanner import run_full_scan
 from app.trade_context import trade_context_router
+from app.strategy import strategy_router
+from app.paper import paper_router, paper_loop
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
@@ -63,8 +67,14 @@ def _start_refresh():
 async def lifespan(app):
     with _scan_lock:
         _start_refresh()
-    yield
-    _scan_executor.shutdown(wait=False, cancel_futures=True)
+    paper_task = asyncio.create_task(paper_loop())
+    try:
+        yield
+    finally:
+        paper_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await paper_task
+        _scan_executor.shutdown(wait=False, cancel_futures=True)
 
 app = FastAPI(title='Momentum Desk', lifespan=lifespan)
 app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
@@ -73,6 +83,8 @@ app.include_router(gainers_router)
 app.include_router(market_overview_router)
 app.include_router(research_router)
 app.include_router(trade_context_router)
+app.include_router(strategy_router)
+app.include_router(paper_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():

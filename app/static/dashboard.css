@@ -233,3 +233,12 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outlin
   .benchmark { padding: 7px 8px; }
   .trade-metrics, .risk-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+ .strategy-panel { margin-top: 20px; }
+ .strategy-panel details { margin: 16px 0; }
+ .strategy-panel summary { cursor: pointer; padding: 8px 0; }
+ .strategy-panel h3 { margin-top: 24px; }
+ .strategy-panel h4 { margin-top: 18px; }
+ .strategy-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+ .strategy-actions label { display: flex; gap: 8px; align-items: center; }
+ .strategy-actions input[type=file] { max-width: 230px; }
+ .strategy-equity { width: 100%; height: 180px; margin-top: 16px; }

@@ -9,3 +9,4 @@ venv/
 *.log
 .DS_Store
 docs/reference/*.pdf
+data/paper.sqlite3*

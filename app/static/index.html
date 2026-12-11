@@ -42,6 +42,7 @@
         <a href="#trade-title">Session</a>
         <a href="#research-title">Research</a>
         <a href="#plan-title">Position size</a>
+        <a href="#strategy-title">Strategy lab</a>
         <a href="#movers-title">Movers</a>
       </nav>
     </div>
@@ -184,6 +185,39 @@
         <button type="submit">Calculate</button>
       </form>
       <div id="plan-result" aria-live="polite"></div>
+    </section>
+
+    <section id="strategy-lab" class="panel strategy-panel" aria-labelledby="strategy-title">
+      <div class="panel-header">
+        <div><h2 id="strategy-title">Strategy lab</h2><p class="muted" id="strategy-symbol">Select a symbol</p></div>
+        <span class="badge">Signals &amp; historical simulation</span>
+      </div>
+      <p class="muted">Define your rules and test them on provider candles. Defaults are an editable example. Results model a single symbol and hypothetical fills.</p>
+      <form id="strategy-form">
+        <div id="strategy-fields"></div>
+        <div class="strategy-actions">
+          <button type="submit" id="strategy-run">Evaluate rules &amp; backtest</button>
+          <button type="button" id="strategy-save">Save settings</button>
+          <button type="button" id="strategy-export">Export settings</button>
+          <label>Import settings <input type="file" id="strategy-import" accept="application/json,.json"></label>
+          <label><input type="checkbox" id="strategy-monitor"> Refresh analysis every minute</label>
+        </div>
+      </form>
+      <p id="strategy-status" role="status" class="muted">Choose rules, then evaluate.</p>
+      <section class="paper-section" aria-labelledby="paper-title">
+        <div class="panel-header">
+          <h3 id="paper-title">Forward paper sessions</h3>
+          <div class="strategy-actions">
+            <button type="button" id="paper-start" disabled>Start paper session with evaluated rules</button>
+            <button type="button" id="paper-refresh">Refresh paper log</button>
+          </div>
+        </div>
+        <p class="muted">A paper session records new provider candles after you start it. Fills and exits are modeled at candle resolution. Settings and ledgers persist on this server. One session runs at a time while the server is running.</p>
+        <p id="paper-status" role="status" class="muted"></p>
+        <div id="paper-runs"></div>
+        <div id="paper-detail"></div>
+      </section>
+      <div id="strategy-results"></div>
     </section>
 
     <div class="list-heading">

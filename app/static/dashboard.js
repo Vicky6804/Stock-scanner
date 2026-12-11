@@ -1,5 +1,6 @@
 import { openChart, refreshChart, percentText, priceText, sessionText } from "./chart.js";
 import { initializeTrade, showTrade, refreshTrade, showMarketOverview, refreshMarketOverview } from "./trade.js";
+import { selectStrategySymbol } from "./strategy.js";
 
 const byId = id => document.getElementById(id);
 const symbols = {
@@ -87,6 +88,7 @@ function selectSymbol(nextMarket, rawSymbol, period = null) {
     render();
   }
   showTrade(market, symbol);
+  selectStrategySymbol(market, symbol);
   openChart(market, symbol, period);
 }
 

@@ -25,7 +25,27 @@ Open http://127.0.0.1:8000. Run tests with `python -m unittest discover -s tests
 
 The new routes are `GET /api/market-overview?market=...`, `GET /api/session-movers?market=...&mode=...`, `GET /api/trade-context?market=...&symbol=...`, and `GET /api/research?market=...&symbol=...`. Missing fields are shown as unavailable. Exchange-level stock order books, halt status, broker borrow/locate availability, and guaranteed real-time stock quotes require other feeds.
 
-## Charts
+## Strategy lab
+
+The dashboard's Strategy lab evaluates configurable entry rules and runs a single-symbol historical simulation on the same provider candles as the charts. Select a market and symbol, set the history window and candle interval, then choose **Evaluate rules & backtest**.
+
+Entry triggers include MACD signal-line crossover, fast/slow EMA crossover, and a close beyond the preceding breakout range. Optional filters require EMA trend alignment, session bar VWAP alignment, an RSI band, and a minimum volume ratio. Short RSI limits mirror the long limits around 50. Indicator warmup uses only the selected sample, and signals use completed candles.
+
+Risk controls include equity-based risk per trade, an exposure cap, quantity increments and minimum order value, modeled percentage fees and slippage, minimum net reward/risk, daily trade and loss limits, cooldown, and a drawdown circuit breaker. Exits include ATR or percentage stops, a target in risk units, break-even, ATR trailing, opposite rules, time in trade, and exchange-local session clocks. Review the stock clock settings when switching markets. Daily candles require session exits to be disabled.
+
+Settings are saved in the current browser and can be imported or exported as JSON. The latest completed bar shows each rule's result and indicator values. Matched rules show a reference position plan. The historical report includes an equity curve, signal matches, trade log, modeled P&L, drawdown, win rate, profit factor, and average R. Export a run to retain its exact settings and calculations. An optional one-minute monitor refreshes the analysis while the page is visible.
+
+After evaluating your rules, **Start paper session with evaluated rules** creates a forward paper ledger. The server checks for new completed candles every minute, retains the initial indicator warmup, and appends future observations. It excludes earlier entries and any next-candle open preceding the session's creation time. Modeled entries, stops, targets and account limits use the saved settings. A session continues while the server runs and resumes from its stored ledger after a restart. Processing after an interruption models the subsequently received candles at bar resolution.
+
+Paper history is stored locally in `data/paper.sqlite3`. One paper session runs at a time. The dashboard shows realized equity, marked equity, open positions, observed timestamps, pending signals and the ledger. Stopping a session models a close at its last stored candle, whose timestamp may be old. Provider failures retain state for retry. A data gap that prevents reliable replay changes the session to **needs_review**, and the capacity limit is 20,000 bars. Review and export it before starting a replacement session. Each new session has its own capital.
+
+The paper endpoints are `POST /api/paper/start`, `GET /api/paper`, `GET /api/paper/{id}`, and `POST /api/paper/{id}/stop`.
+
+`POST /api/strategy/evaluate` accepts market, symbol, range, interval, optional custom dates, and a settings object. Signals form at bar close, with simulated entry at the following bar open. Stop gaps use the opening price, ambiguous candles resolve stop first, and trailing/break-even changes apply on the next bar. Positions still open at the sample end are valued with an end-of-sample close. The execution model and data timestamps are shown with every report.
+
+All defaults are editable examples. Historical results are hypothetical and depend on the selected sample, data quality, costs and fill assumptions. Short availability, portfolio-wide exposures, market impact, variable spreads, taxes and broker orders require separate handling. Monitoring refreshes research signals and historical simulations. Broker execution is a separate integration.
+
+## Chart interaction
 
 Select a symbol from a results table or enter a ticker for the active market. Choose a preset or enter custom dates, then move across the chart to inspect a bar. Select two points to compare their closing prices. The range return compares the first and last available closes in the selected window. Dates without trading use the available bars within the range. Older intraday history depends on provider retention, and long windows use coarser bars. To inspect a specific older day, narrow the date range and use daily bars.
 

@@ -1,70 +1,98 @@
-# Momentum Scanner
+# Momentum Desk
 
-A FastAPI dashboard that ranks live Binance Spot USDT pairs and selected NSE and US stocks by momentum. It applies price, liquidity, daily change, relative volume, and intraday high hold filters. The dashboard shows the five highest scoring results from each market.
+FastAPI day-trading research workspace for Binance Spot USDT pairs, NSE equities, and major US listed exchanges. It includes interactive price charts, market movers, session analytics, and symbol research.
 
-This is a research tool, not trading advice. Data can be delayed or unavailable, and a high score does not predict a profitable trade.
+## Run
 
-## Project layout
-
-```text
-app/
-  main.py           FastAPI routes
-  scanner.py        Market fetch, filters, and scoring
-  static/index.html Dashboard
-docs/
-  screenshots/      UI screenshots
-  reference/        Local research PDFs (excluded from Git)
-Dockerfile          Container entry point
-requirements.txt    Python dependencies
-```
-
-The reference PDFs are kept locally and excluded from Git because their redistribution rights are unclear. The scanner has no runtime dependency on them.
-
-## Run locally
-
-Use Python 3.11 or newer. From the repository root:
+Python 3.11 or newer:
 
 ```powershell
-py -3.11 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000>. The dashboard requests a scan on load and can refresh every 1, 5, or 15 minutes. `GET /health` checks that the web server is running; `GET /api/scan` returns a scan cached for up to 60 seconds. Concurrent requests share one scan within a server process. For command line JSON output, run `python -m app.scanner`.
+Open http://127.0.0.1:8000. Run tests with `python -m unittest discover -s tests -v`.
 
-On macOS/Linux, use `python3 -m venv .venv`, `source .venv/bin/activate`, and `python -m uvicorn app.main:app --reload`.
+## Day-trading workspace
 
-## Run with Docker
+- **Market context.** Benchmarks update with the selected market, alongside links to exchange calendars, official announcements, economic release schedules, and the US trading halts page. The movers board switches between session gainers, losers, and most active. Stock activity ranks by shares traded and Binance activity ranks by rolling quote volume. Price and move filters narrow the displayed rows.
+- **Session snapshot.** Select a symbol to see its latest observed price, session range, opening gap, prior-session levels, 14-session ATR, and volume versus the average of 20 completed sessions. The full-day volume ratio can compare a partial session with full sessions. For stocks, same-time relative volume uses the same number of completed five-minute bars from recent sessions when enough matching history exists. US premarket and after-hours summaries appear when Yahoo provides the bars and session boundaries. Binance uses a UTC day.
+- **Chart levels.** The 1D chart can overlay the prior high, low and close, completed 5- and 15-minute opening ranges, and session VWAP where available. Stock VWAP estimates typical price weighted by five-minute share volume. Binance VWAP divides cumulative quote volume by base volume.
+- **Research.** Stock company data, reported float and shares outstanding, bid and ask, earnings windows, corporate actions, and publisher headlines are shown when available. Binance Spot provides top-of-book quotes and pair details, with direct links to its announcements. Yahoo Finance Search supplies matched headlines and covers Bitcoin, Ether, and Solana through their underlying asset symbols. Quote times, receipt times, and retrieval times are labeled separately. Earnings estimates can change, and headlines can provide context for further research.
+- **Trade planning.** The watchlist is stored in the current browser. The position size calculator models manually entered entry, stop, target, loss budget, position cap, fees, and slippage. For Binance Spot longs it uses the reported quantity increment and flags the reported minimum order value when available. Actual fills can differ from the entered prices.
+
+The new routes are `GET /api/market-overview?market=...`, `GET /api/session-movers?market=...&mode=...`, `GET /api/trade-context?market=...&symbol=...`, and `GET /api/research?market=...&symbol=...`. Missing fields are shown as unavailable. Exchange-level stock order books, halt status, broker borrow/locate availability, and guaranteed real-time stock quotes require other feeds.
+
+## Strategy lab
+
+The dashboard's Strategy lab evaluates configurable entry rules and runs a single-symbol historical simulation on the same provider candles as the charts. Select a market and symbol, set the history window and candle interval, then choose **Evaluate rules & backtest**.
+
+Entry triggers include MACD signal-line crossover, fast/slow EMA crossover, and a close beyond the preceding breakout range. Optional filters require EMA trend alignment, session bar VWAP alignment, an RSI band, and a minimum volume ratio. Short RSI limits mirror the long limits around 50. Indicator warmup uses only the selected sample, and signals use completed candles.
+
+Risk controls include equity-based risk per trade, an exposure cap, quantity increments and minimum order value, modeled percentage fees and slippage, minimum net reward/risk, daily trade and loss limits, cooldown, and a drawdown circuit breaker. Exits include ATR or percentage stops, a target in risk units, break-even, ATR trailing, opposite rules, time in trade, and exchange-local session clocks. Review the stock clock settings when switching markets. Daily candles require session exits to be disabled.
+
+Settings are saved in the current browser and can be imported or exported as JSON. The latest completed bar shows each rule's result and indicator values. Matched rules show a reference position plan. The historical report includes an equity curve, signal matches, trade log, modeled P&L, drawdown, win rate, profit factor, and average R. Export a run to retain its exact settings and calculations. An optional one-minute monitor refreshes the analysis while the page is visible.
+
+After evaluating your rules, **Start paper session with evaluated rules** creates a forward paper ledger. The server checks for new completed candles every minute, retains the initial indicator warmup, and appends future observations. It excludes earlier entries and any next-candle open preceding the session's creation time. Modeled entries, stops, targets and account limits use the saved settings. A session continues while the server runs and resumes from its stored ledger after a restart. Processing after an interruption models the subsequently received candles at bar resolution.
+
+Paper history is stored locally in `data/paper.sqlite3`. One paper session runs at a time. The dashboard shows realized equity, marked equity, open positions, observed timestamps, pending signals and the ledger. Stopping a session models a close at its last stored candle, whose timestamp may be old. Provider failures retain state for retry. A data gap that prevents reliable replay changes the session to **needs_review**, and the capacity limit is 20,000 bars. Review and export it before starting a replacement session. Each new session has its own capital.
+
+The paper endpoints are `POST /api/paper/start`, `GET /api/paper`, `GET /api/paper/{id}`, and `POST /api/paper/{id}/stop`.
+
+`POST /api/strategy/evaluate` accepts market, symbol, range, interval, optional custom dates, and a settings object. Signals form at bar close, with simulated entry at the following bar open. Stop gaps use the opening price, ambiguous candles resolve stop first, and trailing/break-even changes apply on the next bar. Positions still open at the sample end are valued with an end-of-sample close. The execution model and data timestamps are shown with every report.
+
+All defaults are editable examples. Historical results are hypothetical and depend on the selected sample, data quality, costs and fill assumptions. Short availability, portfolio-wide exposures, market impact, variable spreads, taxes and broker orders require separate handling. Monitoring refreshes research signals and historical simulations. Broker execution is a separate integration.
+
+## Chart interaction
+
+Select a symbol from a results table or enter a ticker for the active market. Choose a preset or enter custom dates, then move across the chart to inspect a bar. Select two points to compare their closing prices. The range return compares the first and last available closes in the selected window. Dates without trading use the available bars within the range. Older intraday history depends on provider retention, and long windows use coarser bars. To inspect a specific older day, narrow the date range and use daily bars.
+
+`GET /api/chart` accepts `market`, `symbol`, `range`, and an optional `interval` from one minute to one month where supported. Custom ranges use inclusive `start` and `end` dates in `YYYY-MM-DD` format. Binance supplies spot candles and Yahoo Finance supplies stock candles. A point's day change compares its close with the previous session close when available.
 
 ```bash
-docker build -t momentum-scanner .
-docker run --rm -p 8000:8000 momentum-scanner
+docker build -t momentum-desk .
+docker run --rm -p 8000:8000 momentum-desk
 ```
 
-This starts the app on port 8000. It does not publish it to the internet. A GitHub repository stores the code; hosting the live dashboard requires a separate server or platform that runs Python and permits outbound calls to Binance and Yahoo Finance.
+## Data coverage
 
-## Data and scoring
+| View | Source and coverage | Timing |
+| --- | --- | --- |
+| Crypto gainers | Binance USDT pairs excluding known stablecoins; minimum $1M quote volume | Rolling 24-hour change; quote close time |
+| NSE gainers | Yahoo equity screener, NSE exchange | Regular-session quotes; may be delayed |
+| US gainers | Yahoo equity screener, Nasdaq / NYSE / NYSE American | Regular-session quotes; may be delayed |
+| 60-day gainers | Daily candles for screened liquid Binance pairs and liquid Yahoo-listed equities, plus the stock watchlists | Latest completed session, with baseline and end dates shown |
+| Momentum | Binance candidates and curated NSE / US watchlists in scanner.py | Crypto rolling 24h; stocks daily candles |
 
-| Market | Source | Initial filter | RVOL baseline |
-| --- | --- | --- | --- |
-| Crypto | Binance public Spot REST API | USDT pairs, $0.05–$20 price, at least $5M 24 hour quote volume, at least +3% 24 hour change | Current 24 hour quote volume divided by the average of up to 14 completed daily candles |
-| NSE | Yahoo Finance through `yfinance` | Curated symbols, ₹20–₹500 price, at least 300,000 shares, above +0.5% vs previous close | Latest daily share volume divided by the preceding 14 sessions' average |
-| US | Yahoo Finance through `yfinance` | Curated common stocks, $1–$20 price, at least 500,000 shares, at least +2% vs previous close | Latest daily share volume divided by the preceding 14 sessions' average |
+Gainers show the ten highest positive changes in provider coverage, without the momentum price restrictions. No promise of complete exchange coverage or guaranteed real-time stock data is made. Outside trading hours the latest session remains visible with its quote time. Quotes can contain corporate-action distortions. Turnover is an estimate of price times share volume for stocks, in millions of local currency. Crypto turnover is actual quote volume in USDT millions.
 
-The score is capped at 100 and weights RVOL, change, liquidity, price range, and high hold. It is a heuristic ranking, not a backtested signal. Crypto uses a rolling 24 hour ticker; NSE and US stocks use daily candles. Scores across markets are not directly comparable. Stock data may remain on the previous session outside market hours. Daily RVOL compares the latest session's share volume to the preceding 14 sessions; during an open session, this is a partial-day comparison and may understate activity. Provider outages, rate limits, regional restrictions, and symbol changes can interrupt scans.
+`GET /api/gainers/60d` reports 60-calendar-day price performance. For each market it takes the latest completed session and divides its close by the last trading close on or before the cutoff, then subtracts 1 and multiplies by 100. The board compares securities with sufficient history and reports its actual coverage. Stock returns use Yahoo's split-adjusted close without dividends. On the first request, each market may show a loading state while its history is fetched.
 
-## API response
+Historical coverage includes up to 80 liquid Binance USDT pairs and up to 50 liquid screener picks per stock market plus the existing watchlists. Rankings are cached for 30 minutes. Each market reports its coverage and refresh state independently.
 
-`GET /api/scan` returns a timestamp, elapsed seconds, a `cached` flag, an `errors` object, and `crypto`, `indian_stocks`, and `us_stocks` arrays. Each row includes symbol, market, price, currency, change percentage, RVOL, volume, turnover, daily high/low, high hold, score, signals, and an optional risk flag. An empty array with no market error means nothing met the filters; an entry in `errors` means that market's provider failed.
+Momentum filters: crypto $0.05-$20, $5M volume, +3%; NSE INR20-INR500, 300k shares, above +0.5%; US $1-$20, 500k shares, +2%. RVOL compares current volume with 14 completed daily sessions. Intraday stock volume is partial; crypto uses a rolling window against calendar days. Scores are heuristic, with each market ranked separately. Float, headlines and bid/ask are available in symbol research where the provider supplies them.
 
-## Growing the project
+## Refresh and failures
 
-The 60-second cache is per process. For multiple workers or servers, use a shared cache and a scheduled scan job so provider traffic does not grow with worker count. Add authentication and request limits before exposing the API publicly. Before treating the score as a predictive model, record historical scan snapshots and measure forward returns, drawdown, and turnover with walk-forward validation. The current weights and universe are hand selected and have not been backtested.
+`GET /api/scan` immediately returns a snapshot, or a loading response during the first scan. One background scan runs per process; requests share it. A new scan starts on a request after the 60-second cache expires. Failures retry after 15 seconds. Each failed section retains its last successful results for at most 15 minutes and is explicitly marked stale; older rows are hidden. A stalled scan does not prevent cached HTTP responses. The dashboard polls during refresh and normally checks once per minute. Turning auto refresh off stops periodic checks, although an already requested scan is polled until complete.
 
-## Notes
+`GET /health` reports process health and snapshot availability, not provider readiness. API timestamps use UTC; the browser displays local times. Error details are kept out of public responses. Stock gainers are provider quotes, not a licensed exchange streaming feed. Regional restrictions and rate limits can interrupt feeds.
 
-- The NSE universe is a curated list in `app/scanner.py`, not every listed NSE stock.
-- The US universe is a curated watchlist in `app/scanner.py`, not every listed US stock. It does not verify free float, exchange listing status, or real-time premarket activity.
-- No API keys or mock data are required.
-- Local reference documents are not needed to run the application.
+The cache is in memory and resets on restart. Run one web worker for this small deployment. Multiple instances need a shared snapshot store and a single scheduled scanner to avoid multiplying provider traffic. Provider calls have timeouts, but total scan duration can exceed an individual timeout because symbol requests run in batches. No trading orders or account connections exist.
+
+## Files
+
+- app/main.py: HTTP routes, background refresh, cache and stale data policy
+- app/scanner.py: providers, filters, scoring and gainers
+- app/charts.py: symbol history, time frames, and chart returns
+- app/gainers.py: 60-day ranking and history cache
+- app/market_overview.py: benchmark quotes, official reference links, and session mover endpoint
+- app/trade_context.py: session statistics, opening ranges, and liquidity and volatility metrics
+- app/research.py: provider company information, quotes, events, and headlines
+- app/static/: responsive dashboard and interactive charts
+- tests/: provider parsing, rankings, isolation, cache and stale expiry tests
+- docs/screenshots/: dashboard captures
+
+No API keys or mock data are required. For sustained production use, select licensed feeds with the required exchange entitlements and add centralized scan storage, deployment monitoring and access controls as appropriate.

@@ -1,63 +1,111 @@
-"""
-FastAPI server for the 2026 Ross Cameron Crypto, NSE & US Momentum Scanner.
-Run: uvicorn app.main:app --reload
-Then open: http://127.0.0.1:8000
-"""
+"""HTTP dashboard and nonblocking, single-process snapshot cache."""
+from contextlib import asynccontextmanager
+import asyncio
+from contextlib import suppress
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
-from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
+import logging
 import time
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-import uvicorn
-
+from fastapi.staticfiles import StaticFiles
+from app.charts import chart_router
+from app.gainers import gainers_router
+from app.market_overview import market_overview_router
+from app.research import research_router
 from app.scanner import run_full_scan
+from app.trade_context import trade_context_router
+from app.strategy import strategy_router
+from app.paper import paper_router, paper_loop
 
-app = FastAPI(title="2026 Momentum Scanner (Crypto + NSE + US)")
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
+MAX_STALE_SECONDS = 900
 _scan_lock = Lock()
 _scan_executor = ThreadPoolExecutor(max_workers=1)
-_scan_future: Future | None = None
-_scan_result: dict | None = None
+_scan_future = None
+_scan_result = None
 _scan_expires_at = 0.0
+_last_good = {}
 
-
-@app.get("/", response_class=HTMLResponse)
-def home():
-    return (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.get("/api/scan")
-def api_scan():
-    global _scan_future, _scan_result, _scan_expires_at
-    with _scan_lock:
-        now = time.monotonic()
-        if _scan_result is not None and now < _scan_expires_at:
-            return {**_scan_result, "cached": True}
-        if _scan_future is None:
-            _scan_future = _scan_executor.submit(run_full_scan)
-        future = _scan_future
+def _refresh():
+    global _scan_result, _scan_expires_at
     try:
-        result = future.result()
-    except Exception:
+        result = run_full_scan()
+        now = time.time()
+        status = {}
         with _scan_lock:
-            if _scan_future is future:
-                _scan_future = None
-        raise
-    with _scan_lock:
-        if _scan_future is future:
+            for market in ('crypto', 'indian_stocks', 'us_stocks'):
+                for kind in ('momentum', 'gainers'):
+                    key = (kind, market)
+                    target = result if kind == 'momentum' else result['gainers']['markets']
+                    errors = result['errors'] if kind == 'momentum' else result['gainers']['errors']
+                    failed = market in errors
+                    if not failed:
+                        _last_good[key] = (target[market], now)
+                    previous = _last_good.get(key)
+                    stale = bool(failed and previous and now - previous[1] <= MAX_STALE_SECONDS)
+                    if stale:
+                        target[market] = previous[0]
+                    status[f'{kind}:{market}'] = dict(state='stale' if stale else 'error' if failed else 'ok',
+                        last_success=datetime.fromtimestamp(previous[1], timezone.utc).isoformat() if previous else None,
+                        message=errors.get(market))
+            result['status'] = status
             _scan_result = result
-            _scan_expires_at = time.monotonic() + SCAN_TTL_SECONDS
-            _scan_future = None
-    return {**result, "cached": False}
+            _scan_expires_at = time.monotonic() + (15 if result['errors'] or result['gainers']['errors'] else SCAN_TTL_SECONDS)
+    except Exception:
+        logging.getLogger(__name__).exception('Snapshot refresh failed')
 
+def _start_refresh():
+    global _scan_future
+    if _scan_future is None or _scan_future.done():
+        _scan_future = _scan_executor.submit(_refresh)
 
-if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+@asynccontextmanager
+async def lifespan(app):
+    with _scan_lock:
+        _start_refresh()
+    paper_task = asyncio.create_task(paper_loop())
+    try:
+        yield
+    finally:
+        paper_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await paper_task
+        _scan_executor.shutdown(wait=False, cancel_futures=True)
 
+app = FastAPI(title='Momentum Desk', lifespan=lifespan)
+app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
+app.include_router(chart_router)
+app.include_router(gainers_router)
+app.include_router(market_overview_router)
+app.include_router(research_router)
+app.include_router(trade_context_router)
+app.include_router(strategy_router)
+app.include_router(paper_router)
+
+@app.get('/', response_class=HTMLResponse)
+def home():
+    return (BASE_DIR / 'static' / 'index.html').read_text(encoding='utf-8')
+
+@app.get('/health')
+def health():
+    return {'status': 'ok', 'snapshot_available': _scan_result is not None}
+
+@app.get('/api/scan')
+def api_scan():
+    with _scan_lock:
+        expired = time.monotonic() >= _scan_expires_at
+        if expired or _scan_result is None:
+            _start_refresh()
+        refreshing = _scan_future is not None and not _scan_future.done()
+        if _scan_result is None:
+            return dict(loading=True, refreshing=refreshing, crypto=[], indian_stocks=[], us_stocks=[], errors={}, gainers={'markets': {}, 'errors': {}})
+        result = {**_scan_result, 'cached': True, 'refreshing': refreshing, 'loading': False}
+        # A stalled refresh must never leave an old snapshot presented as current.
+        age = time.time() - datetime.fromisoformat(result['timestamp'].replace('Z', '+00:00')).timestamp()
+        if age > MAX_STALE_SECONDS:
+            return dict(loading=False, refreshing=refreshing, expired=True, timestamp=result['timestamp'], crypto=[], indian_stocks=[], us_stocks=[], errors={m:'Snapshot expired' for m in ('crypto','indian_stocks','us_stocks')}, gainers={'markets':{}, 'errors':{m:'Snapshot expired' for m in ('crypto','indian_stocks','us_stocks')}})
+        return result

@@ -5,12 +5,32 @@ from __future__ import annotations
 
 import concurrent.futures
 import math
+import logging
+from datetime import datetime, timezone
 import time
 from dataclasses import dataclass, asdict
+from threading import Lock
 from typing import List, Optional, Dict, Any
 
 import requests
 import yfinance as yf
+
+# yfinance bulk downloads share a module-level results buffer.
+_stock_download_lock = Lock()
+
+
+def _download_stock_history(symbols, period):
+    with _stock_download_lock:
+        return yf.download(
+            tickers=symbols,
+            period=period,
+            interval="1d",
+            group_by="ticker",
+            threads=True,
+            auto_adjust=False,
+            progress=False,
+            timeout=15,
+        )
 
 
 # Curated 2026 NSE Momentum & Hot-Sector Universe (Lower-priced ₹20–₹500 + high-beta movers)
@@ -206,6 +226,7 @@ def scan_crypto(limit: int = 5) -> List[ScanResult]:
                 risk_flag=risk,
             )
         except Exception:
+            logging.getLogger(__name__).warning("Crypto candle unavailable for %s", sym, exc_info=True)
             return None
 
     results: List[ScanResult] = []
@@ -214,6 +235,8 @@ def scan_crypto(limit: int = 5) -> List[ScanResult]:
             if res is not None:
                 results.append(res)
 
+    if top_candidates and not results:
+        raise ValueError("Crypto candle data unavailable")
     results.sort(key=lambda r: r.score, reverse=True)
     return results[:limit]
 
@@ -226,22 +249,19 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
     - High Total Volume (>= 300k shares)
     - Positive momentum (% change)
     """
-    data = yf.download(
-        tickers=NSE_UNIVERSE,
-        period="20d",
-        interval="1d",
-        group_by="ticker",
-        threads=True,
-        progress=False,
-    )
+    data = _download_stock_history(NSE_UNIVERSE, "20d")
 
+    if data is None or data.empty:
+        raise ValueError("NSE market data unavailable")
     results: List[ScanResult] = []
+    usable_symbols = 0
     for sym in NSE_UNIVERSE:
         try:
             df = data[sym].dropna()
             if len(df) < 15:
                 continue
 
+            usable_symbols += 1
             today = df.iloc[-1]
             prev = df.iloc[-2]
             price = float(today["Close"])
@@ -315,21 +335,15 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
         except Exception:
             continue
 
+    if usable_symbols == 0:
+        raise ValueError("NSE market data has no usable symbols")
     results.sort(key=lambda r: r.score, reverse=True)
     return results[:limit]
 
 
 def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
     """Rank a curated US common-stock watchlist from daily Yahoo candles."""
-    data = yf.download(
-        tickers=US_UNIVERSE,
-        period="1mo",
-        interval="1d",
-        group_by="ticker",
-        threads=True,
-        progress=False,
-        timeout=15,
-    )
+    data = _download_stock_history(US_UNIVERSE, "1mo")
     if data is None or data.empty:
         raise ValueError("US market data unavailable")
 
@@ -400,9 +414,104 @@ def scan_us_stocks(limit: int = 5) -> List[ScanResult]:
     return results[:limit]
 
 
+def _timestamp(value, scale=1):
+    try:
+        stamp = float(value) / scale
+        if math.isfinite(stamp) and stamp > 0:
+            return datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+    except (ValueError, OverflowError, OSError, TypeError):
+        pass
+    return None
+
+
+def scan_session_movers(market, mode="gainers", limit=10):
+    """Rank movers by regular-session change or shares, or Binance 24h statistics."""
+    rows = []
+    if market == "crypto":
+        response = requests.get("https://api.binance.com/api/v3/ticker/24hr", timeout=10)
+        response.raise_for_status()
+        tickers = response.json()
+        if not isinstance(tickers, list) or not tickers:
+            raise ValueError("Invalid Binance ticker response")
+        for ticker in tickers:
+            try:
+                symbol = ticker["symbol"]
+                if not symbol.endswith("USDT") or symbol in STABLECOINS:
+                    continue
+                price = float(ticker["lastPrice"])
+                change = float(ticker["priceChangePercent"])
+                turnover = float(ticker["quoteVolume"])
+                if not all(math.isfinite(v) for v in (price, change, turnover)) or price <= 0 or turnover < 1_000_000:
+                    continue
+                rows.append(dict(symbol=symbol, price=price, change_pct=change, turnover=turnover / 1e6,
+                                 as_of=_timestamp(ticker.get("closeTime"), 1000)))
+            except (AttributeError, KeyError, ValueError, TypeError):
+                continue
+        activity_key = "turnover"
+    else:
+        exchange = (
+            yf.EquityQuery("eq", ["exchange", "NSI"]) if market == "indian_stocks" else
+            yf.EquityQuery("is-in", ["exchange", "NMS", "NYQ", "ASE", "NGM", "NCM"])
+        )
+        filters = [exchange, yf.EquityQuery("gt", ["dayvolume", 0])]
+        if mode != "active":
+            filters.append(yf.EquityQuery("gt" if mode == "gainers" else "lt", ["percentchange", 0]))
+        response = yf.screen(yf.EquityQuery("and", filters), size=max(25, limit),
+                             sortField="dayvolume" if mode == "active" else "percentchange",
+                             sortAsc=mode == "losers")
+        if not isinstance(response, dict) or not isinstance(response.get("quotes"), list):
+            raise ValueError("Invalid Yahoo screener response")
+        for quote in response["quotes"]:
+            try:
+                symbol = quote["symbol"]
+                if not isinstance(symbol, str) or not symbol:
+                    continue
+                price = float(quote["regularMarketPrice"])
+                change = float(quote["regularMarketChangePercent"])
+                volume = float(quote["regularMarketVolume"])
+                if not all(math.isfinite(v) for v in (price, change, volume)) or price <= 0 or volume <= 0:
+                    continue
+                turnover = price * (volume / 1e6)
+                if not math.isfinite(turnover):
+                    continue
+                rows.append(dict(symbol=symbol, price=price, change_pct=change, volume=volume,
+                                 turnover=turnover, as_of=_timestamp(quote.get("regularMarketTime")),
+                                 market_state=quote.get("marketState", "UNKNOWN"),
+                                 feed="Yahoo screener - may be delayed"))
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+        if response["quotes"] and not rows:
+            raise ValueError("No valid screener quotes")
+        activity_key = "volume"
+
+    if mode == "gainers":
+        rows = [row for row in rows if row["change_pct"] > 0]
+    elif mode == "losers":
+        rows = [row for row in rows if row["change_pct"] < 0]
+    sort_key = activity_key if mode == "active" else "change_pct"
+    return sorted(rows, key=lambda row: row[sort_key], reverse=mode != "losers")[:limit]
+
+
+def scan_gainers():
+    """Fetch each market's session gainers independently."""
+    output, errors = {}, {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+        jobs = {market: executor.submit(scan_session_movers, market)
+                for market in ("crypto", "indian_stocks", "us_stocks")}
+        for market, future in jobs.items():
+            try:
+                output[market] = future.result()
+            except Exception:
+                logging.getLogger(__name__).exception("Gainers provider failed: %s", market)
+                output[market] = []
+                errors[market] = "Market data unavailable"
+    return dict(markets=output, errors=errors)
+
+
 def run_full_scan() -> Dict[str, Any]:
     t0 = time.time()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        f_gainers = ex.submit(scan_gainers)
         f_crypto = ex.submit(scan_crypto, 5)
         f_nse = ex.submit(scan_indian_stocks, 5)
         f_us = ex.submit(scan_us_stocks, 5)
@@ -410,25 +519,31 @@ def run_full_scan() -> Dict[str, Any]:
         try:
             crypto = [r.to_dict() for r in f_crypto.result()]
         except Exception:
+            logging.getLogger(__name__).exception("Crypto scan failed")
             crypto = []
             errors["crypto"] = "Market data unavailable"
         try:
             nse = [r.to_dict() for r in f_nse.result()]
         except Exception:
+            logging.getLogger(__name__).exception("NSE scan failed")
             nse = []
             errors["indian_stocks"] = "Market data unavailable"
         try:
             us = [r.to_dict() for r in f_us.result()]
         except Exception:
+            logging.getLogger(__name__).exception("US scan failed")
             us = []
             errors["us_stocks"] = "Market data unavailable"
 
+        gainers = f_gainers.result()
+
     return {
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "elapsed_sec": round(time.time() - t0, 2),
         "crypto": crypto,
         "indian_stocks": nse,
         "us_stocks": us,
+        "gainers": gainers,
         "errors": errors,
     }
 

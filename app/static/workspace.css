@@ -193,3 +193,12 @@ tbody tr:hover { background: #232b38; }
 .mover-filters { background: #21262f; }
 input::placeholder { color: #8f9cb1; opacity: 1; }
 button:hover:not(:disabled), select:hover, input:hover { border-color: #7284a0; }
+:root .archive-table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 20px;
+  border: 1px solid var(--border, #293344);
+  border-radius: 8px;
+}
+:root .archive-table table { margin: 0; min-width: 800px; }
+:root .archive-table td, :root .archive-table th { white-space: nowrap; }

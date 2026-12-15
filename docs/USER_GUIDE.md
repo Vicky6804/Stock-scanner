@@ -322,7 +322,7 @@ Paper fills are simulated. Real-account execution remains a separate broker inte
 
 ## 9. Use the daily archive
 
-Choose **Daily archive**, then use **Saved day**. Each day contains the latest saved scan, covering all three markets.
+Choose **Daily archive**, then select any of the rolling 30 dates through today. Each market shows reconstructed opening and completed closing rankings, followed by a separate recorded live scan if one was collected.
 
 Archived scan data includes session gainers, top-five momentum candidates and their five pillar values, score, signals, risk flags, timestamps and provider/error status. Charts, symbol research and headlines are loaded on demand in their own views.
 
@@ -330,7 +330,7 @@ The retention window is today plus the preceding 29 days, using Asia/Kolkata cal
 
 New scans replace the earlier snapshot for the same day. If a provider fails, earlier available rows from that day are retained with stale/error status. The daily saved time and individual quote times can therefore differ.
 
-Days appear as scans are collected. Earlier unrecorded days and periods with the server off remain unavailable. Keep the server running for continuous collection, including when the browser is closed.
+History backfills on startup and refreshes every 30 minutes while the server runs. Opening means the first completed five-minute candle; closing means a completed regular session. Opening RVOL compares 14 preceding opening intervals, and closing RVOL compares 14 preceding full sessions. NSE opening bars and their preceding closes use Upstox; NSE closing bars use Yahoo daily data. Each phase identifies its source. Missing or zero baseline volume prevents five-pillar qualification. Dates follow each market's session timezone. Rankings cover the displayed current candidate universe rather than every historical listing. Coverage and provider failures are shown. Keep the server running for updates, including when the browser is closed.
 
 ## 10. Understand storage and refresh
 
@@ -404,6 +404,6 @@ Examples of read-only data requests follow.
 /api/archive/2026-12-15
 ~~~
 
-Markets use crypto, indian_stocks or us_stocks. The archive example returns a record only if that date remains retained and a scan was collected.
+Markets use crypto, indian_stocks or us_stocks. The archive example returns recorded scans and reconstructed history independently within the rolling 30-day window; missing history is explicitly unavailable.
 
 Implementation details are in [README](../README.md), [scanner.py](../app/scanner.py), [strategy.py](../app/strategy.py), [paper.py](../app/paper.py), and [archive.py](../app/archive.py).

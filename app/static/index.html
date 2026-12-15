@@ -242,8 +242,8 @@
 
     <section class="panel" aria-labelledby="archive-title">
       <h2 id="archive-title">Daily archive · 30 days</h2>
-      <p class="muted">Latest saved scan per day, Asia/Kolkata. Includes all three markets and the five scoring pillars. Days appear as scans are collected.</p>
-      <label>Saved day <select id="archive-day"></select></label>
+      <p class="muted">Rolling 30 calendar days through today. Historical opening (first five minutes) and completed closing rankings refresh every 30 minutes while the server runs. Dates use each market's session timezone. Recorded live scans remain separate.</p>
+      <label>Session date <select id="archive-day"></select></label>
       <button type="button" id="archive-refresh">Refresh archive</button>
       <div id="archive-content" class="scroll" aria-live="polite"></div>
     </section>

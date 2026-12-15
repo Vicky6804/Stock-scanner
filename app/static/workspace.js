@@ -3,7 +3,7 @@ const views = {
   research: { title: "Symbol research", heading: "Know the setup.", subtitle: "Session levels, liquidity and sourced research." },
   risk: { title: "Position sizing", heading: "Plan the risk first.", subtitle: "Model size, costs and reward against your own limits." },
   strategy: { title: "Strategy lab", heading: "Rules you can measure.", subtitle: "Evaluate signals and inspect simulated performance." },
-  history: { title: "Daily archive", heading: "Your market record.", subtitle: "Revisit collected scans from the last 30 days." },
+  history: { title: "Daily archive", heading: "Your market record.", subtitle: "Compare session openings and closes across the last 30 days." },
 };
 const sections = [
   [".market-bar", ["overview", "research", "risk", "strategy"]],

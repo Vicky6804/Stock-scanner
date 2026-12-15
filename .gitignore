@@ -11,3 +11,5 @@ venv/
 docs/reference/*.pdf
 data/paper.sqlite3*
 data/archive.sqlite3*
+data/archive-candles/
+data/archive-nse/

@@ -1,11 +1,11 @@
 const byId = id => document.getElementById(id);
 const colors = {
-  grid: "#263649",
-  label: "#9aadc2",
-  rising: "#5adbb5",
-  falling: "#ff999e",
-  cursor: "#b2c4d9",
-  pinned: "#9dbbfa",
+  grid: "#303640",
+  label: "#a0abba",
+  rising: "#51d2ae",
+  falling: "#ff8295",
+  cursor: "#9cafca",
+  pinned: "#8fb5ff",
 };
 const intervalNames = {
   "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes",
@@ -406,7 +406,7 @@ function drawSeries(bars, x, y, bottom, color, candles) {
     return;
   }
   const gradient = context.createLinearGradient(0, 14, 0, bottom);
-  const rgb = color === colors.falling ? "255, 153, 158" : "90, 219, 181";
+  const rgb = color === colors.falling ? "255, 130, 149" : "81, 210, 174";
   gradient.addColorStop(0, "rgba(" + rgb + ", .27)");
   gradient.addColorStop(1, "rgba(" + rgb + ", .015)");
   context.beginPath();
@@ -453,6 +453,55 @@ function drawMarkers(x, y, top, bottom, left, right) {
   context.arc(currentX, currentY, 3.8, 0, 2 * Math.PI);
   context.fillStyle = "#ffffff";
   context.fill();
+  drawSelectionOverlay(x, y, top, bottom, left, right);
+}
+
+function drawSelectionOverlay(x, y, top, bottom, left, right) {
+  if (selection.length !== 2) return;
+  const [start, end] = selection.map(index => points()[index]);
+  const change = end.close - start.close;
+  const percent = start.close ? change / start.close * 100 : null;
+  const color = change < 0 ? colors.falling : change > 0 ? colors.rising : colors.label;
+  const label = percentText(percent);
+  const detail = priceText(change, activeChart.currency, true);
+  context.save();
+  // Connect the actual closing prices, preserving the user's selection order.
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(x(selection[0]), y(start.close));
+  context.lineTo(x(selection[1]), y(end.close));
+  context.stroke();
+  for (const index of selection) {
+    context.beginPath();
+    context.arc(x(index), y(points()[index].close), 4, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.fill();
+  }
+  context.font = "600 18px system-ui, sans-serif";
+  const labelWidth = context.measureText(label).width;
+  context.font = "12px system-ui, sans-serif";
+  const badgeWidth = Math.min(right - left, Math.max(labelWidth, context.measureText(detail).width) + 28);
+  const badgeHeight = 58;
+  const center = (x(selection[0]) + x(selection[1])) / 2;
+  const badgeLeft = Math.max(left, Math.min(right - badgeWidth, center - badgeWidth / 2));
+  const badgeTop = Math.min(top + 10, bottom - badgeHeight);
+  context.fillStyle = "rgba(25, 28, 34, .96)";
+  context.strokeStyle = color;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(badgeLeft, badgeTop, badgeWidth, badgeHeight, 8);
+  context.fill();
+  context.stroke();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = color;
+  context.font = "600 18px system-ui, sans-serif";
+  context.fillText(label, badgeLeft + badgeWidth / 2, badgeTop + 21, badgeWidth - 16);
+  context.fillStyle = "#a0abba";
+  context.font = "12px system-ui, sans-serif";
+  context.fillText(detail, badgeLeft + badgeWidth / 2, badgeTop + 43, badgeWidth - 16);
+  context.restore();
 }
 
 function chartLevels() {
@@ -533,7 +582,7 @@ function drawChart() {
     const volumeWidth = Math.max(1, Math.min(13, (right - left) / bars.length * .75));
     bars.forEach((point, index) => {
       const barHeight = (point.volume ?? 0) / volume * (volumeBottom - priceBottom - 4);
-      context.fillStyle = point.close >= point.open ? "rgba(90, 219, 181, .32)" : "rgba(255, 153, 158, .32)";
+      context.fillStyle = point.close >= point.open ? "rgba(81, 210, 174, .32)" : "rgba(255, 130, 149, .32)";
       context.fillRect(x(index) - volumeWidth / 2, volumeBottom - barHeight, volumeWidth, barHeight);
     });
   }

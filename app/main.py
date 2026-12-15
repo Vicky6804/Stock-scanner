@@ -19,6 +19,7 @@ from app.scanner import run_full_scan
 from app.trade_context import trade_context_router
 from app.strategy import strategy_router
 from app.paper import paper_router, paper_loop
+from app.archive import archive_router, save_scan
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
@@ -55,6 +56,7 @@ def _refresh():
             result['status'] = status
             _scan_result = result
             _scan_expires_at = time.monotonic() + (15 if result['errors'] or result['gainers']['errors'] else SCAN_TTL_SECONDS)
+        save_scan(result)
     except Exception:
         logging.getLogger(__name__).exception('Snapshot refresh failed')
 
@@ -63,17 +65,29 @@ def _start_refresh():
     if _scan_future is None or _scan_future.done():
         _scan_future = _scan_executor.submit(_refresh)
 
+
+async def scheduled_scans():
+    while True:
+        await asyncio.sleep(SCAN_TTL_SECONDS)
+        with _scan_lock:
+            if time.monotonic() >= _scan_expires_at:
+                _start_refresh()
+
 @asynccontextmanager
 async def lifespan(app):
     with _scan_lock:
         _start_refresh()
     paper_task = asyncio.create_task(paper_loop())
+    scan_task = asyncio.create_task(scheduled_scans())
     try:
         yield
     finally:
         paper_task.cancel()
+        scan_task.cancel()
         with suppress(asyncio.CancelledError):
             await paper_task
+        with suppress(asyncio.CancelledError):
+            await scan_task
         _scan_executor.shutdown(wait=False, cancel_futures=True)
 
 app = FastAPI(title='Momentum Desk', lifespan=lifespan)
@@ -85,6 +99,7 @@ app.include_router(research_router)
 app.include_router(trade_context_router)
 app.include_router(strategy_router)
 app.include_router(paper_router)
+app.include_router(archive_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():

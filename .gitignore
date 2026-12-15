@@ -10,3 +10,4 @@ venv/
 .DS_Store
 docs/reference/*.pdf
 data/paper.sqlite3*
+data/archive.sqlite3*

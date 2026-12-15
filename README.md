@@ -4,6 +4,8 @@ FastAPI day-trading research workspace for Binance Spot USDT pairs, NSE equities
 
 ## Run
 
+Daily archive saves the latest collected scan per Asia/Kolkata calendar day to `data/archive.sqlite3`, retaining today and the preceding 29 days. It includes all markets' session gainers, top-five momentum rows, scores, signals, risk flags, and provider/error status. The visible five scoring pillars are price range, percentage momentum, relative volume, liquidity, and high hold. The archive preserves earlier same-day rows if a provider fails. The server schedules scans every minute while running. Days before collection started and periods when the server was off remain unavailable. Use **Daily archive** to choose a saved day. The archive database stays local and is excluded from Git.
+
 Python 3.11 or newer:
 
 ```powershell

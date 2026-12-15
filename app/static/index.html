@@ -3,19 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a111a">
+  <meta name="theme-color" content="#101216">
   <title>Momentum Desk</title>
+  <link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <script type="module" src="/static/workspace.js"></script>
   <script type="module" src="/static/dashboard.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#workspace-main">Skip to workspace</a>
+  <aside class="app-sidebar">
+    <a class="sidebar-brand" href="#overview"><span class="sidebar-monogram">M</span><span>Momentum<span class="brand-sub">RESEARCH DESK</span></span></a>
+    <div class="nav-label">WORKSPACE</div>
+    <nav class="primary-nav" aria-label="Dashboard views">
+      <button data-view="overview" aria-current="page"><span aria-hidden="true">◫</span> Overview</button>
+      <button data-view="research"><span aria-hidden="true">⌕</span> Symbol research</button>
+      <button data-view="risk"><span aria-hidden="true">◎</span> Position sizing</button>
+      <button data-view="strategy"><span aria-hidden="true">⌘</span> Strategy lab</button>
+      <button data-view="history"><span aria-hidden="true">▤</span> Daily archive</button>
+    </nav>
+    <div class="sidebar-note"><span class="note-dot"></span> Provider-backed research<p>Review quote times and data coverage before trading.</p></div>
+  </aside>
   <main>
     <header class="page-header">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">MD</span>
         <div>
-          <h1>Momentum Desk</h1>
-          <p>Day trading research</p>
+          <h1 id="workspace-title">Market overview</h1>
+          <p id="workspace-subtitle">Track momentum. Inspect the setup.</p>
         </div>
       </div>
       <div class="page-controls">
@@ -29,6 +45,10 @@
         <button id="refresh" type="button">Refresh data</button>
       </div>
     </header>
+    <div class="workspace-intro" id="workspace-main" tabindex="-1">
+      <div><span class="overline">YOUR TRADING WORKSPACE</span><h2 id="view-heading">The market, in focus.</h2></div>
+      <span id="workspace-date" class="workspace-date"></span>
+    </div>
 
     <div class="market-bar">
       <nav class="market-tabs" aria-label="Market">

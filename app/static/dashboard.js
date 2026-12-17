@@ -15,8 +15,8 @@ const marketSettings = {
     currency: "USDT",
   },
   indian_stocks: {
-    source: "NSE equities · Yahoo Finance",
-    description: "Regular-session gains in NSE stocks covered by Yahoo. Quotes may be delayed.",
+    source: "NSE equities · NSE / Yahoo Finance",
+    description: "Validated main-board EQ gainers in NIFTY 500 coverage.",
     currency: "INR",
   },
   us_stocks: {
@@ -224,6 +224,12 @@ function renderSessionMovers() {
   const mode = modeInput.value;
   byId("gainers-title").textContent = modeTitles[mode];
   const description = byId("daily-description");
+  const nse = market === "indian_stocks" && mode === "gainers";
+  byId("nse-filters").hidden = !nse;
+  if (nse) {
+    renderNseGainers();
+    return;
+  }
   if (mode === "gainers") {
     description.textContent = marketSettings[market].description;
     renderDaily("gainers");
@@ -259,23 +265,69 @@ function validTurnover(value, currency) {
   return Number.isFinite(value) ? number(value) + " " + currency : "—";
 }
 
+function nseParams() {
+  const params = new URLSearchParams();
+  for (const [name, id, fallback] of [["min_price", "price", 20], ["min_gain", "gain", 3],
+    ["min_turnover", "turnover", 10], ["min_rvol", "rvol", 2]]) {
+    const value = byId("nse-min-" + id).valueAsNumber;
+    params.set(name, Number.isFinite(value) && value >= 0 ? value : fallback);
+  }
+  params.set("require_rvol", byId("nse-require-rvol").checked);
+  params.set("exclude_locked", byId("nse-exclude-locked").checked);
+  params.set("sort", byId("nse-sort").value);
+  params.set("descending", byId("nse-descending").checked);
+  return params;
+}
+
+function renderNseGainers() {
+  const container = byId("gainers");
+  const data = moversData?.market === market && moversData?.mode === "gainers" ? moversData : null;
+  container.replaceChildren();
+  byId("gainerMeta").textContent = !data ? "Loading" : data.status !== "ok" ? "Unavailable" : data.session_state;
+  byId("daily-description").textContent = data?.basis || "Validating NSE quotes and exchange instrument metadata…";
+  if (!data || data.status !== "ok") {
+    statusMessage(container, data?.message || (data ? "Validated NSE feed unavailable. No Yahoo substitute is displayed." : "Loading validated session gainers…"), Boolean(data));
+    return;
+  }
+  statusMessage(container, `${data.coverage} constituents covered · ${data.rows.length} matches · ${data.unavailable_rvol} with unavailable RVOL · ${data.ipo_count} listing-session IPOs excluded. Checked ${dateTime(data.checked_at)}. Missing RVOL passes only when “Require available RVOL” is off.`);
+  const reasons = Object.entries(data.rejected || {});
+  if (reasons.length) statusMessage(container, "Withheld: " + reasons.map(([reason, count]) => `${reason.replaceAll("_", " ")}: ${count}`).join(" · "));
+  if (data.ipos?.length) statusMessage(container, "Listing-session IPOs (separate from regular gainers): " + data.ipos.map(row => row.symbol + " · " + row.name).join("; "));
+  const rows = filtered(data.rows || []).filter(row => row.quote_status !== "Current"
+    || Date.now() - Date.parse(row.as_of) <= 180000);
+  if (!rows.length) {
+    statusMessage(container, "No validated stocks match these filters.");
+    return;
+  }
+  table(container, "Validated NSE session gainers", ["Symbol", "Company", "LTP", "Previous close", "Session change (%)", "Volume", "Same-time RVOL", "Turnover (₹ crore)", "Spread (%)", "Circuit status", "Quote time"], rows, row => [
+    symbolButton(row, false), row.name, priceText(row.price, "INR"), priceText(row.previous_close, "INR"),
+    textNode(percentText(row.change_pct) + (row.reference_price !== row.previous_close ? " *" : ""), row.change_pct >= 0 ? "positive" : "negative"),
+    number(row.volume), Number.isFinite(row.rvol) ? number(row.rvol) + "× (" + row.rvol_sessions + " sessions)" : "Unavailable",
+    number(row.turnover), Number.isFinite(row.spread_pct) ? number(row.spread_pct) + "%" : "Unavailable",
+    row.circuit_status, textNode(dateTime(row.as_of), "muted"),
+  ]);
+  statusMessage(container, "* Corporate-action sessions use the exchange-adjusted reference instead of the unadjusted previous close. Circuit lock requires the exchange band plus one-sided order-book quantities; unavailable depth cannot prove a lock.");
+}
+
 async function refreshOtherMovers() {
   const mode = modeInput.value;
   const requestedMarket = market;
-  if (moversRequest?.market === requestedMarket && moversRequest?.mode === mode) return;
+  const nse = requestedMarket === "indian_stocks" && mode === "gainers";
+  const params = nse ? nseParams() : new URLSearchParams({ market: requestedMarket, mode });
+  const key = params.toString();
+  if (moversRequest?.market === requestedMarket && moversRequest?.mode === mode && moversRequest.key === key) return;
   moversRequest?.controller.abort();
   moversRequest = null;
-  if (mode === "gainers") return;
+  if (mode === "gainers" && !nse) return;
   const controller = new AbortController();
-  const request = { market: requestedMarket, mode, controller };
+  const request = { market: requestedMarket, mode, controller, key };
   moversRequest = request;
   try {
-    const params = new URLSearchParams({ market: requestedMarket, mode });
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
-    const response = await fetch("/api/session-movers?" + params, { signal, cache: "no-store" });
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(nse ? 120000 : 15000)]);
+    const response = await fetch((nse ? "/api/nse/session-gainers?" : "/api/session-movers?") + params, { signal, cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = await response.json();
-    if (moversRequest === request) moversData = data;
+    if (moversRequest === request) moversData = { ...data, market: requestedMarket, mode };
   } catch {
     if (moversRequest === request) moversData = { market: requestedMarket, mode, status: "unavailable" };
   } finally {
@@ -422,7 +474,13 @@ byId("refresh").addEventListener("click", () => {
   refreshChart();
 });
 byId("interval").addEventListener("change", schedule);
+byId("nse-apply").addEventListener("click", () => {
+  moversData = null;
+  refreshOtherMovers();
+  renderSessionMovers();
+});
 setInterval(() => {
+  if (market === "indian_stocks" && modeInput.value === "gainers") renderNseGainers();
   const data = dailyFeed.data;
   if (data?.timestamp && Date.now() - Date.parse(data.timestamp) > daySnapshotLifetime) render();
 }, 10000);

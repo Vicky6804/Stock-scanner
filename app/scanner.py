@@ -426,6 +426,12 @@ def _timestamp(value, scale=1):
 
 def scan_session_movers(market, mode="gainers", limit=10):
     """Rank movers by regular-session change or shares, or Binance 24h statistics."""
+    if market == 'indian_stocks' and mode == 'gainers':
+        from app.nse_session import nse_gainers
+        data = nse_gainers(20, 3, 10, 2, False, False, 'change_pct', True)
+        if data['status'] != 'ok':
+            raise ValueError('Validated NSE feed unavailable')
+        return data['rows'][:limit]
     rows = []
     if market == "crypto":
         response = requests.get("https://api.binance.com/api/v3/ticker/24hr", timeout=10)

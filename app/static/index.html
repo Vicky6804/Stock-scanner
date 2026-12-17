@@ -278,6 +278,20 @@
           </div>
         </div>
         <p id="daily-description" class="muted">Rolling 24-hour gains in liquid Binance USDT pairs.</p>
+        <details id="nse-filters" class="mover-filters" hidden>
+          <summary>NSE liquidity and validation filters</summary>
+          <div class="mover-filter-inputs">
+            <label>Minimum price (₹) <input id="nse-min-price" type="number" min="0" value="20" step="any"></label>
+            <label>Minimum gain (%) <input id="nse-min-gain" type="number" min="0" value="3" step="any"></label>
+            <label>Minimum turnover (₹ crore) <input id="nse-min-turnover" type="number" min="0" value="10" step="any"></label>
+            <label>Minimum same-time RVOL <input id="nse-min-rvol" type="number" min="0" value="2" step="any"></label>
+            <label><input id="nse-require-rvol" type="checkbox"> Require available RVOL</label>
+            <label><input id="nse-exclude-locked" type="checkbox"> Exclude circuit-locked stocks</label>
+            <label>Sort by <select id="nse-sort"><option value="change_pct">Session gain</option><option value="turnover">Turnover</option><option value="rvol">Relative volume</option><option value="volume">Volume</option><option value="price">LTP</option><option value="previous_close">Previous close</option><option value="spread_pct">Spread</option></select></label>
+            <label><input id="nse-descending" type="checkbox" checked> Descending</label>
+            <button id="nse-apply" type="button">Apply NSE filters</button>
+          </div>
+        </details>
         <div id="gainers" class="scroll"></div>
       </section>
       <section class="panel table-panel" aria-labelledby="gainers-60d-title">

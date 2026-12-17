@@ -107,6 +107,24 @@ The high-hold calculation describes the current range position. It does not meas
 
 The score combines these inputs and is capped at 100. Its supply-bonus component currently receives no bonus from the scanner calls. Float and news appear separately in research where available. A score of 80 expresses a ranking under this heuristic, rather than an 80% win probability.
 
+### NSE session gainers validation
+
+The NSE Session gainers board uses NSE's public quote and index endpoints, rather than Yahoo screener percentages. Coverage is **NIFTY 500 constituents**, not every NSE listing. Each result must have exchange metadata identifying a listed, active, main-board equity in EQ series and the normal market. Other series (including BL, RE, SM/ST, BE and BZ), SME, suspended, non-equity and unverified instruments are withheld.
+
+Defaults: minimum LTP ₹20, minimum gain 3%, minimum reported session turnover ₹10 crore, and minimum same-time RVOL 2× **when available**. Expand the NSE controls and press Apply to change filters, sort any listed numerical field, reverse sorting, exclude circuit locks, or require available RVOL. Filters run before final ranking. The board uses the dashboard's refresh interval and avoids duplicate symbols. A 15-second server snapshot cache and a one-minute RVOL cache limit repeated public-provider requests.
+
+Session gain is `(LTP / reference − 1) × 100`. The reference is NSE's positive adjusted reference, or its session base price, validated against NSE's reported percentage. The previous official close is displayed separately; an asterisk marks an adjusted comparison. Split, bonus, rights and other adjustments are not guessed from free-text announcements. If the reference cannot reconcile with the reported change, the stock is withheld. For example, after a 1:1 bonus, a previous close of ₹100, adjusted reference of ₹50 and LTP of ₹52.50 gives **+5%**, rather than −47.5%. Listing-session IPOs encountered in coverage are identified separately and never ranked using issue-price returns.
+
+Turnover is exchange-reported rupees divided by 10,000,000, rather than LTP multiplied by shares. ₹208,000,000 equals ₹20.8 crore. Shares and turnover must be positive and consistent with the exchange's session range. Spread is `(ask − bid) / midpoint × 100`, when valid two-sided prices exist.
+
+NSE's holiday calendar, Capital Market status and current snapshot identify the session, including exceptional open sessions reported by the exchange. During an open session, quotes more than three minutes old are withheld. Earlier-session, future-dated and invalid timestamps are rejected. Closed-session quotes must belong to the latest eligible session and be within one hour of the exchange snapshot; results are labelled as the last completed session. These are quote-update timestamps: the public feed does not reliably expose a separate last-trade timestamp or a latency guarantee.
+
+At least two prior sessions with matching, complete five-minute bars are required for RVOL. The numerator and denominator both use Yahoo's bar volumes through the same elapsed time; the current unfinished bar is omitted. Full-day average volume is never substituted. A missing or delayed history response displays **Unavailable**; it passes the filter only while Require available RVOL is off. Missing history is common on this free feed.
+
+Circuit status uses NSE's reported absolute price band. An upper lock requires LTP at the upper band, a positive buy queue at that exact band and zero aggregate sell quantity; lower locks use the reverse conditions. A stock gaining 20% is not automatically locked. NSE's explicit “No Band” flag is shown as no fixed circuit band, even if an operating range is supplied; see [NSE's operating-range guidance](https://www.nseindia.in/static/trade/price-band-operating-range-flex-faqs). Missing depth cannot prove a lock, and an order-book snapshot can change immediately. Large moves of 20% or more must additionally reconcile with the separate index snapshot's price and percentage; unconfirmed moves are withheld with a reason.
+
+NSE's unauthenticated website endpoints can block, throttle, change schema or return incomplete coverage. Metadata, holiday and reference failures produce an unavailable/withheld state, without substituting Yahoo quotes. Rejection counts are shown on the board. The read-only API is `/api/nse/session-gainers`; turnover inputs and outputs use ₹ crore. Losers, most active, historical archives, the five-pillar shortlist and other markets retain their existing methodologies.
+
 ### Distinguish volume comparisons
 
 Several volume metrics appear in different parts of the app.

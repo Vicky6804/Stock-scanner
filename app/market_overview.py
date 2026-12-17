@@ -150,6 +150,8 @@ def session_movers(market: Market, mode: MoverMode = "gainers"):
         if cached and monotonic() < cached[0]:
             return cached[1]
         source = "Binance Spot" if market == "crypto" else "Yahoo Finance screener, may be delayed"
+        if market == 'indian_stocks' and mode == 'gainers':
+            source = 'NSE public website; validated main-board EQ, NIFTY 500 coverage'
         if market == "crypto":
             metric = "quote volume" if mode == "active" else "percentage price change"
             basis = f"Rolling 24h {metric} in USDT pairs with at least 1M USDT in quote volume"

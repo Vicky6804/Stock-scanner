@@ -20,6 +20,7 @@ from app.trade_context import trade_context_router
 from app.strategy import strategy_router
 from app.paper import paper_router, paper_loop
 from app.archive import archive_router, save_scan, history_loop
+from app.nse_session import router as nse_session_router
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
@@ -104,6 +105,7 @@ app.include_router(trade_context_router)
 app.include_router(strategy_router)
 app.include_router(paper_router)
 app.include_router(archive_router)
+app.include_router(nse_session_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():

@@ -21,6 +21,10 @@ from app.strategy import strategy_router
 from app.paper import paper_router, paper_loop
 from app.archive import archive_router, save_scan, history_loop
 from app.nse_session import router as nse_session_router
+from app.quant.api import quant_router
+from app.quant import stream as quant_stream  # Register read-only stream before including its router.
+from app.quant import scanner as quant_scanner
+from app.quant import overview as quant_overview
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60
@@ -106,10 +110,15 @@ app.include_router(strategy_router)
 app.include_router(paper_router)
 app.include_router(archive_router)
 app.include_router(nse_session_router)
+app.include_router(quant_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():
     return (BASE_DIR / 'static' / 'index.html').read_text(encoding='utf-8')
+
+@app.get('/lab', response_class=HTMLResponse)
+def research_terminal():
+    return (BASE_DIR / 'static' / 'quant.html').read_text(encoding='utf-8')
 
 @app.get('/health')
 def health():

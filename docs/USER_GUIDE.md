@@ -36,7 +36,11 @@ The README uses port 8000 in its basic example. Either port works when the serve
 
 ## 2. Navigate the workspace
 
-The desktop sidebar and mobile navigation open five views.
+The bottom navigation dock opens five views on both desktop and mobile. It stays available while you scroll; the active view has a blue highlight. The workspace uses graphite surfaces with blue accents, consistent controls and a full-width content area.
+
+Use Tab and Enter to open a destination, or focus the dock and use Left/Right, Home and End to move between its links. Browser Back/Forward and direct links such as `#research`, `#risk` and `#history` restore the matching view. The main heading receives focus when you open a view. Each page has a shortcut to its main task on desktop.
+
+On small screens, benchmark cards scroll horizontally to keep the chart closer to the top. Focus the benchmark row to scroll it with the keyboard. Wide tables scroll within their panels, with keyboard focus available on the table region. The dock has touch-sized targets and space for phone safe areas; the end of every page has clearance below its final controls.
 
 | View | Main purpose | Typical action |
 | --- | --- | --- |
@@ -57,6 +61,12 @@ The desktop sidebar and mobile navigation open five views.
 Choose **Save current symbol** to add it to the watchlist. Selecting a saved symbol reopens its market and chart. Watchlists belong to the current browser, so clearing browser storage removes them.
 
 ![Desktop overview](screenshots/dashboard-desktop.png)
+
+![Position sizing workspace](screenshots/workspace-position-sizing.png)
+
+The desktop Research view places the chart beside the session snapshot, with company research below. On smaller screens these sections stack vertically.
+
+![Symbol research workspace](screenshots/workspace-research.png)
 
 The screenshot is a captured example. Its displayed quotes and timestamps reflect when it was taken.
 

@@ -145,6 +145,9 @@ async function load(id, key, path, parameters, render, label) {
 
 function renderOverview(container, data) {
   const cards = node("div", "", "benchmark-strip");
+  cards.tabIndex = 0;
+  cards.setAttribute("role", "group");
+  cards.setAttribute("aria-label", "Market benchmarks. Scroll for more on small screens.");
   for (const item of data.benchmarks ?? []) {
     const card = node("div", "", "benchmark");
     const indexed = item.status === "ok" && valid(item.price);

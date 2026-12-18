@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101216">
+  <title>Strategy Lab · Research data</title>
+  <link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/static/quant.css">
+  <script type="module" src="/static/quant.js"></script>
+  <script type="module" src="/static/quant-scanner.js"></script>
+  <script type="module" src="/static/quant-overview.js"></script>
+</head>
+<body class="quant-terminal">
+  <a href="#research-data" class="skip-link">Skip to research</a>
+  <main>
+    <header class="page-header">
+      <a class="app-brand" href="/" aria-label="Return to Momentum Desk"><svg class="brand-symbol" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="35" height="35" rx="11"/><path d="m8 24 6-13 5 10 9-10M23 11h5v5"/></svg><span>Strategy Lab<span class="brand-sub">QUANTITATIVE RESEARCH</span></span></a>
+      <div class="page-controls"><span class="research-badge">RESEARCH ONLY</span><a href="/">Trading dashboard ↗</a><label class="sr-only" for="q-timezone">Display timezone</label><select id="q-timezone"><option value="UTC">UTC</option><option value="Asia/Kolkata">Asia / Kolkata</option><option value="America/New_York">New York</option></select></div>
+    </header>
+    <div class="workspace-intro" id="research-data" tabindex="-1"><div><span class="overline">REPRODUCIBLE DATA / PHASE 1</span><h1 id="q-heading">Research data workspace</h1><p class="muted">Inspect the evidence before testing a hypothesis. Spot and perpetual data stay separate.</p></div></div>
+    <form id="q-request" class="panel q-controls">
+      <label>Market <select id="q-product"><option value="spot">Binance Spot</option><option value="perpetual">Binance USD-M perpetual</option></select></label>
+      <label>Symbol <input id="q-symbol" value="BTCUSDT" pattern="[A-Za-z0-9]{3,30}" maxlength="30" required autocomplete="off" spellcheck="false"></label>
+      <label>Native timeframe <select id="q-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>12h</option><option>1d</option><option>1w</option></select></label>
+      <label>Completed bars <input id="q-limit" value="250" type="number" min="30" max="5000" step="1" required></label>
+      <button id="q-load" type="submit">Load research data</button>
+      <label class="q-checkbox"><input id="q-refresh" type="checkbox"> Revalidate source history</label>
+    </form>
+    <p id="q-status" class="q-status muted" role="status">Choose a product and load a dataset. No synthetic data is shown.</p>
+
+    <section id="q-overview-view" class="q-view" hidden>
+      <section class="panel table-panel"><div class="panel-header"><h2>Scoped market overview</h2><button id="overview-load" type="button">Use latest completed scan</button></div><p id="overview-status" class="q-status muted" role="status">Run a current-universe scan to derive actual breadth and correlations. No market-wide figures are inferred from an unobserved universe.</p><p><a href="#scanner">Choose the universe and run a scan ↗</a></p><p id="overview-source" class="muted panel-note"></p><div id="overview-metrics" class="trade-metrics"></div></section>
+      <section class="panel table-panel"><h2>Breadth and activity</h2><p class="muted">Percentages use valid completed-close observations. Every EMA has its own denominator; missing warm-ups do not become bearish assets.</p><div id="overview-breadth" class="trade-metrics"></div><div id="overview-ranks" class="scroll" tabindex="0" role="region" aria-label="Strongest and weakest assets"></div></section>
+      <section class="panel table-panel"><h2>Hourly return correlation</h2><p class="muted">Blue indicates positive correlation; amber indicates negative correlation. Neither is a profit signal. Hover a value for its aligned sample count.</p><div id="overview-correlation" class="scroll" tabindex="0" role="region" aria-label="Hourly return correlation matrix"></div><p id="overview-correlation-method" class="muted panel-note"></p></section>
+      <section class="panel table-panel"><h2>Exchange-specific derivatives observations</h2><div id="overview-derivatives" class="scroll" tabindex="0" role="region" aria-label="Funding and open interest observations"></div><div id="overview-methods" class="q-warnings"></div></section>
+    </section>
+    <section id="q-scanner-view" class="q-view" hidden>
+      <section class="panel table-panel"><div class="panel-header"><h2>Multi-timeframe research scanner</h2><span class="research-badge">CURRENT UNIVERSE</span></div><p class="muted">Combine research hypotheses. Mandatory instrument, quality and execution checks override every filter expression. Scans do not submit orders.</p>
+        <form id="scan-form"><div class="risk-form">
+          <label>Explicit USDT symbols (blank = top quote volume)<input id="scan-symbols" value="BTCUSDT,ETHUSDT,SOLUSDT" placeholder="BTCUSDT,ETHUSDT,SOLUSDT"></label>
+          <label>Maximum ranked universe<input id="scan-universe" type="number" value="12" min="1" max="20" required></label>
+          <label>Feature timeframes (up to 3)<input id="scan-timeframes" value="1h" required placeholder="1h,4h"></label>
+          <label>Minimum LTP<input id="scan-min-price" type="number" value="0.01" min="0.00000001" step="any" required></label>
+          <label>Minimum rolling quote volume<input id="scan-min-volume" type="number" value="10000000" min="0" step="any" required></label>
+          <label>Maximum spread (bps)<input id="scan-max-spread" type="number" value="20" min="0.01" max="1000" step="any" required></label>
+          <label>Minimum depth each side (quote)<input id="scan-min-depth" type="number" value="25000" min="0" step="any" required></label>
+          <label>Intended order notional (quote)<input id="scan-notional" type="number" value="1000" min="0.01" step="any" required></label>
+          <label>Maximum book-walk cost (bps)<input id="scan-max-cost" type="number" value="25" min="0.01" step="any" required></label>
+          <label>Maximum quote age (seconds)<input id="scan-max-age" type="number" value="180" min="5" max="900" required></label>
+        </div>
+        <h3 class="q-subheading">Research conditions</h3><p class="muted panel-note">An unavailable observation remains unknown, even under NOT. Default thresholds are editable hypotheses, not validated profitable settings.</p><div id="scan-rules"></div><p id="scan-explanation" class="panel-note muted"></p>
+        <div class="strategy-actions"><button id="scan-run" type="submit">Run research scan</button><label>Auto scan<select id="scan-refresh"><option value="0">Off</option><option value="60000">Every minute while visible</option><option value="300000">Every five minutes while visible</option></select></label></div>
+        </form>
+        <details class="q-methods"><summary>Displayed columns</summary><div id="scan-columns" class="scan-columns"></div></details>
+        <div class="strategy-actions"><label class="sr-only" for="scan-config-name">Configuration name</label><input id="scan-config-name" value="My research scan" maxlength="80"><button id="scan-save" type="button">Save configuration</button><label class="sr-only" for="scan-saved">Saved configuration</label><select id="scan-saved"><option value="">Load a saved configuration</option></select></div>
+        <p id="scan-status" class="q-status muted" role="status">Loading scanner contract…</p>
+      </section>
+      <section class="panel table-panel"><div class="panel-header"><h2>Research matches</h2><label>Display timeframe <select id="scan-frame"><option>1h</option></select></label></div><p id="scan-provenance" class="muted panel-note">No research scan has completed.</p><div id="scan-results" class="scroll" tabindex="0" role="region" aria-label="Sortable scanner matches"></div><details class="q-methods"><summary>Excluded instruments and rule evidence</summary><div id="scan-excluded"></div></details></section>
+      <section class="panel table-panel"><h2>Research alerts</h2><p class="muted">New matches compared with the preceding completed run of the same configuration. A match is a filter result, not an order or a probability of profit.</p><div id="scan-alerts" role="log" aria-live="polite"></div></section>
+    </section>
+    <section id="q-data-view" class="q-view">
+      <section class="panel table-panel" aria-labelledby="q-quality-title"><div class="panel-header"><h2 id="q-quality-title">Dataset integrity</h2><button id="q-export" type="button" disabled>Export exact dataset</button></div><p id="q-provenance" class="muted">Source, window, exchange clock and fingerprint appear after collection.</p><dl id="q-quality" class="trade-metrics"></dl><p id="q-fingerprint" class="q-fingerprint"></p><div id="q-data-warnings" class="q-warnings"></div></section>
+      <section class="panel chart-panel" aria-labelledby="q-chart-title"><div class="panel-header"><div><div class="overline">COMPLETED OBSERVATIONS</div><h2 id="q-chart-title">Native candle history</h2></div><label class="q-checkbox"><input id="q-overlays" type="checkbox" checked> EMA 20 / 50</label></div><p id="q-chart-caption" class="muted panel-note">No dataset loaded.</p><div class="q-chart"><canvas id="q-canvas" tabindex="0" aria-label="Research candlestick chart. Use Left and Right to inspect completed bars."></canvas></div><p id="q-cursor" class="q-cursor" aria-live="polite"></p><div class="q-stream-controls"><button id="q-stream" type="button">Start public candle stream</button><span id="q-stream-status" class="muted" role="status">Stopped · REST research data remains separate from forming candles.</span></div><p id="q-forming" class="muted panel-note"></p></section>
+      <section class="panel table-panel" aria-labelledby="q-features-title"><h2 id="q-features-title">Latest completed-bar features</h2><p class="muted">Shared causal definitions; warm-ups reset after gaps. These values are measurements, not probabilities or trading instructions.</p><dl id="q-features" class="trade-metrics"></dl><details class="q-methods"><summary>Calculation methods and limitations</summary><div id="q-methods"></div></details></section>
+    </section>
+
+    <section id="q-liquidity-view" class="q-view" hidden><section class="panel table-panel"><h2>Liquidity and execution evidence</h2><p class="muted">One exchange's current snapshot, independently timestamped from candle history. A level-walk estimate does not guarantee fills.</p><label class="q-notional">Intended order notional (quote currency)<input id="q-notional" type="number" min="0.01" max="1000000000" step="any" value="1000"></label><button id="q-book-load" type="button">Refresh book evidence</button><p id="q-book-source" class="muted panel-note"></p><dl id="q-book" class="trade-metrics"></dl><div id="q-depth" class="scroll" tabindex="0" role="region" aria-label="Current book depth"></div><h3 class="q-subheading">Perpetual observations</h3><dl id="q-derivatives" class="trade-metrics"></dl><div id="q-book-warnings" class="q-warnings"></div></section></section>
+    <section id="q-monitor-view" class="q-view" hidden><section class="panel table-panel"><div class="panel-header"><h2>Collection and system monitoring</h2><button id="q-monitor-load" type="button">Refresh monitoring</button></div><p class="muted">Measured REST observations and persisted coverage. An old successful request is not proof of a healthy current connection.</p><dl id="q-monitor" class="trade-metrics"></dl><div id="q-coverage" class="scroll" tabindex="0" role="region" aria-label="Stored dataset coverage"></div><p class="panel-note muted">Live execution is disabled. This build does not submit orders or accept account credentials.</p></section></section>
+  </main>
+  <nav class="primary-nav q-nav" aria-label="Research workspace navigation"><a href="#overview" data-module="overview"><span aria-hidden="true">▦</span><span>Markets</span></a><a href="#data" data-module="data" aria-current="page"><span aria-hidden="true">◫</span><span>Data</span></a><a href="#scanner" data-module="scanner"><span aria-hidden="true">⌕</span><span>Scanner</span></a><a href="#liquidity" data-module="liquidity"><span aria-hidden="true">≋</span><span>Liquidity</span></a><a href="#monitor" data-module="monitor"><span aria-hidden="true">◎</span><span>System</span></a></nav>
+</body>
+</html>

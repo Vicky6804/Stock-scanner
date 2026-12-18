@@ -4,6 +4,8 @@ FastAPI day-trading research workspace for Binance Spot USDT pairs, NSE equities
 
 Read the [Momentum Desk user guide](docs/USER_GUIDE.md) for navigation, worked examples, trading calculations, strategy and paper-session instructions, daily archive behavior, and troubleshooting.
 
+The incremental [Strategy Lab research platform](docs/STRATEGY_LAB_ARCHITECTURE.md) is available at `/lab`. Its current data foundation separates Binance Spot from USD-M perpetuals, stores decimal-preserving candles and source revisions, reports missing data, exports hashed datasets, and supports a bounded multi-timeframe scanner. The complete [master specification](docs/STRATEGY_LAB_SPEC.md) remains a phased development scope; the current build does not implement every research module or live execution.
+
 ## Run
 
 Daily archive maintains today and the preceding 29 calendar dates. On startup and every 30 minutes while running, it reconstructs opening and closing rankings from provider candles in `data/archive.sqlite3`. Startup backfills after downtime. Initial downloads can take several minutes; each market appears when its download completes. Recorded live scans remain separately labeled.

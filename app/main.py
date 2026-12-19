@@ -27,6 +27,7 @@ from app.quant import scanner as quant_scanner
 from app.quant import overview as quant_overview
 from app.quant import labs_api as quant_labs
 from app.quant import cross_section as quant_cross_section
+from app.quant import factor_api as quant_factor_api
 from app.quant import strategy_registry as quant_strategy_registry
 from app.quant import strategy_preview as quant_strategy_preview
 from app.quant import backtest_api as quant_backtest_api

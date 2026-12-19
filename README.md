@@ -8,6 +8,10 @@ The incremental [Strategy Lab research platform](docs/STRATEGY_LAB_ARCHITECTURE.
 
 [Conditional mean evidence](docs/STRATEGY_LAB_MEAN_EVIDENCE.md) at `/lab#mean-evidence` uses statistical settings accepted before optimizer trial results. It preserves source ownership, every attempt slot, sampling audits and historical replay. Short or unsuitable sources remain unavailable; limited synthetic calibration does not establish future trading profitability. See [PROGRESS.md](PROGRESS.md) for current acceptance and remaining work.
 
+[Factor Research](docs/STRATEGY_LAB_FACTORS.md) at `/lab#factors` supports editable weighted percentile/robust-Z models, mandatory gates, IC/rank IC, deciles, matched-sample signal decay, turnover, regime breakdowns and ablation. Frozen exports retain source data and support provider-free calculation replay. Scores describe research exposures rather than probabilities of future profit.
+
+For continuation on another machine, read [PROGRESS.md](PROGRESS.md), the [portable verification checkpoint](docs/verification/strategy_lab_checkpoint.json), and the [next centralized-risk implementation plan](docs/STRATEGY_LAB_PORTFOLIO_RISK_PLAN.md). The plan is pending work. Runtime databases, raw research exports, caches and generated artifacts are kept locally under the repository's ignore rules.
+
 ## Run
 
 The [Strategy Builder](http://127.0.0.1:8000/lab#builder) supports visual nested rules, reusable blocks, immutable versions, clone/import/export and exact-data decision explanations. Sizing and risk settings are definitions; rule replay does not simulate trades or enforce portfolio execution. See [the strategy contract](docs/STRATEGY_LAB_STRATEGIES.md).

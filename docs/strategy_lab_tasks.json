@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_status": "paused",
   "goal_complete": false,
-  "last_updated_utc": "2026-12-19T04:55:56Z",
+  "last_updated_utc": "2026-12-19T15:18:19Z",
   "estimate_note": "Planning estimate, not measured elapsed completion or permission to mark the goal complete. Partial implementation/test scopes receive half credit; mandatory acceptance remains strict.",
   "workload_hours_per_remaining_point": [
     2,
@@ -10,9 +10,9 @@
   ],
   "latest_verification": {
     "full_suite": {
-      "passed": 519,
-      "seconds": 566.159,
-      "artifact": "artifacts/mean-evidence-full-regression.log"
+      "passed": 542,
+      "seconds": 488.196,
+      "artifact": "artifacts/factor-full-regression-v2.log"
     },
     "walk_forward_targeted": {
       "passed": 10,
@@ -23,7 +23,7 @@
       "seconds": 14.693,
       "artifact": "artifacts/strategy-walk-forward/verification.json"
     },
-    "main_runtime": "Verified mean-evidence build main8000/PID32628/handle13884. New mean-evidence plus legacy optimizer/multiple-testing/census main browser checkpoints all PASS, zero JS errors; chain92496 terminal0/37.357s. Isolated8010/PID31088 stopped after exact command/listener check. No verification job running. Existing NSE/BITF/WBD provider limitations remain explicit.",
+    "main_runtime": "Verified factor build main8000/PID28084/handle79457. New factor plus mean-evidence/optimizer/multiple-testing/census main checkpoints21760 terminal0 PASS/39.214s,zeroJSerrors. Isolated31456/8010/89668 stopped after exact command/listener check. No verification job running. Prior NSE/BITF/WBD provider limitations remain explicit.",
     "optimizer_targeted": {
       "generation_passed": 7,
       "api_passed": 18,
@@ -331,6 +331,36 @@
       "status": "passed_isolated_and_main_checkpoint",
       "artifact": "artifacts/mean-evidence/main-verification.json",
       "scope": "Full isolated workflow plus exact persisted main evidence/replay/export, sealed controls and mobile; zero JS errors. Synthetic available rendering remains separately labeled."
+    },
+    "factor_model_core": {
+      "passed": 18,
+      "seconds": 4.366,
+      "scope": "Model10+report8 mathematical/integration tests; weighted-mean guard precision correction included"
+    },
+    "factor_api": {
+      "passed": 5,
+      "seconds": 3.651,
+      "scope": "Final source/provenance/status/method hash and provider-free export replay contracts"
+    },
+    "factor_targeted": {
+      "passed": 23,
+      "seconds": 6.339,
+      "scope": "Final model10/report8/API5 with same-date matched-horizon decay; final method explanation addition is nonnumeric"
+    },
+    "factor_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/factor-lab/main-verification.json",
+      "scope": "Actual spot+perpetual collection in isolated verifier; main HTTP exact frozen replay and export/rendering checkpoint, matched decay and final mobile dark JSON editor; noJSerrors"
+    },
+    "factor_performance": {
+      "status": "measured_and_functional_assertions_passed",
+      "calculation_seconds": 12.5679599,
+      "serialize_seconds": 0.832609,
+      "response_bytes": 55712985,
+      "peak_working_set_bytes": 455704576,
+      "work_units": 255000,
+      "artifact": "artifacts/factor-lab/performance.json",
+      "scope": "Synthetic bounded directcore measurement, not production SLA; active concurrent jobs and process-lifetime peak includes imports"
     }
   },
   "groups": [
@@ -1420,27 +1450,37 @@
       "testing": "partial",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet."
     },
     {
       "id": "M15.02",
       "group": "M15",
       "requirement": "Derivatives/execution-cost/risk factors and mandatory gates",
-      "implementation": "pending",
-      "testing": "not_run",
+      "implementation": "partial",
+      "testing": "partial",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial."
     },
     {
       "id": "M15.03",
       "group": "M15",
       "requirement": "Percentile/robust-Z normalization, editable weights and strategy-specific models",
-      "implementation": "pending",
-      "testing": "not_run",
-      "effort_points": 3,
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1.5,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "Independent core and matched report/API23 PASS/6.339s plus isolated real spot/perpetual GUI model settings,score/exposure diagnostics and export/replay PASS88005,zeroJSerrors. Editable name/normalization/exactweights/orientation/target and gates supported; broader module acceptance tracked separately. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
+    },
+    {
+      "id": "M15.03a",
+      "group": "M15",
+      "requirement": "Independent percentile/robust-Z normalization, exact editable model weights/orientations, tie handling and gate-first mathematical scoring contract",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1.5,
+      "blocker": null,
+      "evidence": "tests/test_quant_factor_model.py:10 PASS/0.024s,35845 terminal0. SciPy rankdata/median_abs_deviation/Pearson/Spearman reference, independent weighted means/turnover, target/lower direction,1e-400 scale,zeroMAD/nonconstant unavailable,exactties,unknownrequired/zero-weightfactors and full-universe gates. Integration/API/UI still pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
     },
     {
       "id": "M15.04",
@@ -1448,29 +1488,59 @@
       "requirement": "Correlation/redundancy; IC/rank IC/deciles/forward-return diagnostics",
       "implementation": "partial",
       "testing": "partial",
-      "effort_points": 3,
+      "effort_points": 2,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet."
+    },
+    {
+      "id": "M15.04a",
+      "group": "M15",
+      "requirement": "Fixed-universe factor IC/rank-IC, decile and correlation/redundancy diagnostic mathematical integration",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "Core/report18 PASS/4.366s; after zero-decile materialization optimization,API aggregate31 PASS/11.278s included8 duplicate report discoveries, removed duplicate import. Real10asset deciles, ties/emptybins, SciPyIC/rankIC, constantpair unavailable, prefix/futuremutation/gaps. API5 finalPASS/3.651s. UI/full regression pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
     },
     {
       "id": "M15.05",
       "group": "M15",
       "requirement": "Decay/turnover/regime stability/ablation and cost-adjusted factor outcomes",
-      "implementation": "pending",
-      "testing": "not_run",
-      "effort_points": 4,
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial."
+    },
+    {
+      "id": "M15.05a",
+      "group": "M15",
+      "requirement": "Causal horizon decay, target-weight turnover, known-regime breakdowns and sample-preserving factor ablation/cost-adjusted labels",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Report8 tests included18 PASS/4.366s and aggregate31 PASS/11.278s, preservingbaseeligibility underablation, noempty-modelablation, nextopen independentfees/slippage, futuremutation/prefixinvariance, gap-reset turnover, nofuture regimes. API5 finalPASS/3.651s. Portfolio execution/production claims excluded; UI/performance/full acceptance pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
     },
     {
       "id": "M15.06",
       "group": "M15",
       "requirement": "Factor API/UI, score visualization and no unsupported profit probabilities",
-      "implementation": "pending",
-      "testing": "not_run",
-      "effort_points": 3,
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+      "evidence": "tests/e2e/verify_factor_lab.py88005 terminal0:passed_isolated. Real cachedBTC/ETH/SOL/BNB spot+perpetual,201eligible each,4.563/4.474s,4.04/3.93MB replies; independent ranks,exact exports/providerfree replay,requiredrisk andderivativeunknown guards,coveragepaging,staleresponses,mobile,noJSerrors. Synthetictenassetdecilerendering explicitlyseparate. Maincheckpoint/fullregression pending inQA/global acceptance; rootcurrentwork tracks. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
+    },
+    {
+      "id": "M15.06a",
+      "group": "M15",
+      "requirement": "Bounded factor API, source provenance and exact provider-free frozen-export calculation replay",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "tests/test_quant_factor_api.py5 PASS/3.651s. Canonical dataset hashes/product/window, fixedbounds, source/error universe, deterministic result andsnapshot hashes, providerfailure/fulluniverse unavailable, source/result/settings/status/method tamper rejection,300kworkpreflight, global429,closed-onlyvalidation,spot/perp separation. Replayisconsistency notproviderauthenticity. Dashboard/fullregressionpending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected."
     },
     {
       "id": "M16.01",
@@ -2090,7 +2160,7 @@
       "testing": "not_run",
       "effort_points": 4,
       "blocker": null,
-      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+      "evidence": "Existing ledger/broker/runner/immutable request paths reviewed; design and acceptance plan saved in docs/STRATEGY_LAB_PORTFOLIO_RISK_PLAN.md. No implementation/test claim. User paused before risk-policy code changes."
     },
     {
       "id": "M20.05",
@@ -2784,11 +2854,11 @@
     }
   ],
   "current_work": {
-    "task": "GOAL PAUSED at explicit user request; prepare and push all repository changes to origin/main. Do not resume implementation without user instruction.",
-    "implemented": "Immutable mean-evidence API and UI controller, optimizer optional pre-outcome settings, complete resample pagination/export/replay, busy/census integration and stale-response guards.",
-    "verified": "Full75360 terminal0:519 PASS/566.159s; protocol6 PASS; mean API9 PASS/72.532s; isolated browserPASS; main mean-evidence and legacy optimizer/multiple-testing/census checkpoints allPASS,zeroJSerrors,chain92496 terminal0/37.357s.",
-    "unverified": "Full goal remains incomplete. Broader statistical sensitivity/prospective market validation, factor/risk/portfolio/paper/product/recovery work and complete 26-module acceptance remain open.",
-    "next": "When explicitly resumed, read this checkpoint, task matrix and full objective. Audit remaining M19.08 requirements and continue independent Phase4 factor diagnostics/M15 without restarting implemented work. Revalidate runtime before acting.",
-    "runtime": "Main8000/PID32628/13884 running at pause. Isolated8010/PID31088 stopped after identity check; verification jobs terminal. Goal control returned paused. GitHub checkpoint publication in progress; inspect git HEAD/origin/main for final commit. No real orders authorized."
+    "task": "GOAL PAUSED at explicit user request after verified Factor Research; publish all repository updates to origin/main. Risk-budget review saved; implementation pending.",
+    "implemented": "Causal fixed-universe factor models/API/UI, exact normalization/weights and mandatory gates, source-owned frozen export/replay, IC/rankIC/deciles/correlations, same-date horizon decay, targetturnover, known benchmark-direction regimes and sample-preserving ablation.",
+    "verified": "Factor23PASS/6.339s; full542PASS/488.196s; isolated real spot/perp browserPASS and main factor/mean/optimizer/multiple/census chainPASS/39.214s,zeroJSerrors. Main28084/8000 command+listener rechecked atpause. No risk-budget code or tests implemented.",
+    "unverified": "Full goal incomplete. Historical derivatives/book factors, broader factor integration/regime dimensions, production streaming/load/recovery, advanced central risk/portfolio/paper/margin/pairs/live-disabled flows and complete26-module acceptance remain open.",
+    "next": "Wait for explicit resume. Then read portable fullspec/architecture/PROGRESS and docs/STRATEGY_LAB_PORTFOLIO_RISK_PLAN.md; continue M20.04 from existing ledger/runner rather than restarting. Preserve all mandatory remaining acceptance.",
+    "runtime": "Goal control returned paused. Dashboard last verified main8000/PID28084/handle79457; user pause stops goal work, not the dashboard. Isolated server stopped; no verification job running. GitHub publication in progress; verify HEAD/origin/main. No realorders authorized."
   }
 }

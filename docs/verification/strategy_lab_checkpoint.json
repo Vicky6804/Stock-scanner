@@ -1,0 +1,568 @@
+{
+  "goal_status": "paused",
+  "goal_complete": false,
+  "captured_at_utc": "2026-12-19T15:18:19+00:00",
+  "git_base_checkpoint": "667e7b5",
+  "publication": "Included in this repository checkpoint; verify git HEAD equals origin/main after push",
+  "latest_verification": {
+    "full_suite": {
+      "passed": 542,
+      "seconds": 488.196,
+      "artifact": "artifacts/factor-full-regression-v2.log"
+    },
+    "walk_forward_targeted": {
+      "passed": 10,
+      "seconds": 20.912
+    },
+    "walk_forward_browser": {
+      "status": "passed_main",
+      "seconds": 14.693,
+      "artifact": "artifacts/strategy-walk-forward/verification.json"
+    },
+    "main_runtime": "Verified factor build main8000/PID28084/handle79457. New factor plus mean-evidence/optimizer/multiple-testing/census main checkpoints21760 terminal0 PASS/39.214s,zeroJSerrors. Isolated31456/8010/89668 stopped after exact command/listener check. No verification job running. Prior NSE/BITF/WBD provider limitations remain explicit.",
+    "optimizer_targeted": {
+      "generation_passed": 7,
+      "api_passed": 18,
+      "api_seconds": 46.601
+    },
+    "optimizer_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "study_id": "optimizer-verify-27159a004ba3",
+      "grid_job_id": "search-18c12448-6146-47c8-856d-e3eedc58fbe0",
+      "random_job_id": "search-303a866f-7183-46ca-a691-ed65c8d38513",
+      "bayesian_job_id": "search-00599d6b-e2ab-4c32-b173-429534070077",
+      "grid_seconds": 21.62,
+      "grid_planned": 4,
+      "grid_verified": 2,
+      "grid_invalid": 2,
+      "random_verified": 2,
+      "bayesian_verified": 4,
+      "stability_job_id": "search-2822ced6-2118-4c99-8a57-86af3e9611e5",
+      "stability_selected_center": 2,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH evidence",
+        "Typed full grid",
+        "Recorded invalid combinations",
+        "Seeded random distinct choices",
+        "Immutable generated versions",
+        "Training-only scope",
+        "Final segment sealed",
+        "Sensitivity missing cells",
+        "Exact export and replay",
+        "Idempotent retry",
+        "Persisted reload",
+        "320px layout",
+        "Delayed-response invalidation",
+        "Bayesian sequential expected improvement",
+        "Earlier-score proposal audit",
+        "Bayesian exact export/replay/reload",
+        "Predeclared tested stable region",
+        "Stability coverage heatmap and exact replay",
+        "Missing neighborhood no pointwise fallback"
+      ],
+      "artifact": "artifacts/strategy-optimizer/verification.json"
+    },
+    "bayesian_core": {
+      "passed": 9,
+      "seconds": 0.777
+    },
+    "bayesian_acceptance": {
+      "status": "passed_main",
+      "study_id": "optimizer-verify-ba70140aa6ed",
+      "bayesian_verified": 4,
+      "main_server_pid": 13472,
+      "main_port": 8000
+    },
+    "stability_core": {
+      "passed": 9,
+      "seconds": 0.003,
+      "scope": "Pure analysis; optimizer/API/UI integration pending"
+    },
+    "stability_acceptance": {
+      "status": "passed_main",
+      "study_id": "optimizer-verify-27159a004ba3",
+      "source": "Existing real frozen-data grid/Bayesian/stability audits",
+      "checks": [
+        "Main persisted exact jobs",
+        "Correct independent panels",
+        "Complete stability coverage table",
+        "Missing-cell heatmap",
+        "Exact export after reload",
+        "Three-candidate stored-data replay",
+        "320px no overflow",
+        "Final segment remains sealed"
+      ],
+      "browser_errors": [],
+      "artifact": "artifacts/strategy-optimizer/main-verification.json"
+    },
+    "parameter_walk_forward_api": {
+      "passed": 12,
+      "seconds": 60.317
+    },
+    "parameter_walk_forward_browser": {
+      "status": "passed_isolated_and_main",
+      "study_id": "parameter-wf-qa-fd4fe95fc04d",
+      "grid_job_id": "search-e91cfd18-112e-4c5d-afa4-d8c183c3ec81",
+      "bayesian_job_id": "search-9083270c-8b97-42fa-8b56-cf8455fab1fc",
+      "skipped_job_id": "search-511bd1c4-efe1-45f6-82db-dfe77201b9e5",
+      "grid_seconds": 24.946,
+      "verified_grid_folds": 2,
+      "verified_bayesian_folds": 2,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH training prefixes",
+        "Predeclared embargo and rolling/expanding folds",
+        "Required stable region before forward execution",
+        "Fresh Bayesian observations each fold",
+        "Temporal coverage heatmap",
+        "Exact export and causal replay",
+        "Immutable retry",
+        "Child audit drilldown",
+        "No eligible region means no forward fallback",
+        "Persisted reload",
+        "320px no overflow",
+        "Stale-response rejection",
+        "Final segment remains sealed"
+      ],
+      "artifact": "artifacts/parameter-walk-forward/verification.json",
+      "main_artifact": "artifacts/parameter-walk-forward/main-verification.json"
+    },
+    "parameter_walk_forward_main": {
+      "status": "passed_main",
+      "study_id": "parameter-wf-qa-fd4fe95fc04d",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact grid/Bayesian parent audits",
+        "Temporal coverage and eligible-score labels",
+        "Exact export after restart",
+        "Two training searches plus two later folds replayed",
+        "Bayesian child proposal drilldown",
+        "320px no overflow",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/parameter-walk-forward/main-verification.json"
+    },
+    "scenario_core": {
+      "passed": 12,
+      "seconds": 0.596,
+      "scope": "Pure conditional scenarios only; API/UI pending"
+    },
+    "scenario_api": {
+      "passed": 8,
+      "seconds": 17.406
+    },
+    "scenario_browser": {
+      "status": "passed_isolated_and_main",
+      "study_id": "scenario-qa-2fae0f0ec689",
+      "source_trial_id": "scenario-source-529e8e272f9d",
+      "job_id": "scenario-c820a8a4-1e4b-40d8-ba6d-2f3523c6d7ba",
+      "unavailable_job_id": "scenario-b1ea5e52-1b44-47d2-9323-6e92aca097d4",
+      "simulation_request_seconds": 0.267,
+      "methods_available": 2,
+      "paths_per_method": 400,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH training equity",
+        "Initial cash baseline and audited net return",
+        "Independent NumPy scenario quantiles",
+        "Bootstrap/AR1 fan and distribution charts",
+        "All-path audit pagination",
+        "Conditional frequency interpretation",
+        "Exact export and scenario replay",
+        "Idempotent retry",
+        "Unavailable tails/block adequacy without fake charts",
+        "Persisted reload",
+        "Responsive 320px charts",
+        "Stale-response rejection",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/strategy-scenarios/verification.json",
+      "main_artifact": "artifacts/strategy-scenarios/main-verification.json"
+    },
+    "scenario_main": {
+      "status": "passed_main",
+      "study_id": "scenario-qa-2fae0f0ec689",
+      "job_id": "scenario-c820a8a4-1e4b-40d8-ba6d-2f3523c6d7ba",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact scenario audit",
+        "Bootstrap and AR1 charts after restart",
+        "Full audit pagination available",
+        "Exact export",
+        "Two methods replayed without source re-execution",
+        "Responsive 320px charts",
+        "Unavailable state clears prior plots",
+        "Final remains sealed"
+      ],
+      "artifact": "artifacts/strategy-scenarios/main-verification.json"
+    },
+    "scenario_performance": {
+      "path_bars": 2000000,
+      "seconds": 1.957657,
+      "source": "Synthetic performance workload only"
+    },
+    "stress_planning": {
+      "passed": 8,
+      "seconds": 0.015,
+      "scope": "Planning only; financial re-execution and browser acceptance pending"
+    },
+    "stress_api": {
+      "passed": 8,
+      "verification": "All eight included in the current449-test full suite"
+    },
+    "stress_regime_context_core": {
+      "passed": 4,
+      "seconds": 0.001
+    },
+    "stress_browser": {
+      "status": "passed_isolated_and_main_v2",
+      "study_id": "stress-qa-8b9de55e621c",
+      "job_id": "stress-9b7f80ea-2b60-4c6b-91fd-c1f0c6737c22",
+      "missing_regime_job_id": "stress-e2c3ea8a-f969-4422-a4b1-3644e877cf10",
+      "request_seconds": 37.543,
+      "planned_cases": 9,
+      "verified_cases": 8,
+      "invalid_cases": 1,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH panel",
+        "Every baseline financial field reproduced",
+        "Actual cost and slippage re-execution",
+        "Independent fill-fee sum",
+        "Full-capital single-symbol diagnostics",
+        "Confirmed-regime entry gates",
+        "Original baseline prior-known regime context and PnL reconciliation",
+        "Invalid caps retained",
+        "Unavailable regime history is explicit",
+        "Case financial audit export",
+        "Exact full report and execution replay",
+        "Immutable retry",
+        "Persisted reload",
+        "Responsive320px equity overlay",
+        "Stale case-detail rejection",
+        "Stale parent-response rejection",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/execution-stress/verification.json",
+      "main_artifact": "artifacts/execution-stress/main-verification.json"
+    },
+    "stress_main": {
+      "status": "passed_main",
+      "study_id": "stress-qa-8b9de55e621c",
+      "job_id": "stress-9b7f80ea-2b60-4c6b-91fd-c1f0c6737c22",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact stress-v2 audit",
+        "Original baseline prior-open regime reconciliation",
+        "Actual case equity overlay",
+        "Exact UTF-8 export after restart",
+        "Eight cases re-executed and replayed",
+        "Responsive320px chart",
+        "Unknown regime history remains explicit",
+        "Final remains sealed"
+      ],
+      "artifact": "artifacts/execution-stress/main-verification.json"
+    },
+    "multiple_testing_core": {
+      "passed": 10,
+      "seconds": 0.212
+    },
+    "multiple_testing_api": {
+      "passed": 7,
+      "seconds": 13.414
+    },
+    "multiple_testing_browser": {
+      "status": "passed_isolated_full_main_and_checkpoint",
+      "artifact": "artifacts/multiple-testing/main-verification.json"
+    },
+    "multiple_testing_daily_api": {
+      "passed": 1,
+      "seconds": 60.451
+    },
+    "experiment_coverage_core": {
+      "passed": 6,
+      "seconds": 0.003
+    },
+    "experiment_coverage_api": {
+      "passed": 7,
+      "seconds": 13.789
+    },
+    "experiment_coverage_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/experiment-coverage/main-verification.json"
+    },
+    "mean_inference_core": {
+      "passed": 12,
+      "seconds": 0.519
+    },
+    "mean_inference_calibration": {
+      "status": "NOT ACCEPTED: five simultaneous violations in expanded predeclared calibration",
+      "seconds": 130.985153,
+      "artifact": "artifacts/mean-inference/calibration-expanded.json"
+    },
+    "studentized_mean_core": {
+      "passed": 11,
+      "seconds": 0.856
+    },
+    "studentized_calibration": {
+      "status": "verified declared synthetic scope; both suites and independent audit met checks",
+      "certificate": "docs/studentized_mean_validation.json",
+      "artifacts": [
+        "artifacts/mean-inference/studentized-development.json",
+        "artifacts/mean-inference/studentized-verification.json"
+      ]
+    },
+    "inference_protocol": {
+      "passed": 6,
+      "seconds": 14.903,
+      "scope": "Immutable pre-outcome protocol binding. Affected regression47 executed/145.507s:46 passed, one outdated legacy-schema assertion failed; corrected assertion independently rerun1 PASS/2.731s. Not a fresh all-green full-suite claim. Evidence API/UI pending"
+    },
+    "mean_evidence_api": {
+      "passed": 9,
+      "seconds": 72.532,
+      "artifact": "artifacts/mean-evidence-api.log"
+    },
+    "mean_evidence_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/mean-evidence/main-verification.json",
+      "scope": "Full isolated workflow plus exact persisted main evidence/replay/export, sealed controls and mobile; zero JS errors. Synthetic available rendering remains separately labeled."
+    },
+    "factor_model_core": {
+      "passed": 18,
+      "seconds": 4.366,
+      "scope": "Model10+report8 mathematical/integration tests; weighted-mean guard precision correction included"
+    },
+    "factor_api": {
+      "passed": 5,
+      "seconds": 3.651,
+      "scope": "Final source/provenance/status/method hash and provider-free export replay contracts"
+    },
+    "factor_targeted": {
+      "passed": 23,
+      "seconds": 6.339,
+      "scope": "Final model10/report8/API5 with same-date matched-horizon decay; final method explanation addition is nonnumeric"
+    },
+    "factor_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/factor-lab/main-verification.json",
+      "scope": "Actual spot+perpetual collection in isolated verifier; main HTTP exact frozen replay and export/rendering checkpoint, matched decay and final mobile dark JSON editor; noJSerrors"
+    },
+    "factor_performance": {
+      "status": "measured_and_functional_assertions_passed",
+      "calculation_seconds": 12.5679599,
+      "serialize_seconds": 0.832609,
+      "response_bytes": 55712985,
+      "peak_working_set_bytes": 455704576,
+      "work_units": 255000,
+      "artifact": "artifacts/factor-lab/performance.json",
+      "scope": "Synthetic bounded directcore measurement, not production SLA; active concurrent jobs and process-lifetime peak includes imports"
+    }
+  },
+  "observed_summaries": {
+    "factor_isolated": {
+      "status": "passed_isolated",
+      "base_url": "http://127.0.0.1:8010",
+      "evidence": {
+        "spot": {
+          "analysis_hash": "77f22dfeb1031df5f02afc83b677e0945cc41b7e2642b1d052c06d7c75601a71",
+          "result_hash": "10fa6b4c4598d0bf60973d51322778d41479b8c639ad2cefce6fd89087106b74",
+          "eligible_decisions": 201,
+          "request_seconds": 4.563,
+          "response_bytes": 4039266,
+          "work_units": 18000
+        },
+        "perpetual": {
+          "analysis_hash": "b07dfbb393a276257dd4c7c70132b304230643d8d7659b1af521c38efd23b72f",
+          "result_hash": "36ec0667c410ee845b3fdfe6e52e7f23f82354befef30a521e274c0a688c1de8",
+          "eligible_decisions": 201,
+          "request_seconds": 4.474,
+          "response_bytes": 3933041,
+          "work_units": 18000
+        }
+      },
+      "errors": [],
+      "scope": "Real fixed cached BTC/ETH/SOL/BNB spot+perpetual source path, independent ranks, frozen export/replay, gate precedence, unknown derivatives, coverage pagination, stale responses and mobile. Ten-asset decile rendering separately labeled synthetic."
+    },
+    "factor_main": {
+      "status": "passed_main_checkpoint",
+      "base_url": "http://127.0.0.1:8000",
+      "errors": [],
+      "scope": "Actual main HTTP provider-free replay of both real frozen product reports; exact export/rendering/IC and matched decay, responsive dark JSON editor, zero JS errors. Collection rendering uses the verified exports; no new provider calls or orders."
+    },
+    "factor_performance": {
+      "status": "measured_and_functional_assertions_passed",
+      "scope": "Synthetic10asset+benchmark,500bars,4factors,5horizons; no provider calls or orders. Concurrent regression/browser may affect wall time; not API latency, throughput SLA or production load certification.",
+      "work_units": 255000,
+      "work_limit": 300000,
+      "source_candles": 5500,
+      "eligible_decisions": 498,
+      "matched_decay_decisions": 478,
+      "calculation_seconds": 12.567959900014102,
+      "serialization_seconds": 0.832609000033699,
+      "response_research_bytes": 55712985,
+      "memory_before": {
+        "working_set_bytes": 176095232,
+        "process_lifetime_peak_working_set_bytes": 176095232
+      },
+      "memory_after": {
+        "working_set_bytes": 398348288,
+        "process_lifetime_peak_working_set_bytes": 455704576
+      },
+      "settings": {
+        "dataset": {
+          "product": "spot",
+          "symbol": "BTCUSDT",
+          "interval": "1m",
+          "start": null,
+          "end": null,
+          "limit": 40,
+          "closed_only": true,
+          "refresh": false
+        },
+        "symbols": [
+          "S00USDT",
+          "S01USDT",
+          "S02USDT",
+          "S03USDT",
+          "S04USDT",
+          "S05USDT",
+          "S06USDT",
+          "S07USDT",
+          "S08USDT",
+          "S09USDT"
+        ],
+        "benchmark": "BTCUSDT",
+        "model": {
+          "name": "Synthetic bounded-work profile",
+          "normalization": "percentile",
+          "robust_z_clip": "5",
+          "factors": [
+            {
+              "factor": "momentum",
+              "weight": "1",
+              "direction": "higher",
+              "target": null
+            },
+            {
+              "factor": "trend",
+              "weight": "1",
+              "direction": "higher",
+              "target": null
+            },
+            {
+              "factor": "volume",
+              "weight": "1",
+              "direction": "higher",
+              "target": null
+            },
+            {
+              "factor": "volatility",
+              "weight": "1",
+              "direction": "lower",
+              "target": null
+            }
+          ]
+        },
+        "gates": {
+          "min_quote_volume": "0",
+          "order_quote": "1",
+          "max_participation_pct": "100",
+          "max_natr_pct": "100",
+          "max_declared_roundtrip_bps": "100",
+          "require_historical_spread": false
+        },
+        "parameters": {
+          "lookback": 2,
+          "trend_period": 3,
+          "volatility_window": 5,
+          "percentile_lookback": 20,
+          "atr_period": 2,
+          "supertrend_period": 10,
+          "supertrend_multiplier": 3.0,
+          "aroon_period": 25,
+          "bollinger_sigma": 2.0,
+          "keltner_multiple": 1.5,
+          "psar_step": 0.02,
+          "psar_max": 0.2,
+          "swing_left": 2,
+          "swing_right": 2,
+          "retest_bars": 10,
+          "breakout_min_quote_rvol": 2.0,
+          "trend_adx_threshold": 25.0,
+          "volatility_low_percentile": 20.0,
+          "volatility_high_percentile": 80.0,
+          "mr_window": 100,
+          "mr_adf_lags": 1,
+          "mr_adf_alpha": 0.05,
+          "mr_max_adx": 25.0,
+          "volume_window": 2,
+          "volume_tod_sessions": 5,
+          "volume_anchor_ms": 0,
+          "volume_profile_window": 2,
+          "volume_profile_bins": 2,
+          "volume_order_quote": 1000.0,
+          "volume_min_quote": 100000.0,
+          "volume_max_participation_pct": 1.0,
+          "regime_persistence": 1,
+          "regime_slope_enter": 0.01,
+          "regime_slope_exit": 0.002,
+          "regime_distance_enter": 0.1,
+          "regime_distance_exit": 0.0,
+          "regime_adx_enter": 25.0,
+          "regime_adx_exit": 20.0,
+          "regime_range_enter": 15.0,
+          "regime_range_exit": 18.0,
+          "regime_vol_hysteresis": 5.0,
+          "regime_motion_enter": 10.0,
+          "regime_motion_exit": 5.0,
+          "regime_liquidity_deteriorate": 0.7,
+          "regime_liquidity_recover": 1.0,
+          "structure_zone_atr": 0.25
+        },
+        "momentum_lookback": 2,
+        "horizons": [
+          1,
+          3,
+          5,
+          10,
+          20
+        ],
+        "top_n": 1,
+        "fee_bps_per_side": "10",
+        "slippage_bps_per_side": "5",
+        "redundancy_threshold": "0.8"
+      }
+    },
+    "mean_main": {
+      "status": "passed_main_checkpoint",
+      "base_url": "http://127.0.0.1:8000",
+      "study_id": "mean-qa-fde64061fa65",
+      "request_id": "mean-48a49613-eb3d-4f0f-9379-ea64e6688a77",
+      "errors": [],
+      "scope": "Exact persisted real evidence, historical replay, sealed-holdout controls, JSON export, mobile and no new financial runs."
+    },
+    "multiple_testing_main": {
+      "status": "passed_main",
+      "base_url": "http://127.0.0.1:8000",
+      "study_id": "multiple-qa-4a998720c54e",
+      "request_id": "multiple-5d33c1a4-05c7-4df2-abfd-be114329da07",
+      "scope": "Persisted real BTC/ETH training family, unavailable short-history inference, initial baseline, exact export/replay and sealed 320px workflow",
+      "errors": []
+    },
+    "census_main": {
+      "status": "passed_main",
+      "base_url": "http://127.0.0.1:8000",
+      "study_id": "coverage-qa-f031692e6925",
+      "request_id": "multiple-d5283c6f-7e4c-40c9-aa2f-ff23c7b035d9",
+      "errors": [],
+      "scope": "Both accepted cutoffs replayed, all7 training executions reconciled,5 hypothesis-contexts/2aliases/3contexts, exact export, metadata-only later records, sealed320px workflow"
+    }
+  },
+  "limitations": [
+    "Full26module goal remains incomplete.",
+    "Riskbudget implementation not started; saved plan is design only.",
+    "Runtime databases/raw exports/generated logs/reference packages remain gitignored and local.",
+    "Measurements and synthetic fixtures do not establish trading profitability or production readiness."
+  ]
+}

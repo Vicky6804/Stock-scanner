@@ -112,6 +112,12 @@ def render(data):
         check=v['mean_evidence_api'];lines.append(f'- Conditional mean evidence API: **{check["passed"]} passed in {check["seconds"]} seconds**; `{check["artifact"]}`.')
     if v.get('mean_evidence_browser'):
         check=v['mean_evidence_browser'];lines.append(f'- Conditional mean evidence browser: **{check["status"]}**; `{check["artifact"]}`. {check["scope"]}')
+    if v.get('factor_targeted'):
+        check=v['factor_targeted'];lines.append(f'- Factor model/report/API: **{check["passed"]} passed in {check["seconds"]} seconds**. {check["scope"]}.')
+    if v.get('factor_browser'):
+        check=v['factor_browser'];lines.append(f'- Factor Research browser: **{check["status"]}**; `{check["artifact"]}`. {check["scope"]}.')
+    if v.get('factor_performance'):
+        check=v['factor_performance'];lines.append(f'- Factor synthetic bounded-work measurement: **{check["work_units"]} work units, {check["calculation_seconds"]:.3f}s calculation, {check["response_bytes"]:,} research JSON bytes**; `{check["artifact"]}`. {check["scope"]}.')
     if v.get('active_acceptance'):lines.append('- Acceptance still running: '+v['active_acceptance'])
     lines+=['', '## Parent task summary', '',
         '| Task | Requirement/workstream | Completed / total subtasks | Estimated implementation | Estimated verification |',

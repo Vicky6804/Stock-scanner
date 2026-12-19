@@ -1,0 +1,46 @@
+{
+  "status": "verified_declared_synthetic_checks",
+  "engine": "arch-recipe-circular-bootstrap-t/1",
+  "production_eligible": false,
+  "suites": [
+    {
+      "phase": "development",
+      "seed": 20261222,
+      "artifact": "artifacts\\mean-inference\\studentized-development.json",
+      "sha256": "f0c44ea5714c89c87c2be11db1a6a7f4b27eaa3f5553d3e6545aabf812fbbd3a",
+      "checks": 20,
+      "maximum_simultaneous_width": 0.05312537919661009
+    },
+    {
+      "phase": "verification",
+      "seed": 20261223,
+      "artifact": "artifacts\\mean-inference\\studentized-verification.json",
+      "sha256": "ecc88b9a339cfc95ca570f1642c8985574bb56f67f86e66fcea473562e4eb91e",
+      "checks": 20,
+      "maximum_simultaneous_width": 0.051382800544222396
+    }
+  ],
+  "simultaneous_checks": 40,
+  "candidate_seed_and_outcome_rows_checked": 14000,
+  "independently_recomputed_holm_family_decisions": 18000,
+  "independently_arch_replayed_samples": 42,
+  "scope": {
+    "observations": 480,
+    "hac_lags": 20,
+    "block_bars": 20,
+    "replicates": 999,
+    "alpha": ".05",
+    "family_sizes": [
+      1,
+      3
+    ]
+  },
+  "reference": {
+    "arch": "9.0.0",
+    "numpy": "1.26.4"
+  },
+  "limitations": [
+    "Limited to the two predeclared synthetic suites and specified settings; no arbitrary-market or profit-probability certification.",
+    "Calibration records and all earlier failures remain preserved; no inference API/UI or whole-goal completion is implied."
+  ]
+}

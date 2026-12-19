@@ -13,9 +13,16 @@
 .q-status { padding: 16px 0; min-height: 52px; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .q-view > .panel { margin-bottom: 20px; }
 .q-fingerprint { overflow-wrap: anywhere; color: #a8c9ff; font: 11px/1.8 ui-monospace, monospace; margin-top: 15px; }
+#multiple-methodology { overflow-wrap: anywhere; }
+#multiple-result > .panel { margin-bottom: 20px; }
 .q-warnings { margin-top: 12px; font-size: 11px; line-height: 1.8; color: var(--amber); overflow-wrap: anywhere; }
 .q-chart { height: 350px; margin: 18px 0; }
 .q-chart canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.scenario-chart { width: 100%; min-width: 0; margin: 16px 0; }
+.scenario-chart svg { display: block; width: 100%; height: auto; }
+#scenario-display { display: block; width: 100%; min-width: 0; max-width: 100%; margin-top: 7px; }
+#stress-display { display: block; width: 100%; min-width: 0; max-width: 100%; margin-top: 7px; }
+#q-stress-view input[type="checkbox"] { width: 20px; min-height: 20px; }
 .q-cursor { min-height: 42px; font-size: 12px; line-height: 1.8; color: #c4d3e9; }
 .q-stream-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 16px; font-size: 11px; line-height: 1.7; }
 .q-methods { font-size: 12px; line-height: 1.8; margin-top: 20px; color: var(--muted); }
@@ -51,3 +58,61 @@
   .scan-condition > :first-child { grid-column: 1 / -1; }
   .scan-group { padding: 10px; }
 }
+.q-lab-links { display: flex; gap: 12px; flex-wrap: wrap; padding: 12px 0; }
+#momentum-form input, #momentum-form select { min-width: 0; width: 100%; }
+#momentum-run { grid-column: 1 / -1; justify-self: start; }
+#q-load[hidden], #q-status[hidden] { display: none !important; }
+#momentum-summary table, #momentum-events table { min-width: 900px; }
+#research-form input, #research-form select { width: 100%; min-width: 0; }
+#research-form .q-checkbox input { width: 16px; }
+#research-confirm-fields { min-width: 0; margin: 16px 0; padding: 12px; border: 1px solid var(--border, #303744); border-radius: 10px; }
+#research-confirm-fields:disabled { opacity: .55; }
+#research-summary table, #research-events table { min-width: 1050px; }
+#research-provenance, #research-higher-source { overflow-wrap: anywhere; }
+#q-builder-view { min-width: 0; }
+#q-builder-view textarea { width: 100%; min-width: 0; max-width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 9px; }
+#q-builder-view .risk-form input[type="checkbox"] { width: 20px; min-height: 20px; }
+.builder-rule { min-width: 0; border-left: 2px solid var(--line); padding: 10px 0 10px 12px; margin: 8px 0; }
+.builder-rule .builder-rule { padding-left: 8px; }
+.builder-rule-bar { display: flex; gap: 8px; }
+.builder-rule-bar select { min-width: 0; max-width: 100%; }
+.builder-stage { min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+.builder-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 15px 0; align-items: end; }
+#q-builder-view p, #q-builder-view li, #q-builder-view label { overflow-wrap: anywhere; }
+#builder-json { font-family: monospace !important; font-size: 12px !important; }
+#builder-entry-evidence ul, #builder-exit-evidence ul { padding-left: 17px; }
+#q-backtest-view, #backtest-result { min-width: 0; }
+#q-backtest-view p, #q-backtest-view label { overflow-wrap: anywhere; }
+#q-backtest-view textarea { width: 100%; max-width: 100%; min-width: 0; padding: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--line); font-family: monospace; font-size: 12px; }
+#backtest-equity svg { display: block; width: 100%; height: 230px; color: var(--text); }
+#backtest-fills table, #backtest-decisions table { min-width: 1000px; }
+#backtest-form > label { display: block; margin: 14px 0; }
+#backtest-source { display: block; width: 100%; margin-top: 7px; }
+#q-performance-view, #performance-result { min-width: 0; }
+#q-performance-view p, #q-performance-view label { overflow-wrap: anywhere; }
+.performance-chart svg { width: 100%; height: 240px; display: block; color: var(--text); }
+.performance-months { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 12px; margin: 16px 0; }
+.performance-month { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--surface); }
+.performance-month strong { display: block; margin-top: 8px; }
+#performance-compare-runs { display: block; width: 100%; max-width: 100%; margin: 12px 0; }
+#performance-excursions table, #performance-comparison table { min-width: 950px; }
+#q-validation-view, #validation-active { min-width: 0; }
+#q-validation-view p, #q-validation-view label { overflow-wrap: anywhere; }
+#q-validation-view textarea { width: 100%; max-width: 100%; min-width: 0; padding: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--line); font-family: monospace; font-size: 12px; }
+#validation-create-form > label, #validation-active label:has(textarea) { display: block; margin: 14px 0; }
+#validation-assumptions { display: block; width: 100%; margin-top: 7px; }
+.validation-timeline { display: flex; gap: 3px; margin: 18px 0; min-height: 44px; }
+.validation-timeline div { min-width: 0; padding: 12px 4px; border-radius: 5px; color: #101216; font-size: 12px; overflow: hidden; }
+#validation-trials table { min-width: 1100px; }
+#validation-wf-fold-results table { min-width: 1350px; }
+#validation-wf-ranking table { min-width: 950px; }
+#q-validation-view .builder-actions > label { min-width: 0; max-width: 100%; }
+#validation-wf-jobs { width: 100%; min-width: 0; max-width: 100%; }
+#q-optimizer-view, #optimizer-result { min-width: 0; }
+#q-optimizer-view p, #q-optimizer-view label { overflow-wrap: anywhere; }
+#q-optimizer-view textarea { width: 100%; max-width: 100%; min-width: 0; padding: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--line); font-family: monospace; font-size: 12px; }
+#optimizer-form > label { display: block; margin: 14px 0; }
+#optimizer-configurations table { min-width: 1100px; }
+#optimizer-heatmap td { padding: 14px; }
+#optimizer-pair { display: block; width: 100%; min-width: 0; max-width: 100%; margin-top: 7px; }
+@media(max-width:480px) { .builder-rule { padding-left: 6px; } .builder-rule .risk-form { grid-template-columns: minmax(0,1fr); } }

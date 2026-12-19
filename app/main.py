@@ -25,6 +25,20 @@ from app.quant.api import quant_router
 from app.quant import stream as quant_stream  # Register read-only stream before including its router.
 from app.quant import scanner as quant_scanner
 from app.quant import overview as quant_overview
+from app.quant import labs_api as quant_labs
+from app.quant import cross_section as quant_cross_section
+from app.quant import strategy_registry as quant_strategy_registry
+from app.quant import strategy_preview as quant_strategy_preview
+from app.quant import backtest_api as quant_backtest_api
+from app.quant import performance_api as quant_performance_api
+from app.quant import validation_api as quant_validation_api
+from app.quant import walk_forward_api as quant_walk_forward_api
+from app.quant import optimizer_api as quant_optimizer_api
+from app.quant import parameter_walk_forward_api as quant_parameter_walk_forward_api
+from app.quant import scenario_api as quant_scenario_api
+from app.quant import stress_api as quant_stress_api
+from app.quant import multiple_testing_api as quant_multiple_testing_api
+from app.quant import mean_evidence_api as quant_mean_evidence_api
 
 BASE_DIR = Path(__file__).resolve().parent
 SCAN_TTL_SECONDS = 60

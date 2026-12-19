@@ -6,7 +6,23 @@ Read the [Momentum Desk user guide](docs/USER_GUIDE.md) for navigation, worked e
 
 The incremental [Strategy Lab research platform](docs/STRATEGY_LAB_ARCHITECTURE.md) is available at `/lab`. Its current data foundation separates Binance Spot from USD-M perpetuals, stores decimal-preserving candles and source revisions, reports missing data, exports hashed datasets, and supports a bounded multi-timeframe scanner. The complete [master specification](docs/STRATEGY_LAB_SPEC.md) remains a phased development scope; the current build does not implement every research module or live execution.
 
+[Conditional mean evidence](docs/STRATEGY_LAB_MEAN_EVIDENCE.md) at `/lab#mean-evidence` uses statistical settings accepted before optimizer trial results. It preserves source ownership, every attempt slot, sampling audits and historical replay. Short or unsuitable sources remain unavailable; limited synthetic calibration does not establish future trading profitability. See [PROGRESS.md](PROGRESS.md) for current acceptance and remaining work.
+
 ## Run
+
+The [Strategy Builder](http://127.0.0.1:8000/lab#builder) supports visual nested rules, reusable blocks, immutable versions, clone/import/export and exact-data decision explanations. Sizing and risk settings are definitions; rule replay does not simulate trades or enforce portfolio execution. See [the strategy contract](docs/STRATEGY_LAB_STRATEGIES.md).
+
+The [Backtesting Engine](http://127.0.0.1:8000/lab#backtest) runs saved spot long versions across a fixed universe with shared cash, fee-aware sizing, next-open execution, protective exits, independent daily-loss/drawdown circuits and marked open positions. Declare exchange-filter and per-side capacity assumptions, then inspect fills, decisions, equity and immutable experiment history. Export includes exact datasets; stored-data replay verifies results without provider calls. See [the execution scope and methods](docs/STRATEGY_LAB_BACKTESTS.md). Historical books, point-in-time universes, derivatives and complete analytics remain in development.
+
+The [Performance Analytics workspace](http://127.0.0.1:8000/lab#performance) derives equity/drawdown, closed-campaign statistics, benchmark comparisons, exposure, turnover, execution cost attribution and conservative entry-fill excursions from saved backtests. It includes return/holding distributions, partial-month heatmaps, experiment comparisons and exact exports. Short samples and missing denominators keep unsupported metrics unavailable. See [the formulas, population definitions and limits](docs/STRATEGY_LAB_PERFORMANCE.md).
+
+The [Strategy Validation workspace](http://127.0.0.1:8000/lab#validation) registers chronological train/tuning/final splits, preserves causal warm-up history, records accepted attempts and failures, locks one immutable candidate, then permits one final-segment evaluation. It labels declared and known prior exposure rather than certifying public history as unseen. See [the protocol, privacy boundary and remaining validation scope](docs/STRATEGY_LAB_VALIDATION.md).
+
+Within a registered training segment, [walk-forward candidate research](docs/STRATEGY_LAB_WALK_FORWARD.md) supports rolling/expanding earlier windows, predeclared net-return/drawdown or sample-gated Sharpe selection, then actual later-window execution. It retains every accepted attempt and selection audit, excludes tuning/final data, and reports skipped/failed coverage explicitly. Automated parameter search and complete statistical validation remain in development.
+
+The [Relative Strength Lab](http://127.0.0.1:8000/lab#relative) compares timestamp-aligned fixed-universe momentum and benchmark-relative rankings, with beta/correlation, forward-outcome comparisons and exact exports. Read the [methods and coverage limits](docs/STRATEGY_LAB_RELATIVE.md); these descriptive studies are not portfolio simulations.
+
+The Strategy Lab [Momentum Lab](http://127.0.0.1:8000/lab#momentum) supports editable completed-bar hypotheses, next-bar forward outcomes, explicit commission/slippage assumptions, conditional versus unconditional comparisons and exact reproducible exports. It is an initial single-symbol research increment; the full multi-phase platform remains in development. See [implementation evidence](docs/STRATEGY_LAB_PROGRESS.md) and [the execution plan](docs/STRATEGY_LAB_EXECUTION_PLAN.md).
 
 Daily archive maintains today and the preceding 29 calendar dates. On startup and every 30 minutes while running, it reconstructs opening and closing rankings from provider candles in `data/archive.sqlite3`. Startup backfills after downtime. Initial downloads can take several minutes; each market appears when its download completes. Recorded live scans remain separately labeled.
 
@@ -108,5 +124,13 @@ The cache is in memory and resets on restart. Run one web worker for this small 
 - app/static/: responsive dashboard and interactive charts
 - tests/: provider parsing, rankings, isolation, cache and stale expiry tests
 - docs/screenshots/: dashboard captures
+
+Strategy Lab's [audited optimizer](docs/STRATEGY_LAB_OPTIMIZER.md) is available at `/lab#optimizer` for registered training-only grid, seeded random and Bayesian searches. Track implemented features, acceptance evidence and remaining platform requirements in [PROGRESS.md](PROGRESS.md).
+
+[Conditional Monte Carlo and block-bootstrap analysis](docs/STRATEGY_LAB_SCENARIOS.md) is available at `/lab#scenarios` for immutable training-equity results, with explicit adequacy gates, complete path audits and exact scenario replay. These results describe model-conditional scenarios and do not establish future profitability.
+
+[Execution stress testing](docs/STRATEGY_LAB_STRESS.md) at `/lab#stress` reruns fees/slippage/spreads, isolated symbols and causal regime-entry cases after proving baseline financial reproduction. It separately reconciles the unchanged baseline's PnL by prior-known regime context and retains every invalid, duplicate and inactive case.
+
+[Repeated-experiment audits](docs/STRATEGY_LAB_MULTIPLE_TESTING.md) at `/lab#multiple-testing` cover one optimizer family or the complete study training census. They retain all attempts, reconcile repeated executions as aliases, separate incompatible windows, and calculate conditional DSR/CSCV where evidence permits. Short, incomplete, adaptive or unregistered combined-family evidence stays unavailable; replay does not certify independence or future profitability.
 
 No API keys or mock data are required. For sustained production use, select licensed feeds with the required exchange entitlements and add centralized scan storage, deployment monitoring and access controls as appropriate.

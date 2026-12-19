@@ -215,14 +215,27 @@ function startStream() {
 }
 
 function activate() {
-  const selected = ["overview","data","scanner","liquidity","monitor"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "data";
-  for (const name of ["overview","data","scanner","liquidity","monitor"]) $("q-"+name+"-view").hidden=name!==selected;
+  const selected = ["overview","data","scanner","momentum","trend","mean-reversion","breakout","volatility","volume","regime","structure","relative","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "data";
+  const view = ["trend","mean-reversion","breakout","volatility","volume","regime","structure"].includes(selected) ? "research" : selected;
+  for (const name of ["overview","data","scanner","momentum","research","relative","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"]) $("q-"+name+"-view").hidden=name!==view;
+  $("q-request").hidden=['builder','backtest','performance','validation','optimizer','scenarios','stress','multiple-testing','mean-evidence'].includes(view);
+  $("q-load").hidden=["momentum","research","relative"].includes(view);$("q-status").hidden=["momentum","research","relative","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence"].includes(view);
   for (const link of document.querySelectorAll("[data-module]")) {if(link.dataset.module===selected)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
-  $("q-heading").textContent={overview:"Market overview",data:"Research data workspace",scanner:"Market scanner",liquidity:"Liquidity and execution evidence",monitor:"System monitoring"}[selected];
+  $("q-heading").textContent={overview:"Market overview",data:"Research data workspace",scanner:"Market scanner",momentum:"Momentum Lab",trend:"Trend Lab","mean-reversion":"Mean Reversion Lab",breakout:"Breakout Lab",volatility:"Volatility Lab",volume:"Volume and Liquidity Lab",regime:"Market Regime Engine",structure:"Market Structure Lab",liquidity:"Liquidity and execution evidence",monitor:"System monitoring"}[selected];
+  if(selected==='relative')$("q-heading").textContent='Relative Strength Lab';
+  if(selected==='builder')$("q-heading").textContent='Strategy Builder';
+  if(selected==='backtest')$("q-heading").textContent='Backtesting Engine';
+  if(selected==='performance')$("q-heading").textContent='Performance Analytics';
+  if(selected==='validation')$("q-heading").textContent='Strategy Validation';
+  if(selected==='optimizer')$("q-heading").textContent='Strategy Optimizer';
+  if(selected==='scenarios')$("q-heading").textContent='Monte Carlo and Bootstrap';
+  if(selected==='multiple-testing')$("q-heading").textContent='Repeated-experiment Audit';
+  if(selected==='mean-evidence')$("q-heading").textContent='Conditional Mean Evidence';
+  if(selected==='stress')$("q-heading").textContent='Execution Stress Testing';
   document.title="Strategy Lab · "+$("q-heading").textContent;
   window.scrollTo({top:0,behavior:"instant"});draw();
 }
-$("q-request").addEventListener("submit",event=>{event.preventDefault();load();});
+$("q-request").addEventListener("submit",event=>{event.preventDefault();if(location.hash==='#relative')$("relative-form").requestSubmit();else if(location.hash==="#momentum")$("momentum-form").requestSubmit();else if(["#trend","#mean-reversion","#breakout","#volatility","#volume","#regime","#structure"].includes(location.hash))$("research-form").requestSubmit();else load();});
 for(const id of ["q-product","q-symbol","q-interval","q-limit"])$(id).addEventListener("change",()=>{
   stopStream();state.controller?.abort();state.generation++;state.dataset=null;state.book=null;
   for(const name of ["q-quality","q-features","q-fingerprint","q-data-warnings","q-book","q-depth","q-derivatives","q-book-warnings","q-book-source","q-methods"])$(name).replaceChildren();

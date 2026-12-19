@@ -1,0 +1,2794 @@
+{
+  "schema_version": 1,
+  "goal_status": "paused",
+  "goal_complete": false,
+  "last_updated_utc": "2026-12-19T04:55:56Z",
+  "estimate_note": "Planning estimate, not measured elapsed completion or permission to mark the goal complete. Partial implementation/test scopes receive half credit; mandatory acceptance remains strict.",
+  "workload_hours_per_remaining_point": [
+    2,
+    4
+  ],
+  "latest_verification": {
+    "full_suite": {
+      "passed": 519,
+      "seconds": 566.159,
+      "artifact": "artifacts/mean-evidence-full-regression.log"
+    },
+    "walk_forward_targeted": {
+      "passed": 10,
+      "seconds": 20.912
+    },
+    "walk_forward_browser": {
+      "status": "passed_main",
+      "seconds": 14.693,
+      "artifact": "artifacts/strategy-walk-forward/verification.json"
+    },
+    "main_runtime": "Verified mean-evidence build main8000/PID32628/handle13884. New mean-evidence plus legacy optimizer/multiple-testing/census main browser checkpoints all PASS, zero JS errors; chain92496 terminal0/37.357s. Isolated8010/PID31088 stopped after exact command/listener check. No verification job running. Existing NSE/BITF/WBD provider limitations remain explicit.",
+    "optimizer_targeted": {
+      "generation_passed": 7,
+      "api_passed": 18,
+      "api_seconds": 46.601
+    },
+    "optimizer_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "study_id": "optimizer-verify-27159a004ba3",
+      "grid_job_id": "search-18c12448-6146-47c8-856d-e3eedc58fbe0",
+      "random_job_id": "search-303a866f-7183-46ca-a691-ed65c8d38513",
+      "bayesian_job_id": "search-00599d6b-e2ab-4c32-b173-429534070077",
+      "grid_seconds": 21.62,
+      "grid_planned": 4,
+      "grid_verified": 2,
+      "grid_invalid": 2,
+      "random_verified": 2,
+      "bayesian_verified": 4,
+      "stability_job_id": "search-2822ced6-2118-4c99-8a57-86af3e9611e5",
+      "stability_selected_center": 2,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH evidence",
+        "Typed full grid",
+        "Recorded invalid combinations",
+        "Seeded random distinct choices",
+        "Immutable generated versions",
+        "Training-only scope",
+        "Final segment sealed",
+        "Sensitivity missing cells",
+        "Exact export and replay",
+        "Idempotent retry",
+        "Persisted reload",
+        "320px layout",
+        "Delayed-response invalidation",
+        "Bayesian sequential expected improvement",
+        "Earlier-score proposal audit",
+        "Bayesian exact export/replay/reload",
+        "Predeclared tested stable region",
+        "Stability coverage heatmap and exact replay",
+        "Missing neighborhood no pointwise fallback"
+      ],
+      "artifact": "artifacts/strategy-optimizer/verification.json"
+    },
+    "bayesian_core": {
+      "passed": 9,
+      "seconds": 0.777
+    },
+    "bayesian_acceptance": {
+      "status": "passed_main",
+      "study_id": "optimizer-verify-ba70140aa6ed",
+      "bayesian_verified": 4,
+      "main_server_pid": 13472,
+      "main_port": 8000
+    },
+    "stability_core": {
+      "passed": 9,
+      "seconds": 0.003,
+      "scope": "Pure analysis; optimizer/API/UI integration pending"
+    },
+    "stability_acceptance": {
+      "status": "passed_main",
+      "study_id": "optimizer-verify-27159a004ba3",
+      "source": "Existing real frozen-data grid/Bayesian/stability audits",
+      "checks": [
+        "Main persisted exact jobs",
+        "Correct independent panels",
+        "Complete stability coverage table",
+        "Missing-cell heatmap",
+        "Exact export after reload",
+        "Three-candidate stored-data replay",
+        "320px no overflow",
+        "Final segment remains sealed"
+      ],
+      "browser_errors": [],
+      "artifact": "artifacts/strategy-optimizer/main-verification.json"
+    },
+    "parameter_walk_forward_api": {
+      "passed": 12,
+      "seconds": 60.317
+    },
+    "parameter_walk_forward_browser": {
+      "status": "passed_isolated_and_main",
+      "study_id": "parameter-wf-qa-fd4fe95fc04d",
+      "grid_job_id": "search-e91cfd18-112e-4c5d-afa4-d8c183c3ec81",
+      "bayesian_job_id": "search-9083270c-8b97-42fa-8b56-cf8455fab1fc",
+      "skipped_job_id": "search-511bd1c4-efe1-45f6-82db-dfe77201b9e5",
+      "grid_seconds": 24.946,
+      "verified_grid_folds": 2,
+      "verified_bayesian_folds": 2,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH training prefixes",
+        "Predeclared embargo and rolling/expanding folds",
+        "Required stable region before forward execution",
+        "Fresh Bayesian observations each fold",
+        "Temporal coverage heatmap",
+        "Exact export and causal replay",
+        "Immutable retry",
+        "Child audit drilldown",
+        "No eligible region means no forward fallback",
+        "Persisted reload",
+        "320px no overflow",
+        "Stale-response rejection",
+        "Final segment remains sealed"
+      ],
+      "artifact": "artifacts/parameter-walk-forward/verification.json",
+      "main_artifact": "artifacts/parameter-walk-forward/main-verification.json"
+    },
+    "parameter_walk_forward_main": {
+      "status": "passed_main",
+      "study_id": "parameter-wf-qa-fd4fe95fc04d",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact grid/Bayesian parent audits",
+        "Temporal coverage and eligible-score labels",
+        "Exact export after restart",
+        "Two training searches plus two later folds replayed",
+        "Bayesian child proposal drilldown",
+        "320px no overflow",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/parameter-walk-forward/main-verification.json"
+    },
+    "scenario_core": {
+      "passed": 12,
+      "seconds": 0.596,
+      "scope": "Pure conditional scenarios only; API/UI pending"
+    },
+    "scenario_api": {
+      "passed": 8,
+      "seconds": 17.406
+    },
+    "scenario_browser": {
+      "status": "passed_isolated_and_main",
+      "study_id": "scenario-qa-2fae0f0ec689",
+      "source_trial_id": "scenario-source-529e8e272f9d",
+      "job_id": "scenario-c820a8a4-1e4b-40d8-ba6d-2f3523c6d7ba",
+      "unavailable_job_id": "scenario-b1ea5e52-1b44-47d2-9323-6e92aca097d4",
+      "simulation_request_seconds": 0.267,
+      "methods_available": 2,
+      "paths_per_method": 400,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH training equity",
+        "Initial cash baseline and audited net return",
+        "Independent NumPy scenario quantiles",
+        "Bootstrap/AR1 fan and distribution charts",
+        "All-path audit pagination",
+        "Conditional frequency interpretation",
+        "Exact export and scenario replay",
+        "Idempotent retry",
+        "Unavailable tails/block adequacy without fake charts",
+        "Persisted reload",
+        "Responsive 320px charts",
+        "Stale-response rejection",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/strategy-scenarios/verification.json",
+      "main_artifact": "artifacts/strategy-scenarios/main-verification.json"
+    },
+    "scenario_main": {
+      "status": "passed_main",
+      "study_id": "scenario-qa-2fae0f0ec689",
+      "job_id": "scenario-c820a8a4-1e4b-40d8-ba6d-2f3523c6d7ba",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact scenario audit",
+        "Bootstrap and AR1 charts after restart",
+        "Full audit pagination available",
+        "Exact export",
+        "Two methods replayed without source re-execution",
+        "Responsive 320px charts",
+        "Unavailable state clears prior plots",
+        "Final remains sealed"
+      ],
+      "artifact": "artifacts/strategy-scenarios/main-verification.json"
+    },
+    "scenario_performance": {
+      "path_bars": 2000000,
+      "seconds": 1.957657,
+      "source": "Synthetic performance workload only"
+    },
+    "stress_planning": {
+      "passed": 8,
+      "seconds": 0.015,
+      "scope": "Planning only; financial re-execution and browser acceptance pending"
+    },
+    "stress_api": {
+      "passed": 8,
+      "verification": "All eight included in the current449-test full suite"
+    },
+    "stress_regime_context_core": {
+      "passed": 4,
+      "seconds": 0.001
+    },
+    "stress_browser": {
+      "status": "passed_isolated_and_main_v2",
+      "study_id": "stress-qa-8b9de55e621c",
+      "job_id": "stress-9b7f80ea-2b60-4c6b-91fd-c1f0c6737c22",
+      "missing_regime_job_id": "stress-e2c3ea8a-f969-4422-a4b1-3644e877cf10",
+      "request_seconds": 37.543,
+      "planned_cases": 9,
+      "verified_cases": 8,
+      "invalid_cases": 1,
+      "browser_errors": [],
+      "checks": [
+        "Real frozen BTC/ETH panel",
+        "Every baseline financial field reproduced",
+        "Actual cost and slippage re-execution",
+        "Independent fill-fee sum",
+        "Full-capital single-symbol diagnostics",
+        "Confirmed-regime entry gates",
+        "Original baseline prior-known regime context and PnL reconciliation",
+        "Invalid caps retained",
+        "Unavailable regime history is explicit",
+        "Case financial audit export",
+        "Exact full report and execution replay",
+        "Immutable retry",
+        "Persisted reload",
+        "Responsive320px equity overlay",
+        "Stale case-detail rejection",
+        "Stale parent-response rejection",
+        "Final segment sealed"
+      ],
+      "artifact": "artifacts/execution-stress/verification.json",
+      "main_artifact": "artifacts/execution-stress/main-verification.json"
+    },
+    "stress_main": {
+      "status": "passed_main",
+      "study_id": "stress-qa-8b9de55e621c",
+      "job_id": "stress-9b7f80ea-2b60-4c6b-91fd-c1f0c6737c22",
+      "browser_errors": [],
+      "checks": [
+        "Persisted exact stress-v2 audit",
+        "Original baseline prior-open regime reconciliation",
+        "Actual case equity overlay",
+        "Exact UTF-8 export after restart",
+        "Eight cases re-executed and replayed",
+        "Responsive320px chart",
+        "Unknown regime history remains explicit",
+        "Final remains sealed"
+      ],
+      "artifact": "artifacts/execution-stress/main-verification.json"
+    },
+    "multiple_testing_core": {
+      "passed": 10,
+      "seconds": 0.212
+    },
+    "multiple_testing_api": {
+      "passed": 7,
+      "seconds": 13.414
+    },
+    "multiple_testing_browser": {
+      "status": "passed_isolated_full_main_and_checkpoint",
+      "artifact": "artifacts/multiple-testing/main-verification.json"
+    },
+    "multiple_testing_daily_api": {
+      "passed": 1,
+      "seconds": 60.451
+    },
+    "experiment_coverage_core": {
+      "passed": 6,
+      "seconds": 0.003
+    },
+    "experiment_coverage_api": {
+      "passed": 7,
+      "seconds": 13.789
+    },
+    "experiment_coverage_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/experiment-coverage/main-verification.json"
+    },
+    "mean_inference_core": {
+      "passed": 12,
+      "seconds": 0.519
+    },
+    "mean_inference_calibration": {
+      "status": "NOT ACCEPTED: five simultaneous violations in expanded predeclared calibration",
+      "seconds": 130.985153,
+      "artifact": "artifacts/mean-inference/calibration-expanded.json"
+    },
+    "studentized_mean_core": {
+      "passed": 11,
+      "seconds": 0.856
+    },
+    "studentized_calibration": {
+      "status": "verified declared synthetic scope; both suites and independent audit met checks",
+      "certificate": "docs/studentized_mean_validation.json",
+      "artifacts": [
+        "artifacts/mean-inference/studentized-development.json",
+        "artifacts/mean-inference/studentized-verification.json"
+      ]
+    },
+    "inference_protocol": {
+      "passed": 6,
+      "seconds": 14.903,
+      "scope": "Immutable pre-outcome protocol binding. Affected regression47 executed/145.507s:46 passed, one outdated legacy-schema assertion failed; corrected assertion independently rerun1 PASS/2.731s. Not a fresh all-green full-suite claim. Evidence API/UI pending"
+    },
+    "mean_evidence_api": {
+      "passed": 9,
+      "seconds": 72.532,
+      "artifact": "artifacts/mean-evidence-api.log"
+    },
+    "mean_evidence_browser": {
+      "status": "passed_isolated_and_main_checkpoint",
+      "artifact": "artifacts/mean-evidence/main-verification.json",
+      "scope": "Full isolated workflow plus exact persisted main evidence/replay/export, sealed controls and mobile; zero JS errors. Synthetic available rendering remains separately labeled."
+    }
+  },
+  "groups": [
+    {
+      "id": "DATA",
+      "title": "Market data infrastructure",
+      "spec": "3",
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "M01",
+      "title": "Market Overview",
+      "spec": "4",
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M02",
+      "title": "Market Scanner",
+      "spec": "5",
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M03",
+      "title": "Momentum Lab",
+      "spec": "6",
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M04",
+      "title": "Trend Lab",
+      "spec": "7",
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M05",
+      "title": "Mean Reversion Lab",
+      "spec": "8",
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M06",
+      "title": "Breakout Lab",
+      "spec": "9",
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M07",
+      "title": "Volatility Lab",
+      "spec": "10",
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M08",
+      "title": "Volume and Liquidity Lab",
+      "spec": "11",
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M09",
+      "title": "Market Structure Lab",
+      "spec": "12",
+      "evidence": "app/quant/structure.py; tests/test_quant_structure_lab.py"
+    },
+    {
+      "id": "M10",
+      "title": "Relative Strength Lab",
+      "spec": "14",
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+    },
+    {
+      "id": "M11",
+      "title": "Order Flow Lab",
+      "spec": "13",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12",
+      "title": "Derivatives Lab",
+      "spec": "13",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M13",
+      "title": "Statistical Arbitrage Lab",
+      "spec": "14",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M14",
+      "title": "Market Regime Engine",
+      "spec": "15",
+      "evidence": "app/quant/regime.py; tests/test_quant_regime.py"
+    },
+    {
+      "id": "M15",
+      "title": "Factor Research Lab",
+      "spec": "16",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M16",
+      "title": "Strategy Builder",
+      "spec": "17",
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "TPL",
+      "title": "Built-in research strategy templates",
+      "spec": "18",
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M17",
+      "title": "Backtesting Engine",
+      "spec": "19",
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M18",
+      "title": "Strategy Optimizer",
+      "spec": "21",
+      "evidence": "app/quant/walk_forward.py; tests/test_quant_walk_forward.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M19",
+      "title": "Strategy Validation",
+      "spec": "21",
+      "evidence": "app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py"
+    },
+    {
+      "id": "M20",
+      "title": "Risk Management",
+      "spec": "22",
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M21",
+      "title": "Portfolio Manager",
+      "spec": "23",
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22",
+      "title": "Paper Trading",
+      "spec": "24",
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M23",
+      "title": "Live Trading",
+      "spec": "24",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M24",
+      "title": "Trade Journal",
+      "spec": "25",
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M25",
+      "title": "Performance Analytics",
+      "spec": "20",
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M26",
+      "title": "System Monitoring",
+      "spec": "24,26",
+      "evidence": "app/quant/api.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "UX",
+      "title": "Dashboard UI/UX",
+      "spec": "2,26",
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "ARCH",
+      "title": "Architecture and mandatory engineering",
+      "spec": "1,27,30",
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "QA",
+      "title": "Mandatory quality and final acceptance",
+      "spec": "28,30",
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "DATA.01",
+      "group": "DATA",
+      "requirement": "Historical/real-time OHLCV; base/quote volume; taker-buy/sell candle fields",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.02",
+      "group": "DATA",
+      "requirement": "Native 1m/3m/5m/15m/30m/1h/2h/4h/6h/12h/1D/1W and UTC boundaries",
+      "implementation": "complete",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.03",
+      "group": "DATA",
+      "requirement": "Spot/perpetual separation; decimal serialization; unavailable-data semantics",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.04",
+      "group": "DATA",
+      "requirement": "Historical storage, revisions, caching, incremental updates, duplicate/gap detection",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.05",
+      "group": "DATA",
+      "requirement": "REST/WebSocket reconnect, rate limits, freshness and prolonged-failure coverage",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.06",
+      "group": "DATA",
+      "requirement": "Individual/aggregated trade history and streaming collection",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.07",
+      "group": "DATA",
+      "requirement": "Bid/ask snapshots, depth and book execution-cost observations",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.08",
+      "group": "DATA",
+      "requirement": "Historical synchronized book/trade evidence for execution-sensitive replay",
+      "implementation": "pending",
+      "testing": "blocked",
+      "effort_points": 4,
+      "blocker": "Authoritative historical depth/trade coverage is not available in current sources; implement coverage gates/collection independently.",
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.09",
+      "group": "DATA",
+      "requirement": "Funding rates/timestamps, OI history, mark/index and historical changes",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.10",
+      "group": "DATA",
+      "requirement": "Liquidation history/streams with exchange-specific coverage",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.11",
+      "group": "DATA",
+      "requirement": "Observed status/listing metadata and tick/lot/minimum filters",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.12",
+      "group": "DATA",
+      "requirement": "Point-in-time listings/delistings and survivorship-free membership",
+      "implementation": "pending",
+      "testing": "blocked",
+      "effort_points": 4,
+      "blocker": "Current exchange metadata does not reconstruct past membership; needs authoritative collected/imported history.",
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.13",
+      "group": "DATA",
+      "requirement": "Account-specific exchange fees and secure authenticated acquisition",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "DATA.14",
+      "group": "DATA",
+      "requirement": "Configurable timezone display across all modules",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py"
+    },
+    {
+      "id": "M01.01",
+      "group": "M01",
+      "requirement": "Scoped universe, breadth, EMA20/50/200 percentages and advance/decline denominators",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.02",
+      "group": "M01",
+      "requirement": "Overall/BTC/ETH direction and market-wide versus individual regime evidence",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.03",
+      "group": "M01",
+      "requirement": "New highs/lows; market-wide momentum and volatility",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.04",
+      "group": "M01",
+      "requirement": "Sector/category performance where data exists and explicit unavailable coverage",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.05",
+      "group": "M01",
+      "requirement": "Relative-volume distribution and spot/derivatives volume coverage",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.06",
+      "group": "M01",
+      "requirement": "Funding/OI heatmaps and aligned timestamp histories",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.07",
+      "group": "M01",
+      "requirement": "Strongest/weakest assets and return correlation heatmap",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M01.08",
+      "group": "M01",
+      "requirement": "Complete real-data overview workflow, sources, refresh and all acceptance gates",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M02.01",
+      "group": "M02",
+      "requirement": "Saved AND/OR/NOT multi-timeframe filters, sorting/custom columns and alerts",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.02",
+      "group": "M02",
+      "requirement": "Symbol/product, price/spread, quote/RVOL, ATR/NATR, RSI/ROC/MACD and EMA/ADX fields",
+      "implementation": "complete",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.03",
+      "group": "M02",
+      "requirement": "Every required return horizon: 5m/15m/1h/4h/24h/7D/30D",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.04",
+      "group": "M02",
+      "requirement": "Volatility percentile, DMI/slope, VWAP/range distances and benchmark-relative strength",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.05",
+      "group": "M02",
+      "requirement": "Historical OI change, funding and depth columns with coverage",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.06",
+      "group": "M02",
+      "requirement": "Momentum/trend/liquidity/volatility and strategy-specific opportunity scores",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.07",
+      "group": "M02",
+      "requirement": "Mandatory quality/liquidity/spread/order-size gates and editable hypothesis thresholds",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M02.08",
+      "group": "M02",
+      "requirement": "Extended real-time/backpressure/persistence/alerts acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/scanner.py; tests/e2e/"
+    },
+    {
+      "id": "M03.01",
+      "group": "M03",
+      "requirement": "ROC; RSI; MACD/histogram; Stochastic RSI; TSI",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.02",
+      "group": "M03",
+      "requirement": "Acceleration, volatility-adjusted momentum and risk-adjusted returns",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.03",
+      "group": "M03",
+      "requirement": "Persistence and causal condition/forward-return event studies",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.04",
+      "group": "M03",
+      "requirement": "Emerging/accelerating/sustained/decelerating/exhaustion classifications",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.05",
+      "group": "M03",
+      "requirement": "Momentum divergence and validated exhaustion event definitions",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.06",
+      "group": "M03",
+      "requirement": "Cross-sectional momentum, benchmark-relative strength and horizon rankings",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.07",
+      "group": "M03",
+      "requirement": "Multi-timeframe alignment and regime-dependent continuation/reversal comparisons",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M03.08",
+      "group": "M03",
+      "requirement": "Complete Momentum API/UI/reproducibility/module acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+    },
+    {
+      "id": "M04.01",
+      "group": "M04",
+      "requirement": "EMA/SMA/WMA/HMA, ADX/DMI, regression slope/R2 and Aroon",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M04.02",
+      "group": "M04",
+      "requirement": "Parabolic SAR, Supertrend and causal Ichimoku/projected-cloud conventions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M04.03",
+      "group": "M04",
+      "requirement": "Direction/strength, EMA alignment, maturity/age, acceleration and pullback/failure states",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M04.04",
+      "group": "M04",
+      "requirement": "Confirmed HH/HL/LH/LL integration and established trend versus spike research",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M04.05",
+      "group": "M04",
+      "requirement": "Higher-frame filters/lower-frame entries and complete real-data acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M05.01",
+      "group": "M05",
+      "requirement": "Bollinger bands, price/return Z-score, RSI extremes and standard deviation",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M05.02",
+      "group": "M05",
+      "requirement": "Distance from moving average/VWAP with explicit definitions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M05.03",
+      "group": "M05",
+      "requirement": "AR(1) half-life safeguards, Hurst and fixed-lag stationarity testing",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M05.04",
+      "group": "M05",
+      "requirement": "Strong-trend safeguards and statistical-equilibrium event outcomes",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M05.05",
+      "group": "M05",
+      "requirement": "Broader robustness/regime/multi-asset acceptance; no recovery assumption",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/mean_reversion.py; tests/test_quant_mean_reversion.py"
+    },
+    {
+      "id": "M06.01",
+      "group": "M06",
+      "requirement": "Prior Donchian/rolling highs/lows/consolidation and causal breakout levels",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M06.02",
+      "group": "M06",
+      "requirement": "ATR/RVOL confirmation and Bollinger/Keltner squeeze measurements",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M06.03",
+      "group": "M06",
+      "requirement": "Timed retests/failures/false breakouts and horizon MFE/MAE",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M06.04",
+      "group": "M06",
+      "requirement": "Support/resistance integration and session opening range where appropriate",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M06.05",
+      "group": "M06",
+      "requirement": "Conditional empirical continuation estimates, calibration limits and full acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M07.01",
+      "group": "M07",
+      "requirement": "ATR/NATR, realized/std volatility, bandwidth/Keltner and downside volatility",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M07.02",
+      "group": "M07",
+      "requirement": "Causal percentile/Z-score, Parkinson and Garman-Klass estimators",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M07.03",
+      "group": "M07",
+      "requirement": "Contraction/expansion/level classification independent of direction",
+      "implementation": "complete",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M07.04",
+      "group": "M07",
+      "requirement": "Volatility-normalized sizing, stop distances, rankings and full UI acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/research_features.py; tests/test_quant_research_labs.py"
+    },
+    {
+      "id": "M08.01",
+      "group": "M08",
+      "requirement": "Quote/RVOL/UTC-slot RVOL; OBV/MFI/CMF/accumulation-distribution/acceleration",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M08.02",
+      "group": "M08",
+      "requirement": "VWAP/anchored VWAP and disclosed candle-profile approximation",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M08.03",
+      "group": "M08",
+      "requirement": "Current spread, depth, impact and slippage observations",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M08.04",
+      "group": "M08",
+      "requirement": "Participation/deterioration and intended-order capacity exclusion",
+      "implementation": "complete",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M08.05",
+      "group": "M08",
+      "requirement": "Actual trade-level profile and historical depth/impact calibration",
+      "implementation": "pending",
+      "testing": "blocked",
+      "effort_points": 3,
+      "blocker": "Requires sufficient recorded/imported trade/depth history; candle approximations remain labeled.",
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M08.06",
+      "group": "M08",
+      "requirement": "Full historical/live liquidity integration and stress acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/volume.py; tests/test_quant_volume.py"
+    },
+    {
+      "id": "M09.01",
+      "group": "M09",
+      "requirement": "Strict confirmed swing highs/lows with pivot and confirmation timestamps",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/structure.py; tests/test_quant_structure_lab.py"
+    },
+    {
+      "id": "M09.02",
+      "group": "M09",
+      "requirement": "HH/HL/LH/LL, frozen support/resistance zones and range boundaries",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/structure.py; tests/test_quant_structure_lab.py"
+    },
+    {
+      "id": "M09.03",
+      "group": "M09",
+      "requirement": "BOS/CHoCH/transitions, later breakout/retest/failure/expiry events",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/structure.py; tests/test_quant_structure_lab.py"
+    },
+    {
+      "id": "M09.04",
+      "group": "M09",
+      "requirement": "Full strategy integration and complete module/API/UI acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/structure.py; tests/test_quant_structure_lab.py"
+    },
+    {
+      "id": "M10.01",
+      "group": "M10",
+      "requirement": "Aligned benchmark-relative returns and fixed-universe cross-sectional ranks",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+    },
+    {
+      "id": "M10.02",
+      "group": "M10",
+      "requirement": "Rolling beta/correlation, tie ranks and complete-panel coverage",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+    },
+    {
+      "id": "M10.03",
+      "group": "M10",
+      "requirement": "Subsequent forward comparisons, IC/rank IC and exact exports",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+    },
+    {
+      "id": "M10.04",
+      "group": "M10",
+      "requirement": "Configurable broad horizons/rotation, dynamic universes and full acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+    },
+    {
+      "id": "M11.01",
+      "group": "M11",
+      "requirement": "Actual individual/aggregate trade taker classification and buy/sell ratio",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M11.02",
+      "group": "M11",
+      "requirement": "Cumulative volume delta and aggressive buy/sell history/research",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M11.03",
+      "group": "M11",
+      "requirement": "Synchronized depth, imbalance and bid/ask time series",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M11.04",
+      "group": "M11",
+      "requirement": "Historical completeness gate and execution-sensitive order-flow backtest",
+      "implementation": "pending",
+      "testing": "blocked",
+      "effort_points": 4,
+      "blocker": "Sufficient synchronized historical trade/book evidence is not currently present.",
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M11.05",
+      "group": "M11",
+      "requirement": "Independent Order Flow API/UI, methods and real-data acceptance",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12.01",
+      "group": "M12",
+      "requirement": "Product-separated current funding/OI/mark/index observations",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12.02",
+      "group": "M12",
+      "requirement": "Funding timestamp history, percentiles and Z-scores; OI changes",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12.03",
+      "group": "M12",
+      "requirement": "Exchange positioning ratios and liquidation coverage",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12.04",
+      "group": "M12",
+      "requirement": "Basis, spot/perpetual divergence and mark/last divergence",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M12.05",
+      "group": "M12",
+      "requirement": "Combined price/OI, crowding/leverage research and full module acceptance",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M13.01",
+      "group": "M13",
+      "requirement": "Pair selection, hedge ratios, cointegration distinct from correlation",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M13.02",
+      "group": "M13",
+      "requirement": "Spread Z-score, residuals, half-life and relationship stability",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M13.03",
+      "group": "M13",
+      "requirement": "Both-leg realistic execution/cost/capital and incomplete-fill risk",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M13.04",
+      "group": "M13",
+      "requirement": "Pairs API/UI, real-data studies and complete acceptance",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M14.01",
+      "group": "M14",
+      "requirement": "Independent direction/trend/volatility-level/motion/liquidity dimensions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/regime.py; tests/test_quant_regime.py"
+    },
+    {
+      "id": "M14.02",
+      "group": "M14",
+      "requirement": "Persistence/hysteresis, missing-input invalidation, duration and transitions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/regime.py; tests/test_quant_regime.py"
+    },
+    {
+      "id": "M14.03",
+      "group": "M14",
+      "requirement": "Evidence/confidence semantics and configurable causal inputs",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/regime.py; tests/test_quant_regime.py"
+    },
+    {
+      "id": "M14.04",
+      "group": "M14",
+      "requirement": "Breadth/market-wide regimes and full strategy activation/integration acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/regime.py; tests/test_quant_regime.py"
+    },
+    {
+      "id": "M15.01",
+      "group": "M15",
+      "requirement": "Independent momentum/trend/volatility/relative/volume/liquidity/MR/regime factors",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M15.02",
+      "group": "M15",
+      "requirement": "Derivatives/execution-cost/risk factors and mandatory gates",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M15.03",
+      "group": "M15",
+      "requirement": "Percentile/robust-Z normalization, editable weights and strategy-specific models",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M15.04",
+      "group": "M15",
+      "requirement": "Correlation/redundancy; IC/rank IC/deciles/forward-return diagnostics",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M15.05",
+      "group": "M15",
+      "requirement": "Decay/turnover/regime stability/ablation and cost-adjusted factor outcomes",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M15.06",
+      "group": "M15",
+      "requirement": "Factor API/UI, score visualization and no unsupported profit probabilities",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M16.01",
+      "group": "M16",
+      "requirement": "Universe/product/direction/timeframe and indicator/regime/asset-selection rules",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.02",
+      "group": "M16",
+      "requirement": "Nested ALL/ANY/NOT, reusable blocks, thresholds/comparisons/between/crosses",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.03",
+      "group": "M16",
+      "requirement": "Rising/falling/rolling extrema/percentile and completed multi-frame conditions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.04",
+      "group": "M16",
+      "requirement": "Separate entry/confirmation/exit/invalidation and human-readable decisions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.05",
+      "group": "M16",
+      "requirement": "Stop/target/trail/time/re-entry/pyramiding/cooldown/max positions/daily trades settings",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.06",
+      "group": "M16",
+      "requirement": "Fixed/equity/risk/volatility sizing and exposure/execution definitions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.07",
+      "group": "M16",
+      "requirement": "ATR-based sizing/alternative risk limits and broader directions/products",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.08",
+      "group": "M16",
+      "requirement": "Immutable versioning/cloning/import/export/parameters and visual workflow",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "M16.09",
+      "group": "M16",
+      "requirement": "All 22 setting acceptance across actual backtest/paper/live runtime",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py"
+    },
+    {
+      "id": "TPL.01",
+      "group": "TPL",
+      "requirement": "EMA crossover hypothesis/rules/risks/failure scenarios",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.02",
+      "group": "TPL",
+      "requirement": "Multi-timeframe trend-following template",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.03",
+      "group": "TPL",
+      "requirement": "Momentum continuation template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.04",
+      "group": "TPL",
+      "requirement": "Momentum acceleration template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.05",
+      "group": "TPL",
+      "requirement": "Relative strength rotation template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.06",
+      "group": "TPL",
+      "requirement": "Trend pullback template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.07",
+      "group": "TPL",
+      "requirement": "Donchian breakout template",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.08",
+      "group": "TPL",
+      "requirement": "Volatility squeeze breakout template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.09",
+      "group": "TPL",
+      "requirement": "Relative volume breakout template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.10",
+      "group": "TPL",
+      "requirement": "Bollinger mean-reversion template",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.11",
+      "group": "TPL",
+      "requirement": "Statistical Z-score reversion template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.12",
+      "group": "TPL",
+      "requirement": "VWAP reversion template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.13",
+      "group": "TPL",
+      "requirement": "Cross-sectional momentum template",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.14",
+      "group": "TPL",
+      "requirement": "Pairs template with data/execution requirements",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.15",
+      "group": "TPL",
+      "requirement": "Funding/basis template with data/execution requirements",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "TPL.16",
+      "group": "TPL",
+      "requirement": "Order-flow imbalance template with data/execution requirements",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M17.01",
+      "group": "M17",
+      "requirement": "Saved single/multi-symbol spot portfolio, shared cash and dynamic sizing",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.02",
+      "group": "M17",
+      "requirement": "Market/limit/IOC/partial fills, fees/spread/slippage and exchange precision",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.03",
+      "group": "M17",
+      "requirement": "Next-open timing, gap stops, conservative bracket conflicts and trails",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.04",
+      "group": "M17",
+      "requirement": "Causal features/MTF, missing paths, open losing positions and independent audit",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.05",
+      "group": "M17",
+      "requirement": "Frozen datasets, immutable experiments and provider-free exact replay",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.06",
+      "group": "M17",
+      "requirement": "Historical scanner selection and survivorship-free membership",
+      "implementation": "pending",
+      "testing": "blocked",
+      "effort_points": 4,
+      "blocker": "Authoritative point-in-time membership/history is missing; current fixed-universe limitation is explicit.",
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.07",
+      "group": "M17",
+      "requirement": "Short/both directions, perpetual funding/leverage/margin/liquidation",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 5,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.08",
+      "group": "M17",
+      "requirement": "Fast vectorized exploration versus detailed event-engine parity",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M17.09",
+      "group": "M17",
+      "requirement": "Continuous multi-version portfolios and finer-data execution validation",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py"
+    },
+    {
+      "id": "M18.01",
+      "group": "M18",
+      "requirement": "Fixed saved-cohort net-risk selection with auditable attempts/budgets",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/walk_forward.py; tests/test_quant_walk_forward.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M18.02",
+      "group": "M18",
+      "requirement": "Grid candidate execution, persistent jobs and optimizer API/UI",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "7 generation tests; 8 API tests/13.298s; full regression 369 PASS/71.032s; main-port browser PASS: frozen BTC/ETH, grid/random, invalids, immutable versions, sealed final, sensitivity gaps, exact export/replay, retry/reload, 320px and stale-response guards. artifacts/strategy-optimizer/verification.json; docs/STRATEGY_LAB_OPTIMIZER.md"
+    },
+    {
+      "id": "M18.03",
+      "group": "M18",
+      "requirement": "Seeded random candidate execution and optimizer API/UI",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "7 generation tests; 8 API tests/13.298s; full regression 369 PASS/71.032s; main-port browser PASS: frozen BTC/ETH, grid/random, invalids, immutable versions, sealed final, sensitivity gaps, exact export/replay, retry/reload, 320px and stale-response guards. artifacts/strategy-optimizer/verification.json; docs/STRATEGY_LAB_OPTIMIZER.md"
+    },
+    {
+      "id": "M18.04",
+      "group": "M18",
+      "requirement": "Bayesian optimizer sequential execution, audit replay and API/UI",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Bayesian core9 PASS/0.777s, optimizer API13 PASS/24.253s, integrated383 PASS/124.350s; isolated and main browser PASS. Immutable pre-execution proposals, causal score history, exact export/replay/reload, 320px and no browser errors. docs/STRATEGY_LAB_BAYESIAN.md; artifacts/strategy-optimizer/verification.json"
+    },
+    {
+      "id": "M18.05",
+      "group": "M18",
+      "requirement": "Complete parameter sensitivity/stability, including temporal and multidimensional interaction validation",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Local sensitivity, tested-neighborhood core and API/UI verified in M18.05a/b. Broader temporal stability and distant/diagonal parameter interactions remain unverified; no complete robustness claim."
+    },
+    {
+      "id": "M18.06",
+      "group": "M18",
+      "requirement": "Complete optimizer API/UI/job recovery and no automatic deployment",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "Grid/random persistent audit, API/UI, retry/busy guards and no deployment verified; interrupted-worker recovery and remaining optimizer methods pending."
+    },
+    {
+      "id": "M19.01",
+      "group": "M19",
+      "requirement": "Chronological splits, causal prefixes, embargo and accepted failures",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py"
+    },
+    {
+      "id": "M19.02",
+      "group": "M19",
+      "requirement": "Immutable candidate lock, one-use historical final and prior-exposure labels",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py"
+    },
+    {
+      "id": "M19.03",
+      "group": "M19",
+      "requirement": "Rolling/expanding cohort selection committed before later fold execution",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py"
+    },
+    {
+      "id": "M19.04",
+      "group": "M19",
+      "requirement": "Untouched prospective holdout controls and continuous walk-forward portfolios",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py"
+    },
+    {
+      "id": "M19.05",
+      "group": "M19",
+      "requirement": "Immutable Monte Carlo/block-bootstrap API/UI, exact replay and complete acceptance",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Conditional bootstrap/AR1 core12 PASS/0.596s; API8 PASS/17.406s with independently audited initial-cash/native-window reconciliation. Integrated429 PASS/189.960s; real frozen BTC/ETH browser and main checkpoint PASS: independent NumPy percentiles, responsive charts, all-path pagination, adequacy/unavailable states, exact export/replay, retry/reload/stale guards, final sealed. Max two-million path-bar synthetic benchmark1.957657s. Model calibration/significance remain separate pending M19.08. docs/STRATEGY_LAB_SCENARIOS.md; artifacts/strategy-scenarios/main-verification.json"
+    },
+    {
+      "id": "M19.06",
+      "group": "M19",
+      "requirement": "Frozen cost/slippage, original-baseline regime context, causal regime-entry and cross-symbol stress API/UI acceptance",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Stress planning8 PASS/0.015s; original-baseline context4 PASS/0.001s; current full449 PASS/274.397s includes8 stress API cases. Real frozen BTC/ETH v2 browser and main checkpoint PASS: baseline finances reproduced, real adverse cost/slip/symbol/regime execution, independent receipt fees, prior-open baseline regime PnL reconciliation, invalid/unknown states, exact UTF-8 exports/replay, mobile/reload/stale guards. Scenario main regression also PASS. docs/STRATEGY_LAB_STRESS.md; artifacts/execution-stress/main-verification.json"
+    },
+    {
+      "id": "M19.07",
+      "group": "M19",
+      "requirement": "Multiple-testing controls, deflated Sharpe and PBO adequacy gates",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.5,
+      "blocker": null,
+      "evidence": "Conditional DSR/CSCV independent formulas and complete study/optimizer coverage accepted. Full481 PASS/358.942s; real BTC/ETH isolated and main census + legacy checkpoints PASS. Adequacy, unknown trial count, missing/adaptive/posthoc combined-family and incompatible-context gates explicit. Original spec requires DSR/PBO where appropriate, not an automatic independent-trial estimator; unknown counts are unavailable. Broader statistical/prospective acceptance remains M19.08. docs/STRATEGY_LAB_MULTIPLE_TESTING.md"
+    },
+    {
+      "id": "M19.07a",
+      "group": "M19",
+      "requirement": "Independent DSR/CSCV mathematical core with alignment, missing-family and sample adequacy gates",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "tests/test_quant_multiple_testing.py:10 PASS/0.212s; independent NumPy/SciPy complete split matrix, moments, DSR formulas, ties, undefined folds, alignment and short history. app/quant/multiple_testing.py; docs/STRATEGY_LAB_MULTIPLE_TESTING.md"
+    },
+    {
+      "id": "M19.07b",
+      "group": "M19",
+      "requirement": "Immutable training optimizer-family audit/API/replay with complete attempt coverage and sealed-data guards",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "All8 API cases included in full467 PASS/320.370s. Initial7 targeted PASS/13.414s plus positive synthetic daily10strategy/240day shared-ledger API/replay test PASS/60.451s. Coverage, failures/duplicates, adaptive unavailable, idempotency/cutoff replay, busy/final guards; no final fitting. app/quant/multiple_testing_api.py"
+    },
+    {
+      "id": "M19.07c",
+      "group": "M19",
+      "requirement": "Repeated-experiment browser workflow, exact export and replay, persisted reload, mobile, stale guards and source availability",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "Current full467 PASS/320.370s. Real frozen BTC/ETH isolated + fullmain browser + persistedmain checkpoint PASS. Source baseline, unavailable70hour inference, exact UTF-8 export/replay/retry/reload, mobile320px, delayed-study disabled-selector guard, stale parent response and sealed selection. Separately labeled synthetic numeric DSR/PBO rendering with all70 splits paginated. artifacts/multiple-testing/{verification,main-verification}.json"
+    },
+    {
+      "id": "M19.07d",
+      "group": "M19",
+      "requirement": "Whole-study training census, exact execution alias reconciliation, pooled/manual coverage and incompatible-context inference guards with API/UI acceptance",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.5,
+      "blocker": null,
+      "evidence": "Core6 PASS/0.003s; initial7 API PASS/13.789s; all8 API including engine guard in full481 PASS/358.942s. Isolated real BTC/ETH browser + main persisted checkpoint PASS:7 training executions/5 hypothesis-contexts/2 exact aliases/3contexts;2searches5planned slots incl duplicate/invalid;3later outcomes metadata-only; independent NumPy native Sharpe; exact exports/cutoff replay/reload/mobile320/stale scope/final lock. Legacy main checkpoint unchanged PASS. artifacts/experiment-coverage/main-verification.json"
+    },
+    {
+      "id": "M19.08",
+      "group": "M19",
+      "requirement": "Statistical validation/calibration and complete acceptance beyond descriptive studies",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 0.25,
+      "blocker": null,
+      "evidence": "Original Normal/percentile method retains failed calibration. Separate ARCH-recipe bootstrap-t numerical11 PASS, full504 PASS/476.798s, finalscope metadata targeted11 PASS/0.856s. Both fresh1000-case synthetic suites met40combined exactCP checks and independent audit verified14krows/18kfamily decisions/42ARCH replays. Limited synthetic scope only; production-ineligible. Remaining predeclared protocol/source/API/replay/UI, broader calibration and prospective/full acceptance pending. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md Pre-outcome optimizer/PWF protocol binding now implemented; focused6 PASS/14.903s. Evidence API, source aggregation, UI and broader acceptance remain pending. Immutable mean-evidence API9 PASS/72.532s including actual480daily/3candidate/999replicate persistence and exact replay. UI/browser/full integration pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused."
+    },
+    {
+      "id": "M19.08a",
+      "group": "M19",
+      "requirement": "Independently verified dependent native-mean HAC/block-bootstrap and Holm mathematical core with sample/family/numerical gates",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "Independent formulas/gates core12 initialPASS/0.584s; included full493 PASS/477.458s. After statistical calibration failure, result marks production_eligible=False/not_accepted_detected_violation; targeted12 rerun PASS/0.519s. Numeric correctness is distinct from calibration; no inferenceAPI/UI deployed. tests/test_quant_mean_inference.py"
+    },
+    {
+      "id": "M19.08b",
+      "group": "M19",
+      "requirement": "Reproducible synthetic sampling calibration, retained failure evidence and independent revised-method verification",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.5,
+      "blocker": null,
+      "evidence": "All original failures retained; distinct ARCH-recipe correction met both predeclared1000experiments/case suites seeds20261222/20261223,n480,B999,L20/block20,40combined exactCP/Bonferroni checks,widths.053125/.051383<=.06,zero detected violations. Independent verifier32635 terminal0 checked14kseed/outcome rows,18kHolmdecisions,40bounds,42ARCH CI replays. Finite declared synthetic scope only, not universal market/profit calibration; production/API/UI pending. docs/studentized_mean_validation.json"
+    },
+    {
+      "id": "M19.08c",
+      "group": "M19",
+      "requirement": "Independently verified bounded ARCH-recipe studentized bootstrap-t candidate with full resample/family/numerical audit",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.5,
+      "blocker": null,
+      "evidence": "Initial11 PASS/0.800s and full504 PASS/476.798s; final scoped synthetic-validation metadata targeted11 PASS/0.856s. Direct ARCH9.0.0 CI +every statsmodels resample SE/pivot/tail, batch/hash, Decimal1e-400, full failure retention, family/work gates. Synthetic highwork benchmark1.475945s/4.54MiB traced. Exact40check certificate preserves production_eligible=False. No inferenceAPI/UI. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md"
+    },
+    {
+      "id": "M19.08d",
+      "group": "M19",
+      "requirement": "Predeclare immutable inference settings before optimizer outcomes, propagate to chronological folds and preserve legacy request identities",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.25,
+      "blocker": null,
+      "evidence": "tests/test_quant_inference_protocol.py:6 PASS/14.903s. Bound certificate/environment/settings, tamper and work gates, exact legacy optimizer/PWF payload formats, accepted-event ordering, fold inheritance, conflicting retry409 and provider-free replay. Broader optimizer regressions pending; no evidence API/UI deployed. Affected regression2694 terminal1:47 executed/145.507s,46 PASS and one outdated legacy-schema expectation. Corrected that test to remove both optional fields from the historical schema; exact failed test rerun PASS/2.731s. No production behavior changed for that correction. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused."
+    },
+    {
+      "id": "M19.08e",
+      "group": "M19",
+      "requirement": "Immutable source-owned conditional mean evidence API with historical cutoff replay, no post hoc settings and sealed-holdout/concurrency gates",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.25,
+      "blocker": null,
+      "evidence": "tests/test_quant_mean_evidence_api.py9 PASS/72.532s,34712 terminal0. Real saved strategy/execution/performance positive synthetic480daily/3candidate/999draws; no-provider exact replay, short/empty/adaptive/incomplete families, preserved failures, pre-outcome policy, idempotency/conflict, terminal failure, budget/global slots and selection locks. Whole-study census records new metadata; UI/browser/integrated regression pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused."
+    },
+    {
+      "id": "M19.08f",
+      "group": "M19",
+      "requirement": "Dashboard pre-outcome protocol declaration and conditional mean evidence inspection, sampling pagination/export/replay with isolated browser acceptance",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 0.25,
+      "blocker": null,
+      "evidence": "tests/e2e/verify_mean_evidence.py98760 terminal0 passed_isolated,artifacts/mean-evidence/verification.json. Actual frozenBTC/ETH GUIoptimizer policy, unavailable shortsource, exact export/replay/retry/reload, missing legacy-policy guard, lockedholdout, pendingstudy and stalejob guards,mobile and zeroJSerrors. Separately labeled synthetic core-rendering fixture covers3available rows and all999resamples plus failedjob display. Screenshot visually inspected. Maincheckpoint/fullregression remainpending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused."
+    },
+    {
+      "id": "M20.01",
+      "group": "M20",
+      "requirement": "Independent cash/base/gross/position/precision/freshness ledger gates",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.02",
+      "group": "M20",
+      "requirement": "Independent daily-loss/drawdown latches and pre-fill projected-cost checks",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.03",
+      "group": "M20",
+      "requirement": "Risk-per-trade/size/volatility/liquidity/spread restrictions across all paths",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.04",
+      "group": "M20",
+      "requirement": "Correlated exposure, turnover and full portfolio/strategy risk budgets",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.05",
+      "group": "M20",
+      "requirement": "Margin availability, leverage and liquidation-distance checks",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.06",
+      "group": "M20",
+      "requirement": "Circuit breakers, emergency kill switch and coherent liquidation policy",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M20.07",
+      "group": "M20",
+      "requirement": "Explicit live configuration and independent override/acceptance tests",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py"
+    },
+    {
+      "id": "M21.01",
+      "group": "M21",
+      "requirement": "Atomic shared capital and marked cash/equity/exposure/realized/unrealized PnL",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M21.02",
+      "group": "M21",
+      "requirement": "Multi-strategy version attribution and asset/strategy allocations",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M21.03",
+      "group": "M21",
+      "requirement": "Equal/fixed/inverse-volatility/risk-budget allocations",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M21.04",
+      "group": "M21",
+      "requirement": "Strategy-return correlation, concentration and marginal risk contribution",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M21.05",
+      "group": "M21",
+      "requirement": "Portfolio drawdown/utilization/leverage/aggregate transaction costs",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M21.06",
+      "group": "M21",
+      "requirement": "Independent manager API/UI and multi-worker capital reconciliation",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22.01",
+      "group": "M22",
+      "requirement": "Legacy paper retained; shared versioned strategy signal integration",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22.02",
+      "group": "M22",
+      "requirement": "Persistent paper order/signal/position/balance lifecycle and idempotency",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22.03",
+      "group": "M22",
+      "requirement": "Partial/rejected fills, reconnect/rate-limit/failure/stale protection",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22.04",
+      "group": "M22",
+      "requirement": "Latency/emergency/manual controls and backtest-paper parity",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M22.05",
+      "group": "M22",
+      "requirement": "Paper prerequisite gate and complete API/UI/live consistency acceptance",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/paper.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M23.01",
+      "group": "M23",
+      "requirement": "Disabled-by-default adapter and explicit paper/risk/approval prerequisites",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M23.02",
+      "group": "M23",
+      "requirement": "Secure server-only credentials, account/exchange/jurisdiction eligibility",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M23.03",
+      "group": "M23",
+      "requirement": "Idempotent order/rejection/partial-fill and balance/position reconciliation",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 5,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M23.04",
+      "group": "M23",
+      "requirement": "Reconnect/rate-limit/stale/latency/failure recovery and emergency stop",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 5,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M23.05",
+      "group": "M23",
+      "requirement": "Manual approval, no automatic optimizer deployment and acceptance gates",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M24.01",
+      "group": "M24",
+      "requirement": "Strategy/version/symbol/time, entry/exit decisions, rules/features and risk evidence",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M24.02",
+      "group": "M24",
+      "requirement": "Requested/executed prices, sizes/brackets/fees/slippage/PnL/execution errors",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M24.03",
+      "group": "M24",
+      "requirement": "Regime/factors/funding and exposure-aware MFE/MAE across products",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M24.04",
+      "group": "M24",
+      "requirement": "Visual decision-time replay and linked research/trade evidence",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M24.05",
+      "group": "M24",
+      "requirement": "Notes/tags/experiment comparisons and independent journal API/UI",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M25.01",
+      "group": "M25",
+      "requirement": "Independent equity/gross/net/realized/unrealized/fees accounting reconstruction",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.02",
+      "group": "M25",
+      "requirement": "Win rate/PF/expectancy/win-loss/payoff/streaks/holding/frequency populations",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.03",
+      "group": "M25",
+      "requirement": "Drawdown/depth/duration/recovery and sample-gated CAGR/Sharpe/Sortino/Calmar/tails",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.04",
+      "group": "M25",
+      "requirement": "Equity/drawdown/return/monthly/holding plots and benchmark comparisons",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.05",
+      "group": "M25",
+      "requirement": "Exposure/turnover/utilization and covered execution-cost attribution",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.06",
+      "group": "M25",
+      "requirement": "Symbol/timeframe/direction/retained-regime breakdowns and exact exports",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.07",
+      "group": "M25",
+      "requirement": "Exact finer/net campaign excursions and broader funding/product analytics",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M25.08",
+      "group": "M25",
+      "requirement": "Full comparative/portfolio/regime/benchmark-execution acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/performance.py; tests/test_quant_performance.py; tests/e2e/verify_strategy_performance.py"
+    },
+    {
+      "id": "M26.01",
+      "group": "M26",
+      "requirement": "Live connection/data freshness/gaps/rate limits/provider failures",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/api.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M26.02",
+      "group": "M26",
+      "requirement": "Latency, worker/job state, backpressure and recovery observability",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/api.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M26.03",
+      "group": "M26",
+      "requirement": "Interrupted-job reconciliation and durable multi-worker capacity supervision",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/quant/api.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "M26.04",
+      "group": "M26",
+      "requirement": "Production alerting and complete monitoring API/UI acceptance",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/quant/api.py; docs/STRATEGY_LAB_SPEC.md"
+    },
+    {
+      "id": "UX.01",
+      "group": "UX",
+      "requirement": "Independent meaningful navigation for all 26 modules",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.02",
+      "group": "UX",
+      "requirement": "Dark/light theme, collapsible navigation and configurable layouts",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.03",
+      "group": "UX",
+      "requirement": "Interactive candles/overlays/multi-frame charts",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.04",
+      "group": "UX",
+      "requirement": "Heatmaps/scanner tables/correlation/equity/drawdown/comparisons/tooltips",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.05",
+      "group": "UX",
+      "requirement": "Factor visualizations and parameter sensitivity heatmaps",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.06",
+      "group": "UX",
+      "requirement": "Real-time alerts/connection state and source/timeframe/method/update provenance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "UX.07",
+      "group": "UX",
+      "requirement": "Responsive/accessibility/error/race acceptance across every module",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "app/static/quant.html; app/static/quant*.js; tests/e2e/"
+    },
+    {
+      "id": "ARCH.01",
+      "group": "ARCH",
+      "requirement": "Inspect architecture/reuse existing functionality and document design/contracts",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "ARCH.02",
+      "group": "ARCH",
+      "requirement": "Document formulas, assumptions, unavailable data and prioritized acceptance plan",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "ARCH.03",
+      "group": "ARCH",
+      "requirement": "Shared modules/rules, Decimal money and exchange rounding",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "ARCH.04",
+      "group": "ARCH",
+      "requirement": "Persistent asynchronous backtest/optimizer workers and suitable recovery/storage scaling",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "ARCH.05",
+      "group": "ARCH",
+      "requirement": "Extensible products/providers and complete production/security architecture",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "ARCH.06",
+      "group": "ARCH",
+      "requirement": "No fabricated metrics/profit guarantees; explicit demo/uncertainty provenance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "docs/STRATEGY_LAB_ARCHITECTURE.md; docs/STRATEGY_LAB_METHODS.md; docs/STRATEGY_LAB_EXECUTION_PLAN.md"
+    },
+    {
+      "id": "QA.01",
+      "group": "QA",
+      "requirement": "Reference indicator math, warm-ups, causal prefixes/MTF and gap/repainting tests",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.02",
+      "group": "QA",
+      "requirement": "Spot sizing/commission/PnL/precision/brackets/partial/duplicate/capital invariants",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.03",
+      "group": "QA",
+      "requirement": "Barrier-controlled races, fail-closed interrupted runs and exact reproducibility",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.04",
+      "group": "QA",
+      "requirement": "API/provider/WebSocket failure and real browser/export/mobile/stale-response checks",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.05",
+      "group": "QA",
+      "requirement": "Historical selection and aggregation coverage across all required markets/frames",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.06",
+      "group": "QA",
+      "requirement": "Funding/margin/liquidation/pairs correctness and independent reference cases",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.07",
+      "group": "QA",
+      "requirement": "Shared backtest/paper/live signal/execution consistency",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 4,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.08",
+      "group": "QA",
+      "requirement": "Representative load/latency/resource/connection resilience acceptance",
+      "implementation": "partial",
+      "testing": "partial",
+      "effort_points": 3,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.09",
+      "group": "QA",
+      "requirement": "All 26 module acceptance criteria and security/accessibility regression audit",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 5,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "QA.10",
+      "group": "QA",
+      "requirement": "Final requirement-by-requirement completion proof; no mandatory gaps or failed gates",
+      "implementation": "pending",
+      "testing": "not_run",
+      "effort_points": 5,
+      "blocker": null,
+      "evidence": "tests/; docs/STRATEGY_LAB_ARCHITECTURE.md"
+    },
+    {
+      "id": "M19.09",
+      "group": "M19",
+      "requirement": "Walk-forward plan/ranking/no-eligible/export/reload/mobile/stale-response UI on main dashboard",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Main real-browser PASS, 14.693 seconds, two verified folds plus no-eligible coverage; artifacts/strategy-walk-forward/verification.json"
+    },
+    {
+      "id": "M18.02a",
+      "group": "M18",
+      "requirement": "Typed full-grid generation with invalid/duplicate/contract evidence",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/parameter_search.py; 7 targeted tests passed in 0.010s, tests/test_quant_parameter_search.py"
+    },
+    {
+      "id": "M18.03a",
+      "group": "M18",
+      "requirement": "Seeded discrete random generation without replacement or full-grid allocation",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/parameter_search.py; 7 targeted tests passed in 0.010s, tests/test_quant_parameter_search.py"
+    },
+    {
+      "id": "M18.04a",
+      "group": "M18",
+      "requirement": "Bayesian GP expected-improvement proposals with declared bounded pool and independent formula verification",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "app/quant/bayesian_search.py; 9 tests PASS/0.777s: independent NumPy inverse/SciPy normal formulas, immutable prior evidence, extreme score normalization; grid/random generation 7 PASS/0.010s"
+    },
+    {
+      "id": "M18.05a",
+      "group": "M18",
+      "requirement": "Conservative local parameter-neighborhood scoring with complete evidence and independent Decimal assertions",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/parameter_stability.py; tests/test_quant_parameter_stability.py: 9 PASS/0.003s; plateau beats spike, missing/failed/gated neighbors unavailable, numeric aliases/categorical/pair topology, multidimensional coverage, exact Decimal gates"
+    },
+    {
+      "id": "M18.05b",
+      "group": "M18",
+      "requirement": "Predeclared local robust-region selection API/UI, complete coverage heatmap and exact replay",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "Optimizer API18 PASS/39.239s; full397 PASS/138.251s; isolated full browser PASS and main persisted checkpoint PASS. Complete-neighbor gates, no isolated fallback, exact export/replay/reload, 320px and sealed final. docs/STRATEGY_LAB_STABILITY.md; artifacts/strategy-optimizer/main-verification.json"
+    },
+    {
+      "id": "M18.07",
+      "group": "M18",
+      "requirement": "Per-fold grid/random/Bayesian optimization with pre-forward committed selection and exact causal API replay",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "tests/test_quant_parameter_walk_forward.py:12 PASS/60.317s; grid/random/Bayesian, reset observations, causal revision invariance, expanding embargo, failures, budgets, retries, races, tamper rejection and independent temporal arithmetic."
+    },
+    {
+      "id": "M18.07a",
+      "group": "M18",
+      "requirement": "Fold-search UI, temporal parameter evidence heatmaps, browser/main acceptance and integrated regression",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 2,
+      "blocker": null,
+      "evidence": "Expanded fold API12 PASS/60.317s; full409 PASS/175.855s; real frozen BTC/ETH isolated browser PASS and main checkpoint PASS. Grid/Bayesian fold searches, strict prefixes, embargo, robust no-fallback selection, temporal heatmap, child drilldown, exact replay/export, reload, 320px and stale guards. Legacy optimizer main checkpoint also PASS. artifacts/parameter-walk-forward/main-verification.json"
+    },
+    {
+      "id": "M19.05a",
+      "group": "M19",
+      "requirement": "Conditional circular-block bootstrap and Gaussian AR(1) Monte Carlo core with independent financial/statistical checks",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/scenario_analysis.py; tests/test_quant_scenario_analysis.py:12 PASS/0.596s. Independent NumPy quantiles/OLS, Decimal compounding/drawdown/log precision, circular order, seed isolation, adequacy/work bounds and numerical failure preservation."
+    },
+    {
+      "id": "M19.06a",
+      "group": "M19",
+      "requirement": "Predeclared exact adverse-cost, confirmed-regime entry and isolated-symbol case planning with preserved invalid/duplicate evidence",
+      "implementation": "complete",
+      "testing": "verified",
+      "effort_points": 1,
+      "blocker": null,
+      "evidence": "app/quant/stress_testing.py; tests/test_quant_stress_testing.py:8 PASS/0.015s; independent Decimal costs, original regime conjunction/future exclusion, symbol capital/instrument isolation, caps and zero-cost duplicates."
+    }
+  ],
+  "current_work": {
+    "task": "GOAL PAUSED at explicit user request; prepare and push all repository changes to origin/main. Do not resume implementation without user instruction.",
+    "implemented": "Immutable mean-evidence API and UI controller, optimizer optional pre-outcome settings, complete resample pagination/export/replay, busy/census integration and stale-response guards.",
+    "verified": "Full75360 terminal0:519 PASS/566.159s; protocol6 PASS; mean API9 PASS/72.532s; isolated browserPASS; main mean-evidence and legacy optimizer/multiple-testing/census checkpoints allPASS,zeroJSerrors,chain92496 terminal0/37.357s.",
+    "unverified": "Full goal remains incomplete. Broader statistical sensitivity/prospective market validation, factor/risk/portfolio/paper/product/recovery work and complete 26-module acceptance remain open.",
+    "next": "When explicitly resumed, read this checkpoint, task matrix and full objective. Audit remaining M19.08 requirements and continue independent Phase4 factor diagnostics/M15 without restarting implemented work. Revalidate runtime before acting.",
+    "runtime": "Main8000/PID32628/13884 running at pause. Isolated8010/PID31088 stopped after identity check; verification jobs terminal. Goal control returned paused. GitHub checkpoint publication in progress; inspect git HEAD/origin/main for final commit. No real orders authorized."
+  }
+}

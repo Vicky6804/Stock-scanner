@@ -1,7 +1,7 @@
 """HTTP dashboard and nonblocking, single-process snapshot cache."""
 from contextlib import asynccontextmanager
 import asyncio
-from contextlib import suppress
+from contextlib import closing, suppress
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,9 +24,22 @@ from app.nse_session import router as nse_session_router
 from app.quant.api import quant_router
 from app.quant import stream as quant_stream  # Register read-only stream before including its router.
 from app.quant import scanner as quant_scanner
+from app.quant import validation_registry as quant_validation_registry
 from app.quant import overview as quant_overview
 from app.quant import labs_api as quant_labs
 from app.quant import cross_section as quant_cross_section
+from app.quant import stat_arb as quant_stat_arb
+from app.quant import derivatives as quant_derivatives
+from app.quant import portfolio_manager as quant_portfolio_manager
+from app.quant import paper_trading as quant_paper_trading
+from app.quant import journal as quant_journal
+from app.quant import monitoring as quant_monitoring
+from app.quant import perp_backtest as quant_perp_backtest
+from app.quant import orderflow as quant_orderflow
+from app.quant import vector_explore as quant_vector_explore
+from app.quant import holdout as quant_holdout
+from app.quant import risk_tools as quant_risk_tools
+from app.quant import multi_asset as quant_multi_asset
 from app.quant import factor_api as quant_factor_api
 from app.quant import strategy_registry as quant_strategy_registry
 from app.quant import strategy_preview as quant_strategy_preview
@@ -95,17 +108,25 @@ async def scheduled_scans():
 
 @asynccontextmanager
 async def lifespan(app):
+    with closing(quant_validation_registry.validation_db()) as db:
+        interrupted = quant_validation_registry.reconcile_interrupted(db)
+    if interrupted:
+        logging.getLogger(__name__).warning('Closed %d interrupted research job(s) at startup: %s', len(interrupted), interrupted)
     with _scan_lock:
         _start_refresh()
     paper_task = asyncio.create_task(paper_loop())
     scan_task = asyncio.create_task(scheduled_scans())
     history_task = asyncio.create_task(history_loop())
+    quant_paper_task = asyncio.create_task(quant_paper_trading.scheduler())
     try:
         yield
     finally:
         paper_task.cancel()
         scan_task.cancel()
         history_task.cancel()
+        quant_paper_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await quant_paper_task
         with suppress(asyncio.CancelledError):
             await paper_task
         with suppress(asyncio.CancelledError):
@@ -115,6 +136,7 @@ async def lifespan(app):
         _scan_executor.shutdown(wait=False, cancel_futures=True)
 
 app = FastAPI(title='Momentum Desk', lifespan=lifespan)
+app.middleware('http')(quant_monitoring.latency_middleware)
 app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
 app.include_router(chart_router)
 app.include_router(gainers_router)

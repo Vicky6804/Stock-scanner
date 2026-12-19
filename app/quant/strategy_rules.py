@@ -5,7 +5,7 @@ from decimal import Decimal
 import math
 from typing import Annotated,Literal
 
-from pydantic import BaseModel,ConfigDict,Field,model_validator
+from pydantic import BaseModel,ConfigDict,Field,model_serializer,model_validator
 
 from app.quant.market_data import Interval,Product,INTERVAL_MS
 from app.quant.research_contract import ALL_METRICS
@@ -68,14 +68,23 @@ RuleGroup.model_rebuild()
 
 
 class PositionSizing(StrictModel):
-    method:Literal['fixed_quote','equity_percent','risk_percent','volatility_target']='fixed_quote'
+    method:Literal['fixed_quote','equity_percent','risk_percent','volatility_target','atr_risk']='fixed_quote'
     value:Decimal=Field(default=Decimal('1000'),gt=0,le=Decimal('1e9'))
     max_quote:Decimal=Field(default=Decimal('10000'),gt=0,le=Decimal('1e12'))
+    # Only for atr_risk; omitted from dumps when absent so legacy definition hashes are unchanged.
+    atr_multiple:Decimal|None=Field(default=None,gt=0,le=20)
+
+    @model_serializer(mode='wrap')
+    def _omit_absent(self,handler):
+        data=handler(self)
+        if self.atr_multiple is None:data.pop('atr_multiple',None)
+        return data
 
     @model_validator(mode='after')
     def valid(self):
         if self.method!='fixed_quote' and self.value>100:raise ValueError('Percentage sizing must not exceed 100')
         if self.method=='fixed_quote' and self.value>self.max_quote:raise ValueError('Fixed size exceeds maximum quote')
+        if (self.method=='atr_risk')!=(self.atr_multiple is not None):raise ValueError('atr_multiple is required for, and only for, atr_risk sizing')
         return self
 
 

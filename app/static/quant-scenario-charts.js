@@ -41,6 +41,6 @@ export function drawEquityComparison(container,baseline,selected,labels){
   axes(svg,width,'Native execution bars','Normalized marked equity',[minimum,(minimum+maximum)/2,maximum],[0,horizon/2,horizon],x,y);
   for(const[points,values,color,name]of [[baseline,a,'#66b5e8',labels[0]],[selected,b,'#dfb973',labels[1]]]){
     svg.append(element('polyline',{points:values.map((v,i)=>`${x(i)},${y(v)}`).join(' '),fill:'none',stroke:color,'stroke-width':2}));
-    const stride=Math.max(1,Math.ceil(horizon/40));points.forEach((point,i)=>{if(i%stride&&i!==horizon)return;const circle=element('circle',{cx:x(i),cy:y(values[i]),r:2.5,fill:color,tabindex:0});circle.append(element('title',{},`${name}: ${new Date(point.time).toISOString()}, exact equity ${point.equity}, index ${label(values[i])}`));svg.append(circle);});
+    const stride=Math.max(1,Math.ceil(horizon/40));points.forEach((point,i)=>{if(i%stride&&i!==horizon)return;const circle=element('circle',{cx:x(i),cy:y(values[i]),r:2.5,fill:color,tabindex:0});circle.append(element('title',{},`${name}: ${window.labTime(point.time)}, exact equity ${point.equity}, index ${label(values[i])}`));svg.append(circle);});
   }
 }

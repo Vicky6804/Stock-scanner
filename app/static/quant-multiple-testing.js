@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 let study = null, source = null, job = null, busy = false, generation = 0, controller = null, page = 0;
 const node = (tag, text = '') => { const n = document.createElement(tag); n.textContent = text; return n; };
-const date = time => time == null ? 'Unavailable' : new Date(time).toISOString();
+const date = time => time == null ? 'Unavailable' : window.labTime(time);
 const status = text => { $('multiple-status').textContent = text; };
 async function api(path, options = {}) {
   const response = await fetch('/api/quant' + path, {headers:{'Content-Type':'application/json'}, ...options});

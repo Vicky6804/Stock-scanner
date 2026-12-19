@@ -89,6 +89,16 @@ class SpotPortfolioLedger:
               FOREIGN KEY(portfolio,order_id) REFERENCES sim_orders(portfolio,id));
             CREATE TABLE IF NOT EXISTS sim_journal(portfolio TEXT NOT NULL,event_id TEXT NOT NULL,line INTEGER NOT NULL,
               account TEXT NOT NULL,amount TEXT NOT NULL,PRIMARY KEY(portfolio,event_id,line),FOREIGN KEY(portfolio) REFERENCES sim_portfolios(id));
+            CREATE TABLE IF NOT EXISTS sim_risk_policies(portfolio TEXT PRIMARY KEY,policy TEXT NOT NULL,policy_hash TEXT NOT NULL,
+              FOREIGN KEY(portfolio) REFERENCES sim_portfolios(id));
+            CREATE TABLE IF NOT EXISTS sim_owned(portfolio TEXT NOT NULL,strategy_hash TEXT NOT NULL,symbol TEXT NOT NULL,quantity TEXT NOT NULL,
+              PRIMARY KEY(portfolio,strategy_hash,symbol),FOREIGN KEY(portfolio) REFERENCES sim_portfolios(id));
+            CREATE TABLE IF NOT EXISTS sim_correlations(portfolio TEXT NOT NULL,asof INTEGER NOT NULL,snapshot_hash TEXT NOT NULL,payload TEXT NOT NULL,
+              PRIMARY KEY(portfolio,asof),FOREIGN KEY(portfolio) REFERENCES sim_portfolios(id));
+            CREATE TRIGGER IF NOT EXISTS immutable_sim_policy_update BEFORE UPDATE ON sim_risk_policies BEGIN SELECT RAISE(ABORT,'Risk policies are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_sim_policy_delete BEFORE DELETE ON sim_risk_policies BEGIN SELECT RAISE(ABORT,'Risk policies are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_sim_correlation_update BEFORE UPDATE ON sim_correlations BEGIN SELECT RAISE(ABORT,'Correlation evidence is immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_sim_correlation_delete BEFORE DELETE ON sim_correlations BEGIN SELECT RAISE(ABORT,'Correlation evidence is immutable'); END;
             CREATE TRIGGER IF NOT EXISTS immutable_sim_fill_update BEFORE UPDATE ON sim_fills BEGIN SELECT RAISE(ABORT,'Fills are immutable'); END;
             CREATE TRIGGER IF NOT EXISTS immutable_sim_fill_delete BEFORE DELETE ON sim_fills BEGIN SELECT RAISE(ABORT,'Fills are immutable'); END;
             CREATE TRIGGER IF NOT EXISTS immutable_sim_journal_update BEFORE UPDATE ON sim_journal BEGIN SELECT RAISE(ABORT,'Journal is immutable'); END;
@@ -121,8 +131,12 @@ class SpotPortfolioLedger:
         for i,(account,value) in enumerate(lines):db.execute('INSERT INTO sim_journal VALUES(?,?,?,?,?)',(portfolio,event,i,account,text(value)))
 
     @decimal_math
-    def create(self,identifier,initial_cash,now,max_positions=20,max_gross_pct='100',max_mark_age_ms=300000,quote_asset='USDT'):
+    def create(self,identifier,initial_cash,now,max_positions=20,max_gross_pct='100',max_mark_age_ms=300000,quote_asset='USDT',risk_policy=None):
         key(identifier);timestamp(now);cash=amount(initial_cash,True);gross=amount(max_gross_pct,True)
+        policy=None
+        if risk_policy is not None:
+            from app.quant.portfolio_risk import PortfolioRiskPolicy
+            policy=encoded(PortfolioRiskPolicy.parse(risk_policy).dump())
         if not isinstance(max_positions,int) or isinstance(max_positions,bool) or not 1<=max_positions<=100:raise LedgerError('Invalid position limit')
         if gross>100 or not isinstance(max_mark_age_ms,int) or isinstance(max_mark_age_ms,bool) or max_mark_age_ms<1:raise LedgerError('Invalid unlevered spot limits')
         if not isinstance(quote_asset,str) or not re.fullmatch('[A-Z0-9]{2,15}',quote_asset):raise LedgerError('Explicit portfolio quote asset is required')
@@ -130,9 +144,12 @@ class SpotPortfolioLedger:
         with self.connection(True) as db:
             existing=db.execute('SELECT initial_cash,limits,quote_asset FROM sim_portfolios WHERE id=?',(identifier,)).fetchone()
             if existing:
-                if existing['initial_cash']!=text(cash) or existing['limits']!=limits or existing['quote_asset']!=quote_asset:raise LedgerError('Portfolio ID already has different initial settings')
+                stored=db.execute('SELECT policy FROM sim_risk_policies WHERE portfolio=?',(identifier,)).fetchone()
+                if existing['initial_cash']!=text(cash) or existing['limits']!=limits or existing['quote_asset']!=quote_asset or (stored['policy'] if stored else None)!=policy:
+                    raise LedgerError('Portfolio ID already has different initial settings')
                 return self._snapshot(db,identifier,now)
             db.execute('INSERT INTO sim_portfolios VALUES(?,?,?,?,?,?,?,?,?)',(identifier,text(cash),text(cash),'0','0',limits,now,quote_asset,LEDGER_ENGINE))
+            if policy is not None:db.execute('INSERT INTO sim_risk_policies VALUES(?,?,?)',(identifier,policy,digest(json.loads(policy))))
             self._post(db,identifier,'initial-capital',[('cash',cash),('capital',-cash)])
             return self._snapshot(db,identifier,now)
 
@@ -147,6 +164,81 @@ class SpotPortfolioLedger:
                 raise LedgerError('Out-of-order or conflicting same-time mark')
             db.execute('INSERT INTO sim_marks VALUES(?,?,?,?,?) ON CONFLICT(portfolio,symbol) DO UPDATE SET price=excluded.price,asof=excluded.asof,source=excluded.source',(portfolio,symbol,text(price),asof,source))
             db.execute('UPDATE sim_portfolios SET last_event=? WHERE id=?',(now,portfolio))
+
+    def _policy(self,db,portfolio):
+        row=db.execute('SELECT policy FROM sim_risk_policies WHERE portfolio=?',(portfolio,)).fetchone()
+        if row is None:return None
+        from app.quant.portfolio_risk import PortfolioRiskPolicy
+        stored=json.loads(row['policy']);stored.pop('engine')
+        return PortfolioRiskPolicy.parse(stored)
+
+    @decimal_math
+    def publish_correlation(self,portfolio,histories,asof,now):
+        """Compute and store immutable causal correlation evidence available at ``asof``."""
+        from app.quant.portfolio_risk import correlation_snapshot,dump_snapshot
+        timestamp(asof);timestamp(now)
+        if asof>now:raise LedgerError('Correlation evidence cannot be published before it is available')
+        with self.connection() as db:
+            policy=self._policy(db,portfolio)
+            if policy is None:raise LedgerError('Portfolio has no risk policy')
+        # Calculate outside the write lock, then publish under a transaction.
+        payload=dump_snapshot(correlation_snapshot(histories,policy.correlation,asof))
+        payload['sources']={s:digest([[t,str(c)] for t,c in sorted(b) if t<=asof]) for s,b in sorted(histories.items())}
+        identity=digest(payload)
+        with self.connection(True) as db:
+            self._portfolio(db,portfolio,now)
+            existing=db.execute('SELECT snapshot_hash FROM sim_correlations WHERE portfolio=? AND asof=?',(portfolio,asof)).fetchone()
+            if existing:
+                if existing['snapshot_hash']!=identity:raise LedgerError('Conflicting correlation evidence for the same as-of time')
+                return dict(asof=asof,snapshot_hash=identity,payload=payload)
+            latest=db.execute('SELECT MAX(asof) m FROM sim_correlations WHERE portfolio=?',(portfolio,)).fetchone()['m']
+            if latest is not None and asof<latest:raise LedgerError('Correlation evidence must be published chronologically')
+            db.execute('INSERT INTO sim_correlations VALUES(?,?,?,?)',(portfolio,asof,identity,encoded(payload)))
+            db.execute('UPDATE sim_portfolios SET last_event=? WHERE id=?',(now,portfolio))
+            return dict(asof=asof,snapshot_hash=identity,payload=payload)
+
+    def _risk_state(self,db,portfolio,now,policy):
+        from app.quant.portfolio_risk import load_snapshot
+        snapshot=self._snapshot(db,portfolio,now)
+        marks={r['symbol']:Decimal(r['price']) for r in db.execute('SELECT symbol,price FROM sim_marks WHERE portfolio=?',(portfolio,))}
+        holdings={}
+        for r in db.execute('SELECT * FROM sim_owned WHERE portfolio=?',(portfolio,)):
+            quantity=Decimal(r['quantity'])
+            if quantity:holdings[(r['strategy_hash'],r['symbol'])]=text(quantity*marks[r['symbol']])
+        pending=[]
+        for o in self._orders(db,portfolio):
+            plan=json.loads(o['payload'])
+            if plan['side']=='buy':pending.append((plan['strategy_hash'],plan['symbol'],text(Decimal(o['remaining'])*Decimal(plan['reserve_price']))))
+        start=now-policy.turnover_window_ms
+        executions=[(f['time'],f['gross_quote']) for f in (json.loads(r['result']) for r in db.execute('SELECT result FROM sim_fills WHERE portfolio=?',(portfolio,))) if f['time']>start]
+        row=db.execute('SELECT payload FROM sim_correlations WHERE portfolio=? AND asof<=? ORDER BY asof DESC LIMIT 1',(portfolio,now)).fetchone()
+        correlation=None
+        if row is not None:
+            stored=json.loads(row['payload'])
+            if now-stored['asof']<=policy.correlation.max_age_ms:correlation=load_snapshot(stored)
+        return dict(equity=snapshot['equity'],initial_capital=snapshot['initial_cash'],now=now,holdings=holdings,
+            pending_buys=pending,executions=executions,correlation=correlation),marks
+
+    def _enforce_budget(self,db,portfolio,now,policy,order):
+        from app.quant.portfolio_risk import evaluate_order
+        state,_=self._risk_state(db,portfolio,now,policy)
+        decision=evaluate_order(policy,state,order)
+        if not decision['allowed']:raise LedgerError(decision['reason'])
+        return decision
+
+    def risk_report(self,portfolio,now):
+        """Current budget usage for display; no order is evaluated beyond a zero-size recheck."""
+        timestamp(now)
+        with self.connection() as db,localcontext() as ctx:
+            ctx.prec=50
+            policy=self._policy(db,portfolio)
+            if policy is None:return dict(enabled=False)
+            from app.quant.portfolio_risk import evaluate_order
+            state,_=self._risk_state(db,portfolio,now,policy)
+            if state['equity'] is None:return dict(enabled=True,policy=policy.dump(),available=False,reason='Portfolio marks unavailable')
+            symbols=sorted({s for (_,s) in state['holdings']}) or ['NONE']
+            report=evaluate_order(policy,state,dict(strategy='',symbol=symbols[0],side='buy',notional='0',recheck=True))
+            return dict(enabled=True,policy=policy.dump(),available=True,correlation_asof=state['correlation']['asof'] if state['correlation'] else None,**report)
 
     def _orders(self,db,portfolio):
         return db.execute("SELECT * FROM sim_orders WHERE portfolio=? AND status='open'",(portfolio,)).fetchall()
@@ -221,10 +313,21 @@ class SpotPortfolioLedger:
                 exposure=sum((Decimal(p['market_value']) for p in snapshot['positions']),ZERO)
                 exposure+=sum((Decimal(o['remaining'])*Decimal(json.loads(o['payload'])['reserve_price']) for o in orders if json.loads(o['payload'])['side']=='buy'),ZERO)
                 if exposure+quantity*reserve_price>Decimal(snapshot['equity'])*Decimal(limits['max_gross_pct'])/100:raise LedgerError('Portfolio gross exposure limit')
+                policy=self._policy(db,portfolio)
+                if policy is not None:
+                    price=Decimal(mark['price'])
+                    self._enforce_budget(db,portfolio,now,policy,dict(strategy=strategy_hash,symbol=symbol,side='buy',
+                        notional=text(quantity*max(reserve_price,price)),fee=text(quantity*reserve_price*fee/10000),
+                        adverse_gap=text(quantity*max(ZERO,reserve_price-price))))
             else:
                 position=db.execute('SELECT quantity FROM sim_positions WHERE portfolio=? AND symbol=?',(portfolio,symbol)).fetchone()
                 reserved_base=sum((Decimal(o['remaining']) for o in orders if json.loads(o['payload'])['side']=='sell' and json.loads(o['payload'])['symbol']==symbol),ZERO)
                 if position is None or quantity>Decimal(position['quantity'])-reserved_base:raise LedgerError('Insufficient unreserved base quantity')
+                if self._policy(db,portfolio) is not None:
+                    # Under a policy, a strategy may only sell units it owns, never another strategy's holdings.
+                    owned=db.execute('SELECT quantity FROM sim_owned WHERE portfolio=? AND strategy_hash=? AND symbol=?',(portfolio,strategy_hash,symbol)).fetchone()
+                    owner_reserved=sum((Decimal(o['remaining']) for o in orders if (lambda p:p['side']=='sell' and p['symbol']==symbol and p['strategy_hash']==strategy_hash)(json.loads(o['payload']))),ZERO)
+                    if owned is None or quantity>Decimal(owned['quantity'])-owner_reserved:raise LedgerError('Strategy has insufficient owned unreserved quantity')
             db.execute('INSERT INTO sim_orders VALUES(?,?,?,?,?,?,?)',(portfolio,order_id,encoded(payload),identity,'open',text(quantity),text(reserved)))
             db.execute('UPDATE sim_portfolios SET last_event=? WHERE id=?',(now,portfolio))
             return dict(db.execute('SELECT * FROM sim_orders WHERE portfolio=? AND id=?',(portfolio,order_id)).fetchone())
@@ -282,11 +385,21 @@ class SpotPortfolioLedger:
                 exposure+=sum((Decimal(o['remaining'])*Decimal(json.loads(o['payload'])['reserve_price']) for o in self._orders(db,portfolio) if json.loads(o['payload'])['side']=='buy'),ZERO)
                 if exposure>Decimal(state['equity'])*Decimal(state['limits']['max_gross_pct'])/100:
                     raise LedgerError('Fill would exceed current portfolio gross exposure limit')
+            policy=self._policy(db,portfolio)
+            if policy is not None:
+                row=db.execute('SELECT quantity FROM sim_owned WHERE portfolio=? AND strategy_hash=? AND symbol=?',(portfolio,plan['strategy_hash'],plan['symbol'])).fetchone()
+                owned=(Decimal(row['quantity']) if row else ZERO)+(quantity if plan['side']=='buy' else -quantity)
+                if owned<0:raise LedgerError('Sell fill exceeds the strategy-owned quantity')
+                db.execute('INSERT INTO sim_owned VALUES(?,?,?,?) ON CONFLICT(portfolio,strategy_hash,symbol) DO UPDATE SET quantity=excluded.quantity',
+                    (portfolio,plan['strategy_hash'],plan['symbol'],text(owned)))
             self._post(db,portfolio,'fill:'+fill_id,[('cash',cash_delta),('asset_cost:'+plan['symbol'],cost_delta),('realized_pnl',-realized)])
             result=dict(fill_id=fill_id,order_id=order_id,symbol=plan['symbol'],side=plan['side'],quantity=text(quantity),price=text(price),
                 gross_quote=text(gross),fee_quote=text(fee),realized_pnl=text(realized),cash_after=text(cash),
                 position_quantity_after=text(new_quantity),position_cost_after=text(new_cost),remaining_quantity=text(remaining),time=now)
             db.execute('INSERT INTO sim_fills VALUES(?,?,?,?,?)',(portfolio,fill_id,order_id,identity,encoded(result)))
+            if policy is not None and plan['side']=='buy':
+                # Recheck against the mutated state (fill counted in turnover); a breach rolls back the whole fill.
+                self._enforce_budget(db,portfolio,now,policy,dict(strategy=plan['strategy_hash'],symbol=plan['symbol'],side='buy',notional='0',recheck=True))
             self._assert(db,portfolio,now)
             return result
 
@@ -323,4 +436,15 @@ class SpotPortfolioLedger:
                 if Decimal(position['quantity'])<0 or Decimal(position['cost'])<0 or not Decimal(position['quantity']) and Decimal(position['cost']):raise LedgerError('Invalid position quantity/cost')
                 if abs(accounts.get('asset_cost:'+position['symbol'],ZERO)-Decimal(position['cost']))>EPS:raise LedgerError('Position cost does not reconcile to journal')
             if abs(fees-Decimal(state['fees_quote']))>EPS:raise LedgerError('Fees do not reconcile to fills')
+            if self._policy(db,portfolio) is not None:
+                # Independently rebuild strategy ownership from immutable fills joined to their orders.
+                owned={}
+                for r in db.execute('SELECT f.result,o.payload FROM sim_fills f JOIN sim_orders o ON o.portfolio=f.portfolio AND o.id=f.order_id WHERE f.portfolio=?',(portfolio,)):
+                    fill=json.loads(r['result']);owner=json.loads(r['payload'])['strategy_hash']
+                    k=(owner,fill['symbol']);owned[k]=owned.get(k,ZERO)+Decimal(fill['quantity'])*(1 if fill['side']=='buy' else -1)
+                cache={(r['strategy_hash'],r['symbol']):Decimal(r['quantity']) for r in db.execute('SELECT * FROM sim_owned WHERE portfolio=?',(portfolio,))}
+                for k in owned.keys()|cache.keys():
+                    if owned.get(k,ZERO)!=cache.get(k,ZERO):raise LedgerError('Strategy-owned quantity does not reconcile to fills')
+                for symbol in quantities:
+                    if sum((v for (_,s),v in cache.items() if s==symbol),ZERO)!=quantities[symbol]:raise LedgerError('Owned quantities do not sum to holdings')
             return dict(status='verified',events=len(totals),accounts={k:text(v) for k,v in accounts.items()},snapshot=state)

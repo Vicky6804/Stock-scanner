@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
 let contract=null,draft=null,loaded=null,dirty=true,preview=null,generation=0,controller=null,saving=false;
-const clone=value=>structuredClone(value), title=key=>key.replaceAll('_',' '), date=value=>value==null?'Unavailable':new Date(value).toISOString();
+const clone=value=>structuredClone(value), title=key=>key.replaceAll('_',' '), date=value=>value==null?'Unavailable':window.labTime(value);
 const stages=['regime_filter','asset_selection','entry','confirmation','exit','invalidation_exit'];
 const operators=['gt','gte','lt','lte','eq','between','exists','crossabove','crossbelow','rising','falling','rollingmax','rollingmin','percentile_gte'];
 const noValue=new Set(['exists','rising','falling','rollingmax','rollingmin']);
@@ -108,4 +108,7 @@ $('builder-preview').addEventListener('click',async()=>{if(!loaded||dirty)return
 $('builder-export-preview').addEventListener('click',()=>{if(preview)download(preview,'strategy-rule-preview.json');});$('builder-decision').addEventListener('change',decision);
 for(const id of ['builder-preview-symbol','builder-preview-limit'])$(id).addEventListener('change',clearPreview);
 $('builder-id').addEventListener('input',changed);window.addEventListener('hashchange',()=>{if(location.hash!=='#builder')clearPreview();});
-api('/strategies/schema').then(async data=>{contract=data;for(const button of $('q-builder-view').querySelectorAll('button'))button.disabled=false;$('builder-import').disabled=false;$('builder-template').replaceChildren(...Object.entries(data.templates).map(([key,value])=>{const o=node('option',value.name);o.value=key;return o;}));draft=clone(Object.values(data.templates)[0]);render();await refresh();await versions();$('builder-status').textContent='Ready. Save an immutable version before collecting rule replay data.';}).catch(report);
+api('/strategies/schema').then(async data=>{contract=data;for(const button of $('q-builder-view').querySelectorAll('button'))button.disabled=false;$('builder-import').disabled=false;$('builder-template').replaceChildren(...Object.entries(data.templates).map(([key,value])=>{const o=node('option',value.name);o.value=key;return o;}));$('builder-research-templates').replaceChildren(...Object.values(data.research_templates||{}).map(t=>{const box=node('section'),link=node('a','Open the lab that studies this');link.href=t.lab;
+  box.append(node('h3',t.name),node('p','Hypothesis: '+t.hypothesis));
+  for(const [label,key] of [['Required data','required_data'],['Entry rules','entry_rules'],['Exit rules','exit_rules'],['Assumptions','assumptions'],['Risk conditions','risk_conditions'],['Known failure scenarios','failure_scenarios']]){const list=node('ul');for(const item of t[key])list.append(node('li',item));box.append(node('p',label),list);}
+  box.append(link);return box;}));draft=clone(Object.values(data.templates)[0]);render();await refresh();await versions();$('builder-status').textContent='Ready. Save an immutable version before collecting rule replay data.';}).catch(report);

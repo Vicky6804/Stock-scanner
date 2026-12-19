@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const node = (tag, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
-const date = t => t == null ? 'Unavailable' : new Date(t).toISOString();
+const date = t => t == null ? 'Unavailable' : window.labTime(t);
 let study = null, source = null, job = null, busy = false, generation = 0, controller = null, page = 0;
 const kinds = ['trials','walk_forward_jobs','optimizer_jobs','parameter_walk_forward_jobs','scenario_jobs','stress_jobs','multiple_testing_jobs','mean_evidence_jobs'];
 async function api(path, options = {}) {

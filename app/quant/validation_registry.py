@@ -113,6 +113,35 @@ def stress_jobs(history):
     return list(jobs.values())
 
 
+TERMINAL_KINDS={'trial_started':'trial_finished','holdout_started':'holdout_finished','walkforward_started':'walkforward_finished',
+    'optimizer_started':'optimizer_finished','parameter_walkforward_started':'parameter_walkforward_finished','scenario_started':'scenario_finished',
+    'stress_started':'stress_finished','mean_evidence_started':'mean_evidence_finished','multiple_testing_started':'multiple_testing_finished'}
+INTERRUPTED='Interrupted: the server stopped before this job finished; no result was recorded. Submit a new request ID to retry.'
+
+
+def reconcile_interrupted(db):
+    """Close jobs left unresolved by a stopped process with an append-only 'failed' terminal event.
+
+    Must run only at process start, before requests are served: these jobs execute inside a
+    request, so none can still be running. Assumes a single API process per database.
+    """
+    closed=[]
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        for (study_id,) in db.execute('SELECT study_id FROM quant_validation_studies ORDER BY study_id').fetchall():
+            history=events(db,study_id);open_jobs={}
+            for event in history:
+                kind=event['kind'];request_id=event['payload'].get('request_id')
+                if kind in TERMINAL_KINDS:open_jobs[(TERMINAL_KINDS[kind],request_id)]=event
+                elif (kind,request_id) in open_jobs:del open_jobs[(kind,request_id)]
+            for (finished,request_id),started in open_jobs.items():
+                append_event(db,study_id,f'{finished}_{request_id}_interrupted',finished,dict(request_id=request_id,status='failed',error=INTERRUPTED,interrupted=True))
+                closed.append(dict(study_id=study_id,kind=finished,request_id=request_id,started=started['created']))
+        db.commit()
+    except Exception:db.rollback();raise
+    return closed
+
+
 def research_is_running(history):
     return any(s['status']=='running' for s in trial_states(history)+walk_forward_jobs(history)+optimizer_jobs(history)+parameter_walk_forward_jobs(history)+scenario_jobs(history)+stress_jobs(history)+multiple_testing_jobs(history)+mean_evidence_jobs(history))
 

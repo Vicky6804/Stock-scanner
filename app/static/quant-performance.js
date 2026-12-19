@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
 let report=null,generation=0,controller=null,busy=false,listGeneration=0;
-const date=value=>value==null?'Unavailable':new Date(value).toISOString();
+const date=value=>value==null?'Unavailable':window.labTime(value);
 function value(raw,digits=5){if(raw&&typeof raw==='object'&&'value'in raw)raw=raw.value;if(raw===null||raw===undefined)return 'Unavailable';const n=Number(raw);return Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:digits}):String(raw);}
 async function api(path,options={}){const response=await fetch('/api/quant'+path,{cache:'no-store',headers:{'Content-Type':'application/json'},...options,signal:AbortSignal.any([options.signal||new AbortController().signal,AbortSignal.timeout(120000)])});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));return data;}
 function table(id,headers,rows){const e=node('table'),head=e.createTHead().insertRow();for(const text of headers){const h=node('th',text);h.scope='col';head.append(h);}const body=e.createTBody();for(const values of rows){const row=body.insertRow();for(const v of values)row.insertCell().textContent=String(v??'Unavailable');}$(id).replaceChildren(e);}

@@ -25,6 +25,36 @@ def nullable_average(values, period, exponential=False):
     return result
 
 
+DIVERGENCE_LOOKBACK = 20
+DIVERGENCE_SEPARATION = 5
+DIVERGENCE_RSI_MARGIN = 2.0
+
+
+def momentum_events(closes, rsi, ema20, atr, acceleration):
+    """Causal 1/0/None event flags; every input is known at the bar close.
+
+    Divergence: the close makes a new high (low) beyond the strongest close in the window
+    [i-LOOKBACK, i-SEPARATION], while RSI is at least MARGIN points below (above) the RSI at that
+    earlier extreme. Exhaustion: RSI >= 75 (<= 25), close at least 2 ATR beyond EMA20, and
+    10-bar momentum already decelerating (accelerating) over the last 5 bars.
+    """
+    n = len(closes)
+    out = {k: [None]*n for k in ('bearish_rsi_divergence','bullish_rsi_divergence','upside_exhaustion','downside_exhaustion')}
+    for i in range(n):
+        if i >= DIVERGENCE_LOOKBACK and rsi[i] is not None:
+            window = range(i-DIVERGENCE_LOOKBACK, i-DIVERGENCE_SEPARATION+1)
+            hi = max(window, key=lambda j: closes[j]); lo = min(window, key=lambda j: closes[j])
+            if rsi[hi] is not None:
+                out['bearish_rsi_divergence'][i] = int(closes[i] > closes[hi] and rsi[i] <= rsi[hi]-DIVERGENCE_RSI_MARGIN)
+            if rsi[lo] is not None:
+                out['bullish_rsi_divergence'][i] = int(closes[i] < closes[lo] and rsi[i] >= rsi[lo]+DIVERGENCE_RSI_MARGIN)
+        if None not in (rsi[i], ema20[i], atr[i], acceleration[i]) and atr[i] > 0:
+            stretch = (closes[i]-ema20[i])/atr[i]
+            out['upside_exhaustion'][i] = int(rsi[i] >= 75 and stretch >= 2 and acceleration[i] < 0)
+            out['downside_exhaustion'][i] = int(rsi[i] <= 25 and stretch <= -2 and acceleration[i] > 0)
+    return out
+
+
 def momentum_features(candles, interval):
     duration = INTERVAL_MS[interval]
     for i, candle in enumerate(candles):
@@ -68,5 +98,10 @@ def momentum_features(candles, interval):
                 volatility_adjusted_momentum_20=(math.log(closes[i])-math.log(closes[i-20]))/(sigma*math.sqrt(20)) if sigma else None)
             if any(isinstance(v,float) and not math.isfinite(v) for v in row.values()):
                 raise ValueError('Momentum measurement exceeds finite statistical precision')
+        rows = output[start:end]
+        events = momentum_events(closes, [r['rsi'] for r in rows], [r.get('ema_20') for r in rows], [r.get('atr') for r in rows],
+            [r['momentum_acceleration_10_5_pp'] for r in rows])
+        for i, row in enumerate(rows):
+            row.update(**{k: v[i] for k, v in events.items()})
         start = end
     return output

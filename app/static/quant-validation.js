@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
 let registered=null,study=null,outcome=null,walkJob=null,busy=false,generation=0,controller=null,listGeneration=0,versionGeneration=0,lastAttempt=null;
-const date=t=>t==null?'Unavailable':new Date(t).toISOString(),format=v=>v==null?'Unavailable':Number.isFinite(Number(v))?Number(v).toLocaleString(undefined,{maximumFractionDigits:5}):String(v);
+const date=t=>t==null?'Unavailable':window.labTime(t),format=v=>v==null?'Unavailable':Number.isFinite(Number(v))?Number(v).toLocaleString(undefined,{maximumFractionDigits:5}):String(v);
 const uuid=()=>crypto.randomUUID(),reference=()=>({strategy_id:$('validation-candidate-id').value.trim(),version:Number($('validation-candidate-version').value)});
 async function api(path,options={}){const response=await fetch('/api/quant'+path,{cache:'no-store',headers:{'Content-Type':'application/json'},...options,signal:AbortSignal.any([options.signal||new AbortController().signal,AbortSignal.timeout(300000)])});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));return data;}
 function options(id,items){$(id).replaceChildren(...items.map(([v,t])=>{const o=node('option',t);o.value=v;return o;}));}

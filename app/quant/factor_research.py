@@ -70,8 +70,20 @@ def display_measurement(value):
     return None if value is None else text(number(str(value)))
 
 
+FUNDING_MAX_AGE_MS=24*3600000
+
+
+def funding_asof(series,timestamp):
+    """Latest settled funding rate with time <= timestamp, at most 24 hours old; None otherwise."""
+    best=None
+    for row in series or []:
+        if row['time']<=timestamp and row.get('rate') is not None:best=row
+        elif row['time']>timestamp:break
+    return None if best is None or timestamp-best['time']>FUNDING_MAX_AGE_MS else best
+
+
 @decimal_math
-def decision_inputs(data,features,positions,timestamp,request):
+def decision_inputs(data,features,positions,timestamp,request,funding=None):
     raw={};gates={};evidence={};duration=INTERVAL_MS[request.dataset.interval]
     bindex=positions[request.benchmark].get(timestamp)
     breturn=trailing_return(data[request.benchmark],bindex,request.momentum_lookback,duration)
@@ -98,7 +110,8 @@ def decision_inputs(data,features,positions,timestamp,request):
             volume=display_measurement(row.get('volume_quote_rvol')),
             liquidity=text(quote/request.gates.order_quote) if quote is not None else None,
             mean_reversion=display_measurement(row.get('price_zscore')),
-            market_regime=display_measurement(row.get('regime_direction')),derivatives_positioning=None,
+            market_regime=display_measurement(row.get('regime_direction')),
+            derivatives_positioning=(lambda f:text(Decimal(str(f['rate']))*100) if f else None)(funding_asof((funding or {}).get(symbol),timestamp)),
             execution_cost=text(roundtrip),risk=display_measurement(row.get('downside_volatility_pct')))
         gates[symbol]=reasons
         evidence[symbol]=dict(quote_volume=text(quote) if quote is not None else None,
@@ -155,7 +168,7 @@ def check_factor_work(request,bars):
 
 
 @decimal_math
-def factor_study(data,request):
+def factor_study(data,request,funding=None):
     expected=set(request.symbols+[request.benchmark])
     if set(data)!=expected:raise LedgerError('Factor source keys must match the full requested universe and benchmark')
     if any(len(bars)>1000 for bars in data.values()):raise LedgerError('Factor source exceeds1000bars per symbol')
@@ -168,7 +181,7 @@ def factor_study(data,request):
     for pair in combinations(active,2):pairs[pair]=[]
     previous=None;previous_time=None;turnovers=[];duration=INTERVAL_MS[request.dataset.interval]
     for timestamp in times:
-        raw,gates,evidence,regime=decision_inputs(data,features,positions,timestamp,request)
+        raw,gates,evidence,regime=decision_inputs(data,features,positions,timestamp,request,funding)
         panel=score_panel(raw,gates,request.model);panel.update(decision_time=timestamp,benchmark_regime_direction=regime,
             forward={},cohorts=None,target_turnover=None)
         for row in panel['rows']:row['gate_evidence']=evidence[row['symbol']]

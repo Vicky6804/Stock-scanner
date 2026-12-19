@@ -40,7 +40,8 @@ function render() {
     ['Wilder RSI (14)','rsi'],['MACD histogram','macd_histogram'],['TSI (25,13)','tsi_25_13'],
     ['Stochastic RSI raw','stochastic_rsi'],['Stochastic RSI K','stochastic_rsi_k'],['Stochastic RSI D','stochastic_rsi_d'],
     ['ROC10 acceleration (pp)','momentum_acceleration_10_5_pp'],['Positive-return fraction (20)','positive_return_fraction_20'],
-    ['Mean return / volatility (20)','risk_adjusted_return_20'],['Volatility-adjusted momentum (20)','volatility_adjusted_momentum_20']];
+    ['Mean return / volatility (20)','risk_adjusted_return_20'],['Volatility-adjusted momentum (20)','volatility_adjusted_momentum_20'],
+    ['Bearish RSI divergence (1/0)','bearish_rsi_divergence'],['Bullish RSI divergence (1/0)','bullish_rsi_divergence'],['Upside exhaustion (1/0)','upside_exhaustion'],['Downside exhaustion (1/0)','downside_exhaustion']];
   $('momentum-features').replaceChildren(...fields.map(([label,key]) => {
     const element = node('div');element.className = 'trade-metric';element.append(node('dt', label),node('dd', number(latest?.[key])));return element;
   }));

@@ -173,3 +173,26 @@ class MomentumAPITests(unittest.TestCase):
             with self.assertRaises(HTTPException) as error:momentum_lab(request)
             self.assertEqual(error.exception.status_code,429)
             slots.release()
+
+
+class MomentumEventTests(unittest.TestCase):
+    def test_divergence_and_exhaustion_definitions(self):
+        from app.quant.momentum import momentum_events
+        n=26;closes=[100.0]*n;rsi=[50.0]*n;ema=[100.0]*n;atr=[1.0]*n;acc=[0.0]*n
+        closes[8]=105;rsi[8]=80          # earlier extreme inside [i-20, i-5]
+        closes[25]=106;rsi[25]=77        # higher close, RSI 3 points lower -> bearish divergence
+        out=momentum_events(closes,rsi,ema,atr,acc)
+        self.assertEqual(out['bearish_rsi_divergence'][25],1);self.assertIsNone(out['bearish_rsi_divergence'][19])
+        rsi[25]=79;self.assertEqual(momentum_events(closes,rsi,ema,atr,acc)['bearish_rsi_divergence'][25],0)  # margin not met
+        acc[25]=-1;rsi[25]=76;closes[25]=103
+        self.assertEqual(momentum_events(closes,rsi,ema,atr,acc)['upside_exhaustion'][25],1)
+        acc[25]=1;self.assertEqual(momentum_events(closes,rsi,ema,atr,acc)['upside_exhaustion'][25],0)
+        atr[25]=None;self.assertIsNone(momentum_events(closes,rsi,ema,atr,acc)['upside_exhaustion'][25])
+
+    def test_event_flags_are_causal(self):
+        from app.quant.momentum import momentum_events
+        import random
+        rng=random.Random(4);closes=[100+rng.gauss(0,3) for _ in range(120)];rsi=[rng.uniform(10,90) for _ in closes]
+        ema=[c-rng.uniform(-3,3) for c in closes];atr=[1.0]*120;acc=[rng.uniform(-1,1) for _ in closes]
+        full=momentum_events(closes,rsi,ema,atr,acc);prefix=momentum_events(closes[:80],rsi[:80],ema[:80],atr[:80],acc[:80])
+        for k in full:self.assertEqual(full[k][:80],prefix[k])

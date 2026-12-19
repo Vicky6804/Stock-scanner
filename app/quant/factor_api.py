@@ -56,15 +56,22 @@ def source_data(datasets,errors,request):
     return data
 
 
-def report(datasets,errors,request,calculated_at):
+FUNDING_METHOD='Perpetual sources only: derivatives positioning is the last Binance funding rate settled at or before each decision close (at most 24 hours old), in percent per settlement; funding history is frozen into the report and replayed from it. Spot reports leave it unavailable.'
+
+
+def report(datasets,errors,request,calculated_at,funding=None):
     data=source_data(datasets,errors,request)
-    research=factor_study(data,request)
+    if funding is not None:
+        if not isinstance(funding,dict) or set(funding.get('series',{}))-set(request.symbols):raise LedgerError('Frozen funding coverage differs from the universe')
+    research=factor_study(data,request,funding['series'] if funding else None)
     identity=dict(engines=ENGINES,settings=request.model_dump(mode='json'),
         datasets={s:source['dataset_hash'] for s,source in sorted(datasets.items())},errors=errors)
+    if funding is not None:identity['funding']=digest(funding)
     return dict(engines=ENGINES,status='partial' if errors or any(s.get('status')!='ok' for s in datasets.values()) or not research['eligible_decisions'] else 'ok',
         calculated_at=calculated_at,analysis_hash=digest(identity),result_hash=digest(research),
-        source_snapshot_hash=digest(dict(datasets=datasets,errors=errors)),
-        settings=request.model_dump(mode='json'),datasets=datasets,errors=errors,research=research,methods=METHODS)
+        source_snapshot_hash=digest(dict(datasets=datasets,errors=errors,**({'funding':funding} if funding is not None else {}))),
+        settings=request.model_dump(mode='json'),datasets=datasets,errors=errors,research=research,methods=METHODS+[FUNDING_METHOD] if funding is not None else METHODS,
+        **({'funding':funding} if funding is not None else {}))
 
 
 @quant_router.post('/labs/factors')
@@ -85,7 +92,14 @@ def factor_lab(request:FactorRequest):
                 if error is None:datasets[symbol]=dataset
                 else:errors[symbol]=error
         effective=request.model_copy(update=dict(dataset=query.model_copy(update=dict(refresh=False))))
-        return report(datasets,errors,effective,utc_ms())
+        funding=None
+        if request.dataset.product=='perpetual':
+            from app.quant.derivatives import FuturesData
+            futures=FuturesData();funding=dict(series={},errors={})
+            for symbol in request.symbols:
+                try:funding['series'][symbol]=futures.funding(symbol,start-86400000,end)
+                except Exception as error:funding['errors'][symbol]=getattr(error,'detail',None) or str(error) or type(error).__name__
+        return report(datasets,errors,effective,utc_ms(),funding)
     except (ValueError,KeyError,TypeError) as error:
         raise HTTPException(422,str(error)) from None
     finally:_slots.release()
@@ -100,7 +114,7 @@ def replay_factor_lab(request:FactorReplayRequest):
         settings=FactorRequest.model_validate(saved['settings'])
         if settings.dataset.start is None or settings.dataset.end is None or settings.dataset.refresh:
             raise LedgerError('Export replay requires fixed source bounds and refresh disabled')
-        recalculated=report(saved['datasets'],saved['errors'],settings,saved['calculated_at'])
+        recalculated=report(saved['datasets'],saved['errors'],settings,saved['calculated_at'],saved.get('funding'))
         if any(recalculated[k]!=saved.get(k) for k in ('analysis_hash','result_hash','source_snapshot_hash','research','status','methods')):
             raise HTTPException(409,'Factor calculation differs from its exported evidence')
         return dict(status='verified',analysis_hash=saved['analysis_hash'],result_hash=saved['result_hash'],

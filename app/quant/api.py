@@ -188,7 +188,8 @@ def monitoring():
     with BinancePublic._lock:
         connections = dict(BinancePublic._observations)
         cooldowns = {root: max(0, int(until - monotonic())) for root, until in BinancePublic._cooldowns.items()}
-    return dict(checked_at=utc_ms(), providers=connections, cooldown_seconds=cooldowns,
+        stats = {product: dict(values) for product, values in BinancePublic._stats.items()}
+    return dict(checked_at=utc_ms(), providers=connections, cooldown_seconds=cooldowns, provider_stats=stats,
                 storage=service().store.coverage(), live_execution_enabled=False,
                 historical_universe_status='Observation history only; survivorship-free backtests not yet enabled',
                 methodology='Connection status describes the last actual REST observation, not a continuous availability guarantee.')

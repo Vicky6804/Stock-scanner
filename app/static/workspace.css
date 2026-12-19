@@ -27,7 +27,7 @@ input::placeholder { color: #8290a4; opacity: 1; }
 input:focus-visible, select:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 3px #709eff18; }
 button:active:not(:disabled) { transform: translateY(1px); }
 input[type="checkbox"] { accent-color: var(--blue); }
-#refresh, #symbol-form button, #strategy-run { background: #3971e8; border-color: #4e83f1; color: #fff; box-shadow: 0 3px 10px #0b14332e; }
+#refresh, #symbol-form button, #strategy-run { background: #3468e0; border-color: #4e83f1; color: #fff; box-shadow: 0 3px 10px #0b14332e; }
 #refresh:hover, #symbol-form button:hover, #strategy-run:hover { background: #4b81ef; border-color: #82aaff; }
 .skip-link { position: fixed; top: -80px; left: 20px; z-index: 100; padding: 12px 18px; border-radius: 8px; background: var(--raised); color: var(--text); }
 .skip-link:focus { top: 12px; }

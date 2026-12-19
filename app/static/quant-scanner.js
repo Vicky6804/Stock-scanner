@@ -63,7 +63,7 @@ function request() {
     filters:$("scan-rules").firstElementChild.readRule(),columns:columns(),min_price:$("scan-min-price").value,
     min_quote_volume:$("scan-min-volume").value,max_spread_bps:$("scan-max-spread").value,
     min_depth_quote:$("scan-min-depth").value,order_notional:$("scan-notional").value,
-    max_execution_cost_bps:$("scan-max-cost").value,max_quote_age_seconds:Number($("scan-max-age").value)};
+    max_execution_cost_bps:$("scan-max-cost").value,max_quote_age_seconds:Number($("scan-max-age").value),benchmark:($("scan-benchmark").value.trim().toUpperCase()||"BTCUSDT")};
 }
 function populate(config) {
   $("q-product").value=config.product;$("q-product").dispatchEvent(new Event("change"));
@@ -71,6 +71,7 @@ function populate(config) {
   $("scan-timeframes").value=config.timeframes.join(",");
   for(const [id,key] of [["min-price","min_price"],["min-volume","min_quote_volume"],["max-spread","max_spread_bps"],
     ["min-depth","min_depth_quote"],["notional","order_notional"],["max-cost","max_execution_cost_bps"],["max-age","max_quote_age_seconds"]])$("scan-"+id).value=config[key];
+  $("scan-benchmark").value=config.benchmark||"BTCUSDT";
   $("scan-rules").replaceChildren(group(config.filters,true));
   for(const input of $("scan-columns").querySelectorAll("input"))input.checked=config.columns.includes(input.value);
   explain();

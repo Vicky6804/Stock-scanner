@@ -6,7 +6,7 @@ from app.quant.portfolio_ledger import amount,precision,text,decimal_math,Ledger
 
 
 @decimal_math
-def size_position(definition,equity,available_cash,gross_available,entry_cap,stop,mark,filters,costs,annualized_vol_pct=None):
+def size_position(definition,equity,available_cash,gross_available,entry_cap,stop,mark,filters,costs,annualized_vol_pct=None,atr=None):
     equity=amount(equity,True);cash=amount(available_cash);gross=amount(gross_available)
     cap,stop,mark=amount(entry_cap,True),amount(stop,True),amount(mark,True);f=precision(filters)
     if definition.product!='spot' or definition.direction!='long':raise LedgerError('This sizing implementation currently requires unlevered spot long')
@@ -21,6 +21,11 @@ def size_position(definition,equity,available_cash,gross_available,entry_cap,sto
     elif sizing.method=='equity_percent':notional=equity*sizing.value/100
     elif sizing.method=='risk_percent':
         risk_budget=equity*sizing.value/100;notional=risk_budget/unit_risk*cap
+    elif sizing.method=='atr_risk':
+        # Risk budget over an ATR-scaled adverse distance plus round-trip fees at the cap.
+        if atr is None:raise LedgerError('ATR sizing requires a causal ATR measurement at the decision time')
+        distance=sizing.atr_multiple*amount(atr,True)
+        risk_budget=equity*sizing.value/100;notional=risk_budget/(distance+cap*fee*2)*cap
     else:
         if annualized_vol_pct is None:raise LedgerError('Volatility-target sizing requires a causal annualized volatility measurement')
         vol=amount(annualized_vol_pct,True);notional=equity*sizing.value/vol

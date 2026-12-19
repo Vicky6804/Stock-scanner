@@ -131,7 +131,7 @@ async function load() {
   if (results[0].status === "fulfilled") {
     state.dataset = results[0].value;
     state.selected = Math.max(0, state.dataset.bars.length - 1);
-    state.chartEnd = state.dataset.bars.length;
+    state.chartEnd = state.dataset.bars.length;state.zoom=null;if($("q-htf").value)loadHtf();
     $("q-status").textContent = `${state.dataset.status.toUpperCase()} · ${state.dataset.product} / ${state.dataset.symbol} · ${state.dataset.bars.length} completed bars · Data quality and limitations below.`;
     renderDataset();
   } else {
@@ -155,7 +155,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);ctx.clearRect(0, 0, box.width, box.height);
   if (!state.dataset?.bars.length) { ctx.fillStyle = "#a0abba";ctx.font = "12px system-ui";ctx.fillText("Load a genuine dataset to inspect candles.", 12, 30);chartGeometry = null;return; }
   const all = state.dataset.bars;
-  const max = Math.max(25, Math.floor(box.width / 7));
+  const max = visibleCount();
   const end = Math.min(all.length, state.chartEnd);
   const offset = Math.max(0, end - max);
   const bars = all.slice(offset, end);
@@ -170,14 +170,18 @@ function draw() {
   for (let i = 0; i < 5; i++) { const price = low - pad + (high - low + 2 * pad) * i / 4;ctx.beginPath();ctx.moveTo(left,y(price));ctx.lineTo(right,y(price));ctx.strokeStyle = "#303640";ctx.stroke();ctx.fillStyle = "#a0abba";ctx.fillText(number(price,2),right+5,y(price)+3); }
   const candleWidth = Math.max(1, Math.min(11, (right-left) * (bars[0].end_time-bars[0].open_time) / span * .65));
   for (const bar of bars) { ctx.strokeStyle = Number(bar.close) >= Number(bar.open) ? "#51d2ae" : "#ff8295";ctx.fillStyle = ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x(bar),y(bar.high));ctx.lineTo(x(bar),y(bar.low));ctx.stroke();ctx.fillRect(x(bar)-candleWidth/2,Math.min(y(bar.open),y(bar.close)),candleWidth,Math.max(1,Math.abs(y(bar.open)-y(bar.close)))); }
-  if ($("q-overlays").checked) for (const [key,color] of [["ema_20","#8fb5ff"],["ema_50","#e5bb76"]]) {
+  const overlays=[...($("q-overlays").checked?[["ema_20","#8fb5ff"],["ema_50","#e5bb76"]]:[]),...($("q-ov-ema200").checked?[["ema_200","#c792ea"]]:[]),
+    ...($("q-ov-vwap").checked?[["vwap","#7fd1c7"]]:[]),...($("q-ov-bb").checked?[["bollinger_upper","#808c9e"],["bollinger_lower","#808c9e"]]:[])];
+  for (const [key,color] of overlays) {
     ctx.beginPath();ctx.strokeStyle = color;ctx.lineWidth = 1.5;let previous = null;
     for (let i = 0; i < bars.length; i++) { const feature = state.dataset.features[offset+i];if (feature?.[key] == null) {previous=null;continue;}if (!previous || previous.end_time!==bars[i].open_time)ctx.moveTo(x(bars[i]),y(feature[key]));else ctx.lineTo(x(bars[i]),y(feature[key]));previous=bars[i]; }ctx.stroke();ctx.lineWidth=1;
   }
   state.selected = Math.max(offset, Math.min(end-1,state.selected));
   const selected = all[state.selected];ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(selected),top);ctx.lineTo(x(selected),bottom);ctx.strokeStyle="#b2c3de";ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="#a0abba";ctx.fillText(date(bars[0].open_time),left,box.height-7);
-  $("q-chart-caption").textContent = `Showing ${bars.length} of ${all.length} completed ${state.dataset.interval} bars. EMA 20 blue · EMA 50 amber. Time gaps keep their actual width.`;
+  const legend={ema_20:"EMA 20 blue",ema_50:"EMA 50 amber",ema_200:"EMA 200 violet",vwap:"VWAP teal",bollinger_upper:"Bollinger bands grey"};
+  $("q-chart-caption").textContent = `Showing ${bars.length} of ${all.length} completed ${state.dataset.interval} bars. ${[...new Set(overlays.map(([k])=>legend[k]).filter(Boolean))].join(" · ")||"No overlays"}. Zoom: wheel or +/−; pan: PageUp/PageDown. Time gaps keep their actual width.`;
+  state.visibleRange=[bars[0].open_time,bars.at(-1).end_time];drawHtf();
   $("q-cursor").textContent = `${date(selected.open_time)} → ${date(selected.end_time)} · O ${selected.open} · H ${selected.high} · L ${selected.low} · C ${selected.close} · Base volume ${selected.base_volume}`;
   chartGeometry = { bars, offset, x };
 }
@@ -215,14 +219,22 @@ function startStream() {
 }
 
 function activate() {
-  const selected = ["overview","data","scanner","momentum","trend","mean-reversion","breakout","volatility","volume","regime","structure","relative","factors","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "data";
+  const selected = ["overview","data","scanner","momentum","trend","mean-reversion","breakout","volatility","volume","regime","structure","relative","pairs","derivatives","orderflow","factors","builder","backtest","performance","validation","optimizer","portfolio","risk","paper","live","journal","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "data";
   const view = ["trend","mean-reversion","breakout","volatility","volume","regime","structure"].includes(selected) ? "research" : selected;
-  for (const name of ["overview","data","scanner","momentum","research","relative","factors","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"]) $("q-"+name+"-view").hidden=name!==view;
-  $("q-request").hidden=['builder','backtest','performance','validation','optimizer','scenarios','stress','multiple-testing','mean-evidence'].includes(view);
-  $("q-load").hidden=["momentum","research","relative","factors"].includes(view);$("q-status").hidden=["momentum","research","relative","factors","builder","backtest","performance","validation","optimizer","scenarios","stress","multiple-testing","mean-evidence"].includes(view);
+  for (const name of ["overview","data","scanner","momentum","research","relative","pairs","derivatives","orderflow","factors","builder","backtest","performance","validation","optimizer","portfolio","risk","paper","live","journal","scenarios","stress","multiple-testing","mean-evidence","liquidity","monitor"]) $("q-"+name+"-view").hidden=name!==view;
+  $("q-request").hidden=['builder','backtest','performance','validation','optimizer','portfolio','risk','paper','live','journal','orderflow','scenarios','stress','multiple-testing','mean-evidence'].includes(view);
+  $("q-load").hidden=["momentum","research","relative","pairs","derivatives","orderflow","factors"].includes(view);$("q-status").hidden=["momentum","research","relative","pairs","derivatives","orderflow","factors","builder","backtest","performance","validation","optimizer","portfolio","risk","paper","live","journal","scenarios","stress","multiple-testing","mean-evidence"].includes(view);
   for (const link of document.querySelectorAll("[data-module]")) {if(link.dataset.module===selected)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");}
   $("q-heading").textContent={overview:"Market overview",data:"Research data workspace",scanner:"Market scanner",momentum:"Momentum Lab",trend:"Trend Lab","mean-reversion":"Mean Reversion Lab",breakout:"Breakout Lab",volatility:"Volatility Lab",volume:"Volume and Liquidity Lab",regime:"Market Regime Engine",structure:"Market Structure Lab",liquidity:"Liquidity and execution evidence",monitor:"System monitoring"}[selected];
   if(selected==='relative')$("q-heading").textContent='Relative Strength Lab';
+  if(selected==='pairs')$("q-heading").textContent='Statistical Arbitrage Lab';
+  if(selected==='derivatives')$("q-heading").textContent='Derivatives Lab';
+  if(selected==='orderflow')$("q-heading").textContent='Order Flow Lab';
+  if(selected==='portfolio')$("q-heading").textContent='Portfolio Manager';
+  if(selected==='paper')$("q-heading").textContent='Paper Trading';
+  if(selected==='journal')$("q-heading").textContent='Trade Journal';
+  if(selected==='risk')$("q-heading").textContent='Risk Management';
+  if(selected==='live')$("q-heading").textContent='Live Trading';
   if(selected==='factors')$("q-heading").textContent='Factor Research Lab';
   if(selected==='builder')$("q-heading").textContent='Strategy Builder';
   if(selected==='backtest')$("q-heading").textContent='Backtesting Engine';
@@ -236,7 +248,7 @@ function activate() {
   document.title="Strategy Lab · "+$("q-heading").textContent;
   window.scrollTo({top:0,behavior:"instant"});draw();
 }
-$("q-request").addEventListener("submit",event=>{event.preventDefault();if(location.hash==='#factors')$("factor-form").requestSubmit();else if(location.hash==='#relative')$("relative-form").requestSubmit();else if(location.hash==="#momentum")$("momentum-form").requestSubmit();else if(["#trend","#mean-reversion","#breakout","#volatility","#volume","#regime","#structure"].includes(location.hash))$("research-form").requestSubmit();else load();});
+$("q-request").addEventListener("submit",event=>{event.preventDefault();if(location.hash==='#factors')$("factor-form").requestSubmit();else if(location.hash==='#relative')$("relative-form").requestSubmit();else if(location.hash==='#pairs')$("pairs-form").requestSubmit();else if(location.hash==='#derivatives')$("deriv-form").requestSubmit();else if(location.hash==="#momentum")$("momentum-form").requestSubmit();else if(["#trend","#mean-reversion","#breakout","#volatility","#volume","#regime","#structure"].includes(location.hash))$("research-form").requestSubmit();else load();});
 for(const id of ["q-product","q-symbol","q-interval","q-limit"])$(id).addEventListener("change",()=>{
   stopStream();state.controller?.abort();state.generation++;state.dataset=null;state.book=null;
   for(const name of ["q-quality","q-features","q-fingerprint","q-data-warnings","q-book","q-depth","q-derivatives","q-book-warnings","q-book-source","q-methods"])$(name).replaceChildren();
@@ -246,6 +258,31 @@ for(const id of ["q-product","q-symbol","q-interval","q-limit"])$(id).addEventLi
 });
 $("q-timezone").addEventListener("change",()=>{renderDataset();renderBook();renderMonitor();});
 $("q-overlays").addEventListener("change",draw);
+for(const id of ["q-ov-ema200","q-ov-vwap","q-ov-bb"])$(id).addEventListener("change",draw);
+function visibleCount(){const all=state.dataset?.bars.length||0,base=Math.max(25,Math.floor(canvas.getBoundingClientRect().width/7));return Math.max(20,Math.min(all||base,state.zoom??base));}
+function zoom(factor){if(!state.dataset?.bars.length)return;state.zoom=Math.round(visibleCount()*factor);draw();}
+function pan(direction){if(!state.dataset?.bars.length)return;const n=state.dataset.bars.length,v=visibleCount();state.chartEnd=Math.max(Math.min(n,v),Math.min(n,Math.min(n,state.chartEnd)+direction*v));
+  state.selected=Math.max(state.chartEnd-v,Math.min(state.chartEnd-1,state.selected));draw();}
+canvas.addEventListener("wheel",event=>{if(!state.dataset?.bars.length)return;event.preventDefault();zoom(event.deltaY>0?1.25:0.8);},{passive:false});
+canvas.addEventListener("keydown",event=>{if(event.key==="+"||event.key==="=")zoom(0.8);else if(event.key==="-")zoom(1.25);else if(event.key==="PageUp")pan(-1);else if(event.key==="PageDown")pan(1);else return;event.preventDefault();});
+const htfCanvas=$("q-htf-canvas"),htfCtx=htfCanvas?.getContext("2d");
+async function loadHtf(){const interval=$("q-htf").value;state.htf=null;
+  if(!interval){$("q-htf-caption").textContent="Higher timeframe off.";drawHtf();return;}
+  const params=parameters();params.set("interval",interval);params.set("limit","300");params.set("refresh","false");
+  $("q-htf-caption").textContent=`Loading completed ${interval} bars…`;
+  try{const data=await get("/api/quant/features?"+params);if($("q-htf").value!==interval)return;state.htf=data;
+    $("q-htf-caption").textContent=`${data.bars.length} completed ${data.interval} bars from ${data.source||"exchange"} (dataset ${String(data.dataset_hash).slice(0,12)}…). Shaded: the lower-timeframe window shown above. Forming higher-timeframe bars are never shown.`;drawHtf();}
+  catch(error){$("q-htf-caption").textContent="Higher timeframe unavailable: "+error.message;}}
+function drawHtf(){if(!htfCtx)return;const box=htfCanvas.getBoundingClientRect();if(!box.width||!box.height)return;const dpr=window.devicePixelRatio||1;
+  htfCanvas.width=Math.round(box.width*dpr);htfCanvas.height=Math.round(box.height*dpr);htfCtx.setTransform(dpr,0,0,dpr,0,0);htfCtx.clearRect(0,0,box.width,box.height);
+  const bars=state.htf?.bars||[];if(!bars.length)return;const low=Math.min(...bars.map(b=>Number(b.low))),high=Math.max(...bars.map(b=>Number(b.high))),span=bars.at(-1).end_time-bars[0].open_time||1;
+  const left=9,right=box.width-65,top=8,bottom=box.height-8,x=t=>left+(t-bars[0].open_time)/span*(right-left),y=p=>bottom-(Number(p)-low)/(high-low||1)*(bottom-top);
+  if(state.visibleRange){const [a,b]=state.visibleRange;htfCtx.fillStyle="rgba(112,158,255,.14)";htfCtx.fillRect(x(Math.max(a,bars[0].open_time)),top,Math.max(2,x(Math.min(b,bars.at(-1).end_time))-x(Math.max(a,bars[0].open_time))),bottom-top);}
+  const w=Math.max(1,Math.min(9,(right-left)/bars.length*.65));
+  for(const bar of bars){const c=Number(bar.close)>=Number(bar.open)?"#51d2ae":"#ff8295",mid=x(bar.open_time+(bar.end_time-bar.open_time)/2);htfCtx.strokeStyle=c;htfCtx.fillStyle=c;htfCtx.beginPath();htfCtx.moveTo(mid,y(bar.high));htfCtx.lineTo(mid,y(bar.low));htfCtx.stroke();
+    htfCtx.fillRect(mid-w/2,Math.min(y(bar.open),y(bar.close)),w,Math.max(1,Math.abs(y(bar.open)-y(bar.close))));}
+  htfCtx.fillStyle="#a0abba";htfCtx.font="10px system-ui";htfCtx.fillText(number(high,2),right+5,top+8);htfCtx.fillText(number(low,2),right+5,bottom);}
+$("q-htf").addEventListener("change",loadHtf);
 $("q-stream").addEventListener("click",startStream);
 $("q-export").addEventListener("click",()=>{
   if(!state.dataset)return;
@@ -261,7 +298,7 @@ $("q-book-load").addEventListener("click",async()=>{
 });
 $("q-monitor-load").addEventListener("click",async()=>{try{state.monitor=await get("/api/quant/monitoring");renderMonitor();}catch(error){$("q-monitor").replaceChildren(node("p",error.message,"warning"));}});
 canvas.addEventListener("pointermove",event=>{if(!chartGeometry)return;const pos=event.clientX-canvas.getBoundingClientRect().left;let distance=Infinity;chartGeometry.bars.forEach((bar,i)=>{const value=Math.abs(chartGeometry.x(bar)-pos);if(value<distance){distance=value;state.selected=chartGeometry.offset+i;}});draw();});
-canvas.addEventListener("keydown",event=>{if(!state.dataset?.bars.length)return;const count=state.dataset.bars.length;if(event.key==="ArrowLeft")state.selected--;else if(event.key==="ArrowRight")state.selected++;else if(event.key==="Home")state.selected=0;else if(event.key==="End")state.selected=count-1;else return;event.preventDefault();state.selected=Math.max(0,Math.min(count-1,state.selected));const visible=Math.max(25,Math.floor(canvas.getBoundingClientRect().width/7));if(state.selected<state.chartEnd-visible)state.chartEnd=state.selected+visible;else if(state.selected>=state.chartEnd)state.chartEnd=state.selected+1;draw();});
+canvas.addEventListener("keydown",event=>{if(!state.dataset?.bars.length)return;const count=state.dataset.bars.length;if(event.key==="ArrowLeft")state.selected--;else if(event.key==="ArrowRight")state.selected++;else if(event.key==="Home")state.selected=0;else if(event.key==="End")state.selected=count-1;else return;event.preventDefault();state.selected=Math.max(0,Math.min(count-1,state.selected));const visible=visibleCount();if(state.selected<state.chartEnd-visible)state.chartEnd=state.selected+visible;else if(state.selected>=state.chartEnd)state.chartEnd=state.selected+1;draw();});
 new ResizeObserver(draw).observe(canvas.parentElement);
 window.addEventListener("hashchange",activate);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stopStream();});

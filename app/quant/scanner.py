@@ -25,7 +25,50 @@ METRICS = ('price', 'closed_price', 'spread_bps', 'quote_volume_24h', 'return_5m
            'adx', 'plus_di', 'minus_di', 'ema_20', 'ema_50', 'ema_200', 'ema_alignment',
            'ema_50_slope_5_pct', 'volume_ratio', 'atr', 'normalized_atr', 'realized_volatility_20_pct',
            'distance_vwap_pct', 'distance_high_20_pct', 'distance_low_20_pct',
-           'bid_depth_quote', 'ask_depth_quote', 'funding_rate', 'open_interest', 'new_high_20', 'new_low_20')
+           'bid_depth_quote', 'ask_depth_quote', 'funding_rate', 'open_interest', 'new_high_20', 'new_low_20',
+           'volatility_percentile', 'open_interest_change_24h_pct', 'momentum_score', 'trend_score', 'liquidity_score',
+           'volatility_score', 'opportunity_trend_continuation', 'opportunity_mean_reversion')
+# Cross-sectional percentile ranks (0-100) within one scan; each component must be available. Direction: +1 higher ranks higher.
+SCORES = dict(
+    momentum_score=[('return_1h',1),('return_4h',1),('return_24h',1)],
+    trend_score=[('adx',1),('ema_alignment',1),('ema_50_slope_5_pct',1)],
+    liquidity_score=[('quote_volume_24h',1),('min_depth_quote',1),('spread_bps',-1)],
+    volatility_score=[('normalized_atr',1),('realized_volatility_20_pct',1)])
+OPPORTUNITIES = dict(
+    opportunity_trend_continuation=[('momentum_score',1),('trend_score',1),('liquidity_score',1)],
+    opportunity_mean_reversion=[('rsi',-1),('distance_vwap_pct',-1),('liquidity_score',1)])
+
+
+def percentile_ranks(values):
+    """Mid-rank percentile (0-100) of each available value among the available values; None below two values."""
+    present={k:v for k,v in values.items() if v is not None}
+    n=len(present)
+    if n<2:return {k:None for k in values}
+    ordered=sorted(present.values())
+    out={}
+    for k,v in values.items():
+        if v is None:out[k]=None;continue
+        below=sum(x<v for x in ordered);equal=sum(x==v for x in ordered)
+        out[k]=100*(below+(equal-1)/2)/(n-1)
+    return out
+
+
+def add_scores(rows,frame):
+    """Attach cross-sectional scores for one timeframe to rows (dicts with metrics[frame])."""
+    def composite(spec,source):
+        ranks={}
+        for field,sign in spec:
+            ranks[field]=percentile_ranks({i:(None if source(i,field) is None else sign*source(i,field)) for i in range(len(rows))})
+        return {i:(None if any(ranks[f][i] is None for f,_ in spec) else sum(ranks[f][i] for f,_ in spec)/len(spec)) for i in range(len(rows))}
+    def metric(i,field):
+        m=rows[i]['metrics'].get(frame,{})
+        if field=='min_depth_quote':
+            b,a=m.get('bid_depth_quote'),m.get('ask_depth_quote');return None if b is None or a is None else min(b,a)
+        return m.get(field)
+    for name,spec in [*SCORES.items(),*OPPORTUNITIES.items()]:
+        values=composite(spec,metric)
+        for i,row in enumerate(rows):
+            if frame in row['metrics']:row['metrics'][frame][name]=values[i]
 
 
 class Condition(BaseModel):
@@ -79,6 +122,7 @@ class ScanRequest(BaseModel):
     order_notional: Decimal = Field(default=Decimal('1000'), gt=0, le=Decimal('1e9'))
     max_execution_cost_bps: Decimal = Field(default=Decimal('25'), gt=0, le=1000)
     max_quote_age_seconds: int = Field(default=180, ge=5, le=900)
+    benchmark: str = Field(default='BTCUSDT', pattern=r'^[A-Z0-9]{3,30}$')
 
     @model_validator(mode='after')
     def check_limits(self):
@@ -194,21 +238,38 @@ def collect_symbol(request, symbol, as_of, ticker, engine):
             if not cost['covered'] or cost['adverse_bps'] is None or Decimal(cost['adverse_bps']) > request.max_execution_cost_bps:
                 failures.append(f'{side} order size unsupported by depth or execution-cost limit')
     derivatives = snapshot.get('derivatives') or {}
+    oi_change = None
+    if request.product == 'perpetual':
+        try:
+            from app.quant.derivatives import FuturesData
+            hour = 3600000; end = (as_of//hour)*hour
+            series = FuturesData().period_series('/futures/data/openInterestHist', symbol, '1h', end-25*hour, end, 'sumOpenInterestValue')
+            latest_oi = series[-1] if series else None
+            base = next((r for r in series if latest_oi and r['time'] == latest_oi['time']-24*hour), None)
+            if latest_oi and base and latest_oi['value'] and base['value']:
+                oi_change = 100*(latest_oi['value']/base['value']-1)
+        except Exception:
+            oi_change = None
     common = dict(price=price, quote_volume_24h=quote_volume, **returns,
                   spread_bps=finite(book.get('spread_bps')) if book else None,
                   bid_depth_quote=finite(book.get('bid_depth_quote')) if book else None,
                   ask_depth_quote=finite(book.get('ask_depth_quote')) if book else None,
-                  funding_rate=finite(derivatives.get('last_funding_rate')), open_interest=finite(derivatives.get('open_interest')))
+                  funding_rate=finite(derivatives.get('last_funding_rate')), open_interest=finite(derivatives.get('open_interest')),
+                  open_interest_change_24h_pct=oi_change)
     metrics = {}
     for interval in request.timeframes:
         bars = timeframe_data.get(interval, [])
-        latest = features(bars, interval)[-1] if bars else {}
+        series = features(bars, interval) if bars else []
+        latest = series[-1] if series else {}
         row = {key: latest.get(key) for key in METRICS}
         row.update(common)
         averages = [latest.get('ema_'+str(n)) for n in (20,50,200)]
         row['ema_alignment'] = 1 if all(v is not None for v in averages) and averages[0]>averages[1]>averages[2] else -1 if all(v is not None for v in averages) and averages[0]<averages[1]<averages[2] else 0 if all(v is not None for v in averages) else None
         close = float(bars[-1].close) if bars else None
         row['closed_price'] = close
+        history = [r.get('realized_volatility_20_pct') for r in series[:-1] if r.get('realized_volatility_20_pct') is not None]
+        current = latest.get('realized_volatility_20_pct')
+        row['volatility_percentile'] = 100*sum(v <= current for v in history)/len(history) if current is not None and len(history) >= 50 else None
         vwap = latest.get('vwap')
         row['distance_vwap_pct'] = 100*(close/vwap-1) if close and vwap else None
         window = bars[-20:]
@@ -245,7 +306,7 @@ def run_scan(request: ScanRequest):
         symbols, unavailable = ranked[:request.universe_size], []
     engine = service()
     # BTC is a comparison instrument, never implicitly a selected trade.
-    jobs = list(dict.fromkeys([*symbols, 'BTCUSDT'])) if 'BTCUSDT' in tickers else symbols
+    jobs = list(dict.fromkeys([*symbols, request.benchmark])) if request.benchmark in tickers else symbols
     def collect(symbol):
         try:
             return collect_symbol(request, symbol, as_of, tickers[symbol], engine)
@@ -253,7 +314,7 @@ def run_scan(request: ScanRequest):
             return dict(symbol=symbol, product=request.product, metrics={}, datasets={}, mandatory_failures=['Collection failed: '+type(exc).__name__], data_quality='excluded')
     with ThreadPoolExecutor(max_workers=4) as pool:
         observations = {row['symbol']: row for row in pool.map(collect, jobs)}
-    benchmark = observations.get('BTCUSDT')
+    benchmark = observations.get(request.benchmark)
     benchmark_valid = benchmark is not None and all(
         interval in benchmark['datasets']
         and benchmark['datasets'][interval]['quality'].get('missing_count') == 0
@@ -261,12 +322,16 @@ def run_scan(request: ScanRequest):
         for interval in ('1m','1h'))
     matched, excluded = [], unavailable
     for symbol in symbols:
-        row = observations[symbol]
-        for frame, values in row['metrics'].items():
+        for frame, values in observations[symbol]['metrics'].items():
             other = benchmark.get('metrics', {}).get(frame, {}) if benchmark else {}
             for horizon in ('1h','4h','24h'):
                 own, base = values.get('return_'+horizon), other.get('return_'+horizon)
                 values['relative_strength_'+horizon] = own-base if own is not None and base is not None and benchmark_valid else None
+    usable = [observations[s] for s in symbols if not observations[s]['mandatory_failures']]
+    for frame in request.timeframes:
+        add_scores(usable, frame)
+    for symbol in symbols:
+        row = observations[symbol]
         outcome, evidence = evaluate_filter(request.filters, row['metrics'])
         row['filter_evidence'] = evidence
         if not row['mandatory_failures'] and outcome is True:
@@ -279,9 +344,12 @@ def run_scan(request: ScanRequest):
                 universe=dict(method='Explicit current active USDT selection' if request.symbols else 'Current active USDT instruments ranked by rolling quote volume',
                               metadata_observed_at=metadata['observed_at'], eligible_count=len(eligible), requested_symbols=request.symbols or symbols, collected_symbols=symbols,
                               historical_point_in_time=False),
-                config=request.model_dump(mode='json'), config_hash=hashlib.sha256(encoded(request.model_dump(mode='json',exclude={'columns'})).encode()).hexdigest(), rows=matched, excluded=excluded,
+                config=request.model_dump(mode='json'), config_hash=hashlib.sha256(encoded(request.model_dump(mode='json',exclude={'columns'} | ({'benchmark'} if request.benchmark == 'BTCUSDT' else set()))).encode()).hexdigest(), rows=matched, excluded=excluded,
                 source=provider.root, methods=dict(returns='Completed 1m bars for 5m/15m/1h/4h; completed 1h bars for 24h/7D/30D; scan cutoff frozen before collection',
-                relative_strength='Asset percentage return minus BTC percentage return over the same horizon; unavailable benchmark never becomes zero',
+                relative_strength=f'Asset percentage return minus {request.benchmark} percentage return over the same horizon; unavailable benchmark never becomes zero',
+                scores='Momentum, trend, liquidity and volatility scores are mid-rank percentiles (0-100) within this scan among instruments passing mandatory checks: momentum = mean rank of 1h/4h/24h returns; trend = ADX, EMA alignment, EMA-50 slope; liquidity = quote volume, smaller side depth, inverse spread; volatility = normalized ATR and 20-bar realized volatility (higher = more volatile, not better). Opportunity scores average component ranks (trend continuation: momentum, trend, liquidity; mean reversion: inverse RSI, inverse VWAP distance, liquidity). Relative to this sample only; unavailable inputs give no score; not probabilities.',
+                volatility_percentile='Share of this symbol\'s own trailing completed-bar 20-bar realized volatility values (up to 249, minimum 50) at or below the latest value',
+                open_interest_change='Perpetual only: percentage change in Binance sumOpenInterestValue between hourly statistics exactly 24 hours apart; venue-specific',
                 mandatory='Active USDT metadata, complete requested data, quote age, price, quote volume, spread, returned depth and both-side notional/cost checks override filter expressions',
                 logic='Three-valued AND/OR/NOT: unavailable comparisons remain unknown, including NOT of unknown',
                 ranking='Descending completed-bar 24h return; not a probability of profit'),

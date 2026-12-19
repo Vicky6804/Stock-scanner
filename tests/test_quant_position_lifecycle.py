@@ -204,6 +204,17 @@ class PositionSizingTests(unittest.TestCase):
         self.assertEqual(self.size(self.model('volatility_target','10'),annualized_vol_pct='20')['quantity'],'50')
         with self.assertRaises(LedgerError):self.size(self.model('volatility_target','10'))
 
+    def test_atr_risk_sizing(self):
+        model=definition(sizing=PositionSizing(method='atr_risk',value='1',max_quote='100000',atr_multiple='2'),
+            execution=ExecutionSettings(fee_bps_per_side=0,slippage_bps_per_side=0))
+        # 1% of 10000 = 100 risk over 2 x ATR 2.5 = 5 per unit -> 20 units at cap 100.
+        self.assertEqual(self.size(model,atr='2.5')['quantity'],'20')
+        self.assertEqual(self.size(model,atr='1.25')['quantity'],'40')  # half the volatility, twice the size
+        with self.assertRaises(LedgerError):self.size(model)
+        fee=definition(sizing=PositionSizing(method='atr_risk',value='1',max_quote='100000',atr_multiple='2'),
+            execution=ExecutionSettings(fee_bps_per_side=10,slippage_bps_per_side=0))
+        self.assertEqual(self.size(fee,atr='2.5')['quantity'],'19.23')  # 100 / (5 + 2 x 0.1% x 100) x 100 = 1923.08 notional
+
     def test_risk_sizing_includes_both_fees(self):
         result=self.size(self.model('risk_percent','1',fee='10'))
         self.assertEqual(result['quantity'],'45.49')

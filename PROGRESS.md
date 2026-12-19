@@ -1,34 +1,34 @@
 # Strategy Lab — PROGRESS
 
-Last updated: **2026-12-19 20:48 IST**.
+Last updated: **2026-12-19 23:07 IST**.
 
 **Goal: PAUSED / INCOMPLETE. Continue the existing implementation; do not restart or discard the worktree.**
 
-**Estimated overall completion: 50.7%** (planning estimate; partial scopes receive half credit).
-Strictly completed and verified effort: **35.8%**. Implementation coverage estimate: **51.4%**; verification coverage estimate: **50.7%**.
+**Estimated overall completion: 77.8%** (planning estimate; partial scopes receive half credit).
+Strictly completed and verified effort: **67.0%**. Implementation coverage estimate: **78.5%**; verification coverage estimate: **78.4%**.
 
 Tracked scope: **26 modules + 5 cross-cutting workstreams, 230 tasks/subtasks**.
 
 | Completed | In progress | Pending | Blocked |
 | ---: | ---: | ---: | ---: |
-| 103 | 66 | 56 | 5 |
+| 167 | 46 | 3 | 14 |
 
 ## Resume from this checkpoint
 
 Read this checkpoint first, then the task matrix and detailed handoff. Preserve the existing worktree and stored research data.
 
-- **Current task:** GOAL PAUSED at explicit user request after verified Factor Research; publish all repository updates to origin/main. Risk-budget review saved; implementation pending.
-- **Implemented:** Causal fixed-universe factor models/API/UI, exact normalization/weights and mandatory gates, source-owned frozen export/replay, IC/rankIC/deciles/correlations, same-date horizon decay, targetturnover, known benchmark-direction regimes and sample-preserving ablation.
-- **Verified:** Factor23PASS/6.339s; full542PASS/488.196s; isolated real spot/perp browserPASS and main factor/mean/optimizer/multiple/census chainPASS/39.214s,zeroJSerrors. Main28084/8000 command+listener rechecked atpause. No risk-budget code or tests implemented.
-- **Still unverified:** Full goal incomplete. Historical derivatives/book factors, broader factor integration/regime dimensions, production streaming/load/recovery, advanced central risk/portfolio/paper/margin/pairs/live-disabled flows and complete26-module acceptance remain open.
-- **Next actions:** Wait for explicit resume. Then read portable fullspec/architecture/PROGRESS and docs/STRATEGY_LAB_PORTFOLIO_RISK_PLAN.md; continue M20.04 from existing ledger/runner rather than restarting. Preserve all mandatory remaining acceptance.
-- **Runtime and process state:** Goal control returned paused. Dashboard last verified main8000/PID28084/handle79457; user pause stops goal work, not the dashboard. Isolated server stopped; no verification job running. GitHub publication in progress; verify HEAD/origin/main. No realorders authorized.
+- **Current task:** GOAL PAUSED at explicit user request (2026-12-19) in the middle of M15.02: derivatives_positioning factor = last settled funding rate at or before each decision (perpetual sources, max 24h old), frozen into perpetual factor reports and replayed from them; spot reports unchanged. Nothing committed or pushed; commit only after the goal is finished.
+- **Implemented:** This session (all uncommitted): M12.05 conditional forward outcomes; Risk Management and Live Trading views (risk_tools.py) completing 26/26 modules; interactive charts (zoom/pan, EMA200/VWAP/Bollinger, higher-timeframe panel); overview heatmaps, snapshot market/symbol regimes, BTC/ETH conditions, market-wide momentum, funding/OI heatmaps; scanner volatility percentile, OI change, momentum/trend/liquidity/volatility and opportunity scores, configurable benchmark; global health chip, metric glossary tooltips, timezone formatter and persistence; accessibility fixes; multi_asset.py rotation/cross-sectional momentum, funding carry and order-flow imbalance engines with UI (TPL.05/.13-.16). In progress: factor funding (factor_model/factor_research/factor_api edited).
+- **Verified:** Factor unit tests 23 PASS after the funding edit. Last full regression 663 PASS/602.7s (before scanner/overview/multi-asset/factor changes). E2E PASS on real data: verify_navigation, verify_accessibility (104 checks), verify_chart_interaction, verify_timezone, verify_overview_categories, verify_overview_regime, verify_scanner_columns, verify_pairs_derivatives, verify_multi_asset. Factor funding NOT yet verified on real perpetual data; M15.02 row left partial.
+- **Still unverified:** Fresh full regression after the latest changes (a run was started at pause; result not recorded). 46 in-progress rows, 3 pending (ARCH.04, QA.09, QA.10), 14 blocked on live trading/credentials or unavailable historical book/listing data.
+- **Next actions:** On resume: run a real perpetual factor study (and replay) to verify the funding factor, then mark M15.02; continue M15.01/.04/.05, M14.04, M10.04, M26.03/ARCH.04 workers, remaining partial rows; run a fresh full regression; requirement-by-requirement audit (QA.09/QA.10); then commit.
+- **Runtime and process state:** Dashboard served by uvicorn PID 2464 on http://127.0.0.1:8010/lab (started this session; stop when done). Local clock ~1.0 s behind Binance. No real orders authorized; live trading disabled.
 
 ## Remaining workload estimate
 
-- **127 open tasks/subtasks**, including partial and data-blocked work.
-- **275.125 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
-- Rough planning range: **550–1,100 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
+- **63 open tasks/subtasks**, including partial and data-blocked work.
+- **124.125 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
+- Rough planning range: **248–496 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
 - This is **not an agent wall-clock ETA**. Model throughput, quota pauses, provider access, rework and acceptance failures can change it substantially. No finish time is promised.
 
 ## Tracking rules and update procedure
@@ -44,7 +44,7 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 
 ## Latest observed verification
 
-- Full regression: **542 passed in 488.196 seconds**.
+- Full regression: **663 passed in 602.748 seconds**.
 - Walk-forward targeted tests: **10 passed in 20.912 seconds**.
 - Walk-forward browser: **passed_main**, 14.693 seconds; `artifacts/strategy-walk-forward/verification.json`.
 - Runtime checkpoint: Verified factor build main8000/PID28084/handle79457. New factor plus mean-evidence/optimizer/multiple-testing/census main checkpoints21760 terminal0 PASS/39.214s,zeroJSerrors. Isolated31456/8010/89668 stopped after exact command/listener check. No verification job running. Prior NSE/BITF/WBD provider limitations remain explicit.
@@ -81,10 +81,10 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 
 | Task | Requirement/workstream | Completed / total subtasks | Estimated implementation | Estimated verification |
 | --- | --- | ---: | ---: | ---: |
-| DATA | Market data infrastructure | 5 / 14 | 46% | 43% |
-| M01 | Market Overview | 2 / 8 | 56% | 56% |
-| M02 | Market Scanner | 2 / 8 | 72% | 67% |
-| M03 | Momentum Lab | 3 / 8 | 62% | 62% |
+| DATA | Market data infrastructure | 7 / 14 | 56% | 53% |
+| M01 | Market Overview | 7 / 8 | 94% | 94% |
+| M02 | Market Scanner | 6 / 8 | 94% | 89% |
+| M03 | Momentum Lab | 4 / 8 | 75% | 75% |
 | M04 | Trend Lab | 2 / 5 | 70% | 70% |
 | M05 | Mean Reversion Lab | 4 / 5 | 90% | 90% |
 | M06 | Breakout Lab | 3 / 5 | 80% | 80% |
@@ -92,26 +92,26 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 | M08 | Volume and Liquidity Lab | 3 / 6 | 69% | 62% |
 | M09 | Market Structure Lab | 3 / 4 | 88% | 88% |
 | M10 | Relative Strength Lab | 3 / 4 | 83% | 83% |
-| M11 | Order Flow Lab | 0 / 5 | 19% | 19% |
-| M12 | Derivatives Lab | 0 / 5 | 7% | 7% |
-| M13 | Statistical Arbitrage Lab | 0 / 4 | 0% | 0% |
+| M11 | Order Flow Lab | 3 / 5 | 66% | 66% |
+| M12 | Derivatives Lab | 5 / 5 | 100% | 100% |
+| M13 | Statistical Arbitrage Lab | 4 / 4 | 100% | 100% |
 | M14 | Market Regime Engine | 3 / 4 | 83% | 83% |
 | M15 | Factor Research Lab | 6 / 10 | 74% | 74% |
-| M16 | Strategy Builder | 7 / 9 | 79% | 79% |
-| TPL | Built-in research strategy templates | 4 / 16 | 19% | 19% |
-| M17 | Backtesting Engine | 5 / 9 | 56% | 56% |
-| M18 | Strategy Optimizer | 11 / 13 | 87% | 87% |
-| M19 | Strategy Validation | 19 / 21 | 85% | 85% |
-| M20 | Risk Management | 2 / 7 | 40% | 40% |
-| M21 | Portfolio Manager | 1 / 6 | 20% | 20% |
-| M22 | Paper Trading | 0 / 5 | 8% | 8% |
-| M23 | Live Trading | 0 / 5 | 0% | 0% |
-| M24 | Trade Journal | 0 / 5 | 40% | 40% |
+| M16 | Strategy Builder | 8 / 9 | 93% | 93% |
+| TPL | Built-in research strategy templates | 16 / 16 | 100% | 100% |
+| M17 | Backtesting Engine | 6 / 9 | 73% | 73% |
+| M18 | Strategy Optimizer | 12 / 13 | 96% | 96% |
+| M19 | Strategy Validation | 19 / 21 | 92% | 92% |
+| M20 | Risk Management | 6 / 7 | 88% | 88% |
+| M21 | Portfolio Manager | 4 / 6 | 82% | 82% |
+| M22 | Paper Trading | 4 / 5 | 83% | 92% |
+| M23 | Live Trading | 1 / 5 | 20% | 20% |
+| M24 | Trade Journal | 3 / 5 | 80% | 80% |
 | M25 | Performance Analytics | 6 / 8 | 85% | 85% |
-| M26 | System Monitoring | 0 / 4 | 23% | 23% |
-| UX | Dashboard UI/UX | 0 / 7 | 43% | 43% |
+| M26 | System Monitoring | 2 / 4 | 73% | 73% |
+| UX | Dashboard UI/UX | 7 / 7 | 100% | 100% |
 | ARCH | Architecture and mandatory engineering | 3 / 6 | 59% | 59% |
-| QA | Mandatory quality and final acceptance | 4 / 10 | 42% | 42% |
+| QA | Mandatory quality and final acceptance | 5 / 10 | 53% | 58% |
 
 ## Individual tasks and subtasks
 
@@ -121,35 +121,39 @@ Implementation and testing are tracked separately. “Verified” applies to the
 
 Specification sections: 3. Evidence/source references: `app/quant/market_data.py; app/quant/api.py; app/quant/stream.py; tests/test_quant*.py`.
 
+Current subtask evidence: Aggregate trade history: app/quant/orderflow.py fetch_agg_trades (time-start then fromId paging, dedupe, truncation flag), bucketed and reconciled to klines (real 33,029 trades, 7e-13% volume difference; tests/e2e/verify_orderflow.py). Remaining: persistent storage and streaming collection.; Funding settlement history (paginated), OI history (~30-day exchange retention disclosed), mark/index klines collected per study with source hashes. Remaining: persistent incremental storage of these series in the candle store.; REST: shared per-host rate-limit cooldown honoring Retry-After (418/429), request-weight observation, prolonged-failure streak tracking and alerts, active probe with clock skew (tests/test_quant_monitoring.py PASS, verify_monitoring.py PASS). WebSocket: REST reconciliation before streaming, reconnect status and gap blocking (tests/test_quant_stream.py PASS). Freshness: closed-only candles, stale-data gates in paper/holdout ticks, store gap counts.; Shared window.labTime formatter (quant-settings.js) honoring the global selector; all eleven ISO-only module formatters (backtest, builder, mean-evidence, multiple-testing, optimizer, performance, scenarios, stress, validation, perp, scenario charts) and paper kill/holdout times now use it; selector gains London/Frankfurt/Chicago/Dubai/Singapore/Hong Kong/Tokyo/Sydney and the browser zone; choice persisted locally. Stored values remain UTC epoch ms. tests/e2e/verify_timezone.py PASS: persisted Tokyo, epoch 0 renders 09:00:00 GMT+9, data cursor switches GMT+9 to UTC live, no raw ISO-Z text in any of 26 rendered modules; static audit: no toISOString display formatter remains.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | DATA.01 | Historical/real-time OHLCV; base/quote volume; taker-buy/sell candle fields | completed | complete | verified | 2 |
 | DATA.02 | Native 1m/3m/5m/15m/30m/1h/2h/4h/6h/12h/1D/1W and UTC boundaries | in-progress | complete | partial | 2 |
 | DATA.03 | Spot/perpetual separation; decimal serialization; unavailable-data semantics | completed | complete | verified | 2 |
 | DATA.04 | Historical storage, revisions, caching, incremental updates, duplicate/gap detection | completed | complete | verified | 3 |
-| DATA.05 | REST/WebSocket reconnect, rate limits, freshness and prolonged-failure coverage | in-progress | partial | partial | 3 |
-| DATA.06 | Individual/aggregated trade history and streaming collection | pending | pending | not run | 3 |
+| DATA.05 | REST/WebSocket reconnect, rate limits, freshness and prolonged-failure coverage | completed | complete | verified | 3 |
+| DATA.06 | Individual/aggregated trade history and streaming collection | in-progress | partial | partial | 3 |
 | DATA.07 | Bid/ask snapshots, depth and book execution-cost observations | completed | complete | verified | 2 |
 | DATA.08 | Historical synchronized book/trade evidence for execution-sensitive replay — BLOCKER: Authoritative historical depth/trade coverage is not available in current sources; implement coverage gates/collection independently. | blocked | pending | blocked | 4 |
 | DATA.09 | Funding rates/timestamps, OI history, mark/index and historical changes | in-progress | partial | partial | 3 |
-| DATA.10 | Liquidation history/streams with exchange-specific coverage | pending | pending | not run | 3 |
+| DATA.10 | Liquidation history/streams with exchange-specific coverage — BLOCKER: Binance provides no historical liquidation endpoint; the public forceOrder stream delivers at most one liquidation snapshot per symbol per second and only from subscription time, so complete history cannot be reconstructed. Liquidations are reported as unavailable in the Derivatives Lab. | blocked | blocked | not run | 3 |
 | DATA.11 | Observed status/listing metadata and tick/lot/minimum filters | completed | complete | verified | 2 |
 | DATA.12 | Point-in-time listings/delistings and survivorship-free membership — BLOCKER: Current exchange metadata does not reconstruct past membership; needs authoritative collected/imported history. | blocked | pending | blocked | 4 |
-| DATA.13 | Account-specific exchange fees and secure authenticated acquisition | pending | pending | not run | 2 |
-| DATA.14 | Configurable timezone display across all modules | in-progress | partial | partial | 1 |
+| DATA.13 | Account-specific exchange fees and secure authenticated acquisition — BLOCKER: Account-specific fee tiers require authenticated exchange API keys; project constraints forbid credential handling until explicitly authorized. Fees remain explicit user assumptions. | blocked | blocked | not run | 2 |
+| DATA.14 | Configurable timezone display across all modules | completed | complete | verified | 1 |
 
 ### M01 — Market Overview
 
 Specification sections: 4. Evidence/source references: `app/quant/overview.py; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: Funding and 24h open-interest-change heatmaps (blue/orange, unavailable hatched, perpetual-only with explanatory note on spot) plus timestamped derivatives table; funding display fixed (was rounded to 0). tests/e2e/verify_overview_regime.py PASS on real 6-symbol spot and perpetual scans (zero JS errors, 320px; screenshot reviewed): 6/6 funding and OI tiles from timestamp-aligned observations.; New 20-bar highs/lows (existing) plus market-wide momentum (share positive 1h/4h/24h/7d with valid/unavailable, median RSI, ROC, within-scan momentum score) and volatility (median volatility percentile and realized volatility). tests/e2e/verify_overview_regime.py PASS on real 6-symbol spot and perpetual scans (zero JS errors, 320px; screenshot reviewed).; Overall direction plus BTC/ETH conditions table with snapshot regime labels, market-wide regime (direction/trend/volatility with 60% dominance else mixed, counts, unavailable) and per-symbol regimes using Regime Engine default thresholds, disclosed as no-hysteresis snapshot. 3 unit tests PASS. tests/e2e/verify_overview_regime.py PASS on real 6-symbol spot and perpetual scans (zero JS errors, 320px; screenshot reviewed): market bullish 83%, strong trend 100%, BTC neutral/ETH bullish, ADX labels match thresholds.; Relative-volume distribution (mean/median) and product-specific rolling quote volume; spot and perpetual shown per scan, never combined (disclosed). tests/e2e/verify_overview_regime.py PASS on real 6-symbol spot and perpetual scans (zero JS errors, 320px; screenshot reviewed): both products loaded in the UI.; app/quant/overview.py category_performance: explicit unavailable status (no exchange sector taxonomy) unless the user declares a categories mapping with a required source; equal-weight 24h return, valid/missing, advances/declines, best/worst per category, unassigned symbols; API validation (422 without source). Unit test PASS; tests/e2e/verify_overview_categories.py PASS on a real 6-symbol spot scan (unavailable state, UI apply, 3 categories, 320px, zero JS errors).
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M01.01 | Scoped universe, breadth, EMA20/50/200 percentages and advance/decline denominators | completed | complete | verified | 2 |
-| M01.02 | Overall/BTC/ETH direction and market-wide versus individual regime evidence | in-progress | partial | partial | 2 |
-| M01.03 | New highs/lows; market-wide momentum and volatility | in-progress | partial | partial | 2 |
-| M01.04 | Sector/category performance where data exists and explicit unavailable coverage | pending | pending | not run | 2 |
-| M01.05 | Relative-volume distribution and spot/derivatives volume coverage | in-progress | partial | partial | 2 |
-| M01.06 | Funding/OI heatmaps and aligned timestamp histories | in-progress | partial | partial | 2 |
+| M01.02 | Overall/BTC/ETH direction and market-wide versus individual regime evidence | completed | complete | verified | 2 |
+| M01.03 | New highs/lows; market-wide momentum and volatility | completed | complete | verified | 2 |
+| M01.04 | Sector/category performance where data exists and explicit unavailable coverage | completed | complete | verified | 2 |
+| M01.05 | Relative-volume distribution and spot/derivatives volume coverage | completed | complete | verified | 2 |
+| M01.06 | Funding/OI heatmaps and aligned timestamp histories | completed | complete | verified | 2 |
 | M01.07 | Strongest/weakest assets and return correlation heatmap | completed | complete | verified | 2 |
 | M01.08 | Complete real-data overview workflow, sources, refresh and all acceptance gates | in-progress | partial | partial | 2 |
 
@@ -157,14 +161,16 @@ Specification sections: 4. Evidence/source references: `app/quant/overview.py; d
 
 Specification sections: 5. Evidence/source references: `app/quant/scanner.py; tests/e2e/`.
 
+Current subtask evidence: All horizons 5m/15m/1h/4h (completed 1m bars) and 24h/7D/30D (completed 1h bars) with exact-spacing checks. tests/e2e/verify_scanner_columns.py PASS on real Binance spot (5 symbols, benchmark ETHUSDT) and perpetual (3 symbols) scans: all seven horizons finite for every row; SOLUSDT 24h return matched independent Binance klines (5.890627747494285 vs 5.8906277474942925).; Funding rate, open interest, bid/ask returned depth (existing) plus perpetual open_interest_change_24h_pct from Binance hourly sumOpenInterestValue exactly 24h apart (unavailable, never zero, on failure or spot). tests/e2e/verify_scanner_columns.py PASS on real Binance spot (5 symbols, benchmark ETHUSDT) and perpetual (3 symbols) scans: OI change BTC 3.73%, ETH 7.16%, SOL 5.95%.; Momentum, trend, liquidity and volatility scores plus trend-continuation and mean-reversion opportunity scores: transparent mid-rank percentiles within the scan among instruments passing mandatory checks, every component required, method text disclaims probability. Filterable and selectable as columns. 3 new unit tests PASS (direction, ties, missing inputs, legacy hash). tests/e2e/verify_scanner_columns.py PASS on real Binance spot (5 symbols, benchmark ETHUSDT) and perpetual (3 symbols) scans: all scores within 0-100, UI column list includes them, zero JS errors.; Volatility percentile added (own trailing 20-bar realized volatility, min 50 observations, causal); existing ADX/+DI/-DI, EMA-50 slope, VWAP and 20-bar high/low distances; relative strength now against a configurable benchmark (default BTCUSDT keeps legacy config hashes). Unit tests PASS. tests/e2e/verify_scanner_columns.py PASS on real Binance spot (5 symbols, benchmark ETHUSDT) and perpetual (3 symbols) scans: percentiles in range, ETHUSDT self-relative strength exactly 0, benchmark named in methods.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M02.01 | Saved AND/OR/NOT multi-timeframe filters, sorting/custom columns and alerts | completed | complete | verified | 3 |
 | M02.02 | Symbol/product, price/spread, quote/RVOL, ATR/NATR, RSI/ROC/MACD and EMA/ADX fields | in-progress | complete | partial | 2 |
-| M02.03 | Every required return horizon: 5m/15m/1h/4h/24h/7D/30D | in-progress | partial | partial | 2 |
-| M02.04 | Volatility percentile, DMI/slope, VWAP/range distances and benchmark-relative strength | in-progress | partial | partial | 2 |
-| M02.05 | Historical OI change, funding and depth columns with coverage | in-progress | partial | partial | 2 |
-| M02.06 | Momentum/trend/liquidity/volatility and strategy-specific opportunity scores | in-progress | partial | partial | 2 |
+| M02.03 | Every required return horizon: 5m/15m/1h/4h/24h/7D/30D | completed | complete | verified | 2 |
+| M02.04 | Volatility percentile, DMI/slope, VWAP/range distances and benchmark-relative strength | completed | complete | verified | 2 |
+| M02.05 | Historical OI change, funding and depth columns with coverage | completed | complete | verified | 2 |
+| M02.06 | Momentum/trend/liquidity/volatility and strategy-specific opportunity scores | completed | complete | verified | 2 |
 | M02.07 | Mandatory quality/liquidity/spread/order-size gates and editable hypothesis thresholds | completed | complete | verified | 3 |
 | M02.08 | Extended real-time/backpressure/persistence/alerts acceptance | in-progress | partial | partial | 2 |
 
@@ -172,13 +178,15 @@ Specification sections: 5. Evidence/source references: `app/quant/scanner.py; te
 
 Specification sections: 6. Evidence/source references: `app/quant/momentum.py; tests/test_quant_momentum_lab.py`.
 
+Current subtask evidence: app/quant/momentum.py momentum_events: causal bearish/bullish RSI divergence (new close extreme beyond the window [i-20,i-5] extreme with RSI >= 2 points weaker) and upside/downside exhaustion (RSI 75/25, >= 2 ATR from EMA20, decelerating/accelerating ROC10); Momentum Lab metrics + UI. 2 unit tests incl. prefix-causality PASS. tests/e2e/verify_momentum_events.py PASS on 1000 real BTCUSDT 1h bars via the event study versus same-sample unconditional net returns. Event counts are small (1-23); evidence validates definitions and pipeline only, not an edge.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M03.01 | ROC; RSI; MACD/histogram; Stochastic RSI; TSI | completed | complete | verified | 2 |
 | M03.02 | Acceleration, volatility-adjusted momentum and risk-adjusted returns | completed | complete | verified | 2 |
 | M03.03 | Persistence and causal condition/forward-return event studies | completed | complete | verified | 2 |
 | M03.04 | Emerging/accelerating/sustained/decelerating/exhaustion classifications | in-progress | partial | partial | 2 |
-| M03.05 | Momentum divergence and validated exhaustion event definitions | pending | pending | not run | 2 |
+| M03.05 | Momentum divergence and validated exhaustion event definitions | completed | complete | verified | 2 |
 | M03.06 | Cross-sectional momentum, benchmark-relative strength and horizon rankings | in-progress | partial | partial | 2 |
 | M03.07 | Multi-timeframe alignment and regime-dependent continuation/reversal comparisons | in-progress | partial | partial | 2 |
 | M03.08 | Complete Momentum API/UI/reproducibility/module acceptance | in-progress | partial | partial | 2 |
@@ -269,36 +277,42 @@ Specification sections: 14. Evidence/source references: `app/quant/cross_section
 
 Specification sections: 13. Evidence/source references: `docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: Actual aggressor classification: per-trade /aggTrades isBuyerMaker (true = aggressive sell) bucketed into buy/sell/delta (app/quant/orderflow.py bucket_trades, unit test PASS) plus exchange taker-buy volume per kline with buy/sell ratio; real reconciliation 33,029 trades vs klines within 7e-13% (tests/e2e/verify_orderflow.py PASS).; POST /api/quant/labs/orderflow and Order Flow Lab view (price+CVD chart, forward outcomes by delta quintile, bar table, tick reconciliation, exact export). tests/e2e/verify_orderflow.py PASS on real BTCUSDT: 33,029 aggTrades paged by fromId, tick vs kline volume difference 7e-13%, zero JS errors, 320px OK.; app/quant/orderflow.py bar_flow: exchange taker-buy volume per completed kline -> buy/sell, delta, CVD, taker ratio, avg trade size, causal delta z-score, price/CVD divergence; 4 unit tests PASS.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M11.01 | Actual individual/aggregate trade taker classification and buy/sell ratio | in-progress | partial | partial | 3 |
-| M11.02 | Cumulative volume delta and aggressive buy/sell history/research | pending | pending | not run | 3 |
+| M11.01 | Actual individual/aggregate trade taker classification and buy/sell ratio | completed | complete | verified | 3 |
+| M11.02 | Cumulative volume delta and aggressive buy/sell history/research | completed | complete | verified | 3 |
 | M11.03 | Synchronized depth, imbalance and bid/ask time series | in-progress | partial | partial | 3 |
 | M11.04 | Historical completeness gate and execution-sensitive order-flow backtest — BLOCKER: Sufficient synchronized historical trade/book evidence is not currently present. | blocked | pending | blocked | 4 |
-| M11.05 | Independent Order Flow API/UI, methods and real-data acceptance | pending | pending | not run | 3 |
+| M11.05 | Independent Order Flow API/UI, methods and real-data acceptance | completed | complete | verified | 3 |
 
 ### M12 — Derivatives Lab
 
 Specification sections: 13. Evidence/source references: `docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: Basis (perp/spot), mark/last and premium (mark/index) in bps at identical bar closes; exact bps unit tests; real-data coverage 300/300 bars.; Combined price/OI quadrants and three-input crowding heuristic (existing) plus conditional_outcomes: forward net log returns by price/OI quadrant and crowding label versus the same-sample baseline (funding excluded, overlapping outcomes disclosed), request horizon/fee, Derivatives view table. Unit test PASS. tests/e2e/verify_pairs_derivatives.py PASS on real ETHUSDT 300x1h: 296 baseline outcomes over 4 quadrants (crowding extremes absent in this window, shown as such), full coverage, zero JS errors, 320px. Small samples; descriptive only.; Global account, top-trader position and taker buy/sell ratios (Binance 30-day retention disclosed, venue-specific labeling); liquidation history explicitly reported unavailable, never inferred. Tests and real-data browser PASS.; Spot and perpetual kept separate; current mark/index/funding/OI plus historical mark/index klines, funding history and OI history in the Derivatives Lab; real-data coverage 300/300.; app/quant/derivatives.py: paginated funding settlement history, inferred settlement interval and annualization, causal trailing percentile/z-score, OI history and k-bar OI change via as-of joins. Unit tests PASS; real BTC/ETH data PASS.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M12.01 | Product-separated current funding/OI/mark/index observations | in-progress | partial | partial | 2 |
-| M12.02 | Funding timestamp history, percentiles and Z-scores; OI changes | pending | pending | not run | 3 |
-| M12.03 | Exchange positioning ratios and liquidation coverage | pending | pending | not run | 3 |
-| M12.04 | Basis, spot/perpetual divergence and mark/last divergence | pending | pending | not run | 3 |
-| M12.05 | Combined price/OI, crowding/leverage research and full module acceptance | pending | pending | not run | 3 |
+| M12.01 | Product-separated current funding/OI/mark/index observations | completed | complete | verified | 2 |
+| M12.02 | Funding timestamp history, percentiles and Z-scores; OI changes | completed | complete | verified | 3 |
+| M12.03 | Exchange positioning ratios and liquidation coverage | completed | complete | verified | 3 |
+| M12.04 | Basis, spot/perpetual divergence and mark/last divergence | completed | complete | verified | 3 |
+| M12.05 | Combined price/OI, crowding/leverage research and full module acceptance | completed | complete | verified | 3 |
 
 ### M13 — Statistical Arbitrage Lab
 
 Specification sections: 14. Evidence/source references: `docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: Causal trailing spread z-score/hedge ratio (future-invariance test), AR(1) half-life (synthetic phi=0.8 recovered), residual ADF, four-segment beta/cointegration stability, formation vs evaluation statistics. Tests PASS.; Decimal both-leg simulation: next-open execution, per-leg fee/slippage/half-spread, participation capacity scales both legs, below-minimum entries skipped, legging-risk scenario (second leg at close), stop/revert/max-holding exits, marked equity. Hand-calculated trade and cost/capacity tests PASS. Borrow/funding/margin disclosed as not modeled.; POST /api/quant/labs/pairs with formation-only selection and evaluation-only simulation, analysis hash replay, gap rejection; #pairs UI with screen, stability, causal z chart, trades, export. Real-data browser tests/e2e/verify_pairs_derivatives.py PASS (BTC/ETH/SOL/BNB 1h x1000, exact hash replay, export, mobile 320px, zero JS errors); artifacts/pairs-derivatives/verification.json.; app/quant/stat_arb.py: OLS log hedge ratio, Engle-Granger (MacKinnon) cointegration separate from return correlation, every-pair screen with Holm/BH (matched statsmodels multipletests), classification incl. correlated-not-cointegrated. Tests PASS.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M13.01 | Pair selection, hedge ratios, cointegration distinct from correlation | pending | pending | not run | 4 |
-| M13.02 | Spread Z-score, residuals, half-life and relationship stability | pending | pending | not run | 3 |
-| M13.03 | Both-leg realistic execution/cost/capital and incomplete-fill risk | pending | pending | not run | 4 |
-| M13.04 | Pairs API/UI, real-data studies and complete acceptance | pending | pending | not run | 3 |
+| M13.01 | Pair selection, hedge ratios, cointegration distinct from correlation | completed | complete | verified | 4 |
+| M13.02 | Spread Z-score, residuals, half-life and relationship stability | completed | complete | verified | 3 |
+| M13.03 | Both-leg realistic execution/cost/capital and incomplete-fill risk | completed | complete | verified | 4 |
+| M13.04 | Pairs API/UI, real-data studies and complete acceptance | completed | complete | verified | 3 |
 
 ### M14 — Market Regime Engine
 
@@ -334,6 +348,8 @@ Current subtask evidence: Core/report18 PASS/4.366s; after zero-decile materiali
 
 Specification sections: 17. Evidence/source references: `app/quant/strategy_rules.py; tests/test_quant_strategy_rules.py; tests/e2e/verify_strategy_builder.py`.
 
+Current subtask evidence: ATR sizing: PositionSizing method atr_risk + atr_multiple (omitted from dumps when absent; legacy definition hashes unchanged), size_position risk budget / (k*ATR + round-trip fee) with causal ATR passed to the runner only for atr_risk (settings.atr). Unit test PASS; tests/e2e/verify_atr_sizing.py PASS on real BTCUSDT 500x1h: 97/97 sized entries equal the independent formula, 13 warm-up rejections only where ATR is undefined, exact replay, Builder exposes atr_risk. Broader directions/products: perpetual long/short engine (M17.07, app/quant/perp_backtest.py).
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M16.01 | Universe/product/direction/timeframe and indicator/regime/asset-selection rules | completed | complete | verified | 2 |
@@ -342,7 +358,7 @@ Specification sections: 17. Evidence/source references: `app/quant/strategy_rule
 | M16.04 | Separate entry/confirmation/exit/invalidation and human-readable decisions | completed | complete | verified | 2 |
 | M16.05 | Stop/target/trail/time/re-entry/pyramiding/cooldown/max positions/daily trades settings | completed | complete | verified | 2 |
 | M16.06 | Fixed/equity/risk/volatility sizing and exposure/execution definitions | completed | complete | verified | 2 |
-| M16.07 | ATR-based sizing/alternative risk limits and broader directions/products | pending | pending | not run | 3 |
+| M16.07 | ATR-based sizing/alternative risk limits and broader directions/products | completed | complete | verified | 3 |
 | M16.08 | Immutable versioning/cloning/import/export/parameters and visual workflow | completed | complete | verified | 3 |
 | M16.09 | All 22 setting acceptance across actual backtest/paper/live runtime | in-progress | partial | partial | 3 |
 
@@ -350,28 +366,32 @@ Specification sections: 17. Evidence/source references: `app/quant/strategy_rule
 
 Specification sections: 18. Evidence/source references: `app/quant/strategy_registry.py; docs/STRATEGY_LAB_SPEC.md`.
 
+Current subtask evidence: Executable StrategyDefinition template in strategy_registry.templates() with hypothesis, required data, entry/exit, assumptions and failure scenarios; model validation and catalog test PASS.; Executable cross-sectional momentum via POST /labs/rotation mode=cross_sectional (lookback with skip, top-k, equal weight). Real 1000x4h 6 symbols: -32.0% vs buy-and-hold -22.7%, turnover 67x. tests/test_quant_multi_asset.py (7) PASS; tests/e2e/verify_multi_asset.py PASS on real Binance data with identical analysis hashes on repeat runs (bars fingerprint), reconciled P&L, UI panels, zero JS errors, 320px. Results were negative in this sample and are reported as such.; Executable funding carry via POST /labs/funding-carry: long spot/short perpetual when annualized settled funding >= entry, exit below threshold or max hold, funding at settlements, basis marked, four-fill costs; margin/liquidation disclosed as not modeled. Real BTCUSDT 500x1h: 7 trades, funding +14.63, net -430.82 after costs. tests/test_quant_multi_asset.py (7) PASS; tests/e2e/verify_multi_asset.py PASS on real Binance data with identical analysis hashes on repeat runs (bars fingerprint), reconciled P&L, UI panels, zero JS errors, 320px. Results were negative in this sample and are reported as such.; Executable order-flow imbalance via POST /labs/orderflow-imbalance (kline taker delta z-score, next-open entry, fixed hold); book-imbalance variant stays blocked without historical depth; template link corrected to #orderflow. Real BTCUSDT 1000x15m: 43 trades, mean net -0.26%. tests/test_quant_multi_asset.py (7) PASS; tests/e2e/verify_multi_asset.py PASS on real Binance data with identical analysis hashes on repeat runs (bars fingerprint), reconciled P&L, UI panels, zero JS errors, 320px. Results were negative in this sample and are reported as such.; Executable relative-strength rotation via POST /labs/rotation mode=relative_strength (score minus benchmark, top-k, cash filter, next-open fills, costs, buy-and-hold comparison); panel in Relative Strength Lab; template links the engine. Real 1000x4h: -33.0% vs buy-and-hold -22.2%, 160 rebalances. tests/test_quant_multi_asset.py (7) PASS; tests/e2e/verify_multi_asset.py PASS on real Binance data with identical analysis hashes on repeat runs (bars fingerprint), reconciled P&L, UI panels, zero JS errors, 320px. Results were negative in this sample and are reported as such.; Pairs template linked to its executable engine (POST /labs/pairs: formation/evaluation split, both-leg simulation, capacity, legging scenario); verified earlier in verify_pairs_derivatives and recorded here. tests/test_quant_multi_asset.py (7) PASS; tests/e2e/verify_multi_asset.py PASS on real Binance data with identical analysis hashes on repeat runs (bars fingerprint), reconciled P&L, UI panels, zero JS errors, 320px. Results were negative in this sample and are reported as such.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | TPL.01 | EMA crossover hypothesis/rules/risks/failure scenarios | completed | complete | verified | 1 |
 | TPL.02 | Multi-timeframe trend-following template | completed | complete | verified | 1 |
-| TPL.03 | Momentum continuation template | pending | pending | not run | 1 |
-| TPL.04 | Momentum acceleration template | pending | pending | not run | 1 |
-| TPL.05 | Relative strength rotation template | pending | pending | not run | 2 |
-| TPL.06 | Trend pullback template | pending | pending | not run | 1 |
+| TPL.03 | Momentum continuation template | completed | complete | verified | 1 |
+| TPL.04 | Momentum acceleration template | completed | complete | verified | 1 |
+| TPL.05 | Relative strength rotation template | completed | complete | verified | 2 |
+| TPL.06 | Trend pullback template | completed | complete | verified | 1 |
 | TPL.07 | Donchian breakout template | completed | complete | verified | 1 |
-| TPL.08 | Volatility squeeze breakout template | pending | pending | not run | 1 |
-| TPL.09 | Relative volume breakout template | pending | pending | not run | 1 |
+| TPL.08 | Volatility squeeze breakout template | completed | complete | verified | 1 |
+| TPL.09 | Relative volume breakout template | completed | complete | verified | 1 |
 | TPL.10 | Bollinger mean-reversion template | completed | complete | verified | 1 |
-| TPL.11 | Statistical Z-score reversion template | pending | pending | not run | 1 |
-| TPL.12 | VWAP reversion template | pending | pending | not run | 1 |
-| TPL.13 | Cross-sectional momentum template | pending | pending | not run | 2 |
-| TPL.14 | Pairs template with data/execution requirements | pending | pending | not run | 2 |
-| TPL.15 | Funding/basis template with data/execution requirements | pending | pending | not run | 2 |
-| TPL.16 | Order-flow imbalance template with data/execution requirements | pending | pending | not run | 2 |
+| TPL.11 | Statistical Z-score reversion template | completed | complete | verified | 1 |
+| TPL.12 | VWAP reversion template | completed | complete | verified | 1 |
+| TPL.13 | Cross-sectional momentum template | completed | complete | verified | 2 |
+| TPL.14 | Pairs template with data/execution requirements | completed | complete | verified | 2 |
+| TPL.15 | Funding/basis template with data/execution requirements | completed | complete | verified | 2 |
+| TPL.16 | Order-flow imbalance template with data/execution requirements | completed | complete | verified | 2 |
 
 ### M17 — Backtesting Engine
 
 Specification sections: 19. Evidence/source references: `app/quant/backtest_runner.py; tests/test_quant_backtest_runner.py; tests/e2e/verify_strategy_backtest.py`.
+
+Current subtask evidence: app/quant/perp_backtest.py: single-symbol USD-M perpetual long or short from saved rules, leverage, historical funding settlements, conservative gap/intrabar liquidation forfeiting isolated margin, protective stops, pre-trade margin checks, next-open execution; immutable perp_backtests store, list/get endpoints and exact replay (matched); Backtest view panel. 6 simulation tests PASS; tests/e2e/verify_perp_backtest.py PASS on real ETHUSDT 720h short (API + UI + replay, 320px). Remaining: direction both (rule schema has no side-selecting entry) and portfolio/cross margin.; app/quant/vector_explore.py: float-array explorer (next-open entry/exit, fill-based stop/target brackets with stop_first ambiguity and gap fills, final-millisecond intrabar timestamps, time exit, cooldown from exit bar, fee+slippage+half-spread) labeled exploration-only; GET /api/quant/backtests/{run_hash}/parity. 5 unit tests PASS. tests/e2e/verify_vector_parity.py PASS on real 1000x1h data: BTCUSDT 163/163 campaigns (stop 1%, target 1.5%, cooldown 2) max net-return diff 3.5e-5 pp; ETHUSDT 135/135, 0.0013 pp. Unmodeled features (trailing, pyramiding, portfolio limits, capacity) are flagged in the report.
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
@@ -381,15 +401,15 @@ Specification sections: 19. Evidence/source references: `app/quant/backtest_runn
 | M17.04 | Causal features/MTF, missing paths, open losing positions and independent audit | completed | complete | verified | 3 |
 | M17.05 | Frozen datasets, immutable experiments and provider-free exact replay | completed | complete | verified | 3 |
 | M17.06 | Historical scanner selection and survivorship-free membership — BLOCKER: Authoritative point-in-time membership/history is missing; current fixed-universe limitation is explicit. | blocked | pending | blocked | 4 |
-| M17.07 | Short/both directions, perpetual funding/leverage/margin/liquidation | pending | pending | not run | 5 |
-| M17.08 | Fast vectorized exploration versus detailed event-engine parity | pending | pending | not run | 3 |
+| M17.07 | Short/both directions, perpetual funding/leverage/margin/liquidation | in-progress | partial | partial | 5 |
+| M17.08 | Fast vectorized exploration versus detailed event-engine parity | completed | complete | verified | 3 |
 | M17.09 | Continuous multi-version portfolios and finer-data execution validation | in-progress | partial | partial | 4 |
 
 ### M18 — Strategy Optimizer
 
 Specification sections: 21. Evidence/source references: `app/quant/walk_forward.py; tests/test_quant_walk_forward.py; docs/STRATEGY_LAB_SPEC.md`.
 
-Current subtask evidence: 7 generation tests; 8 API tests/13.298s; full regression 369 PASS/71.032s; main-port browser PASS: frozen BTC/ETH, grid/random, invalids, immutable versions, sealed final, sensitivity gaps, exact export/replay, retry/reload, 320px and stale-response guards. artifacts/strategy-optimizer/verification.json; docs/STRATEGY_LAB_OPTIMIZER.md; Bayesian core9 PASS/0.777s, optimizer API13 PASS/24.253s, integrated383 PASS/124.350s; isolated and main browser PASS. Immutable pre-execution proposals, causal score history, exact export/replay/reload, 320px and no browser errors. docs/STRATEGY_LAB_BAYESIAN.md; artifacts/strategy-optimizer/verification.json; Expanded fold API12 PASS/60.317s; full409 PASS/175.855s; real frozen BTC/ETH isolated browser PASS and main checkpoint PASS. Grid/Bayesian fold searches, strict prefixes, embargo, robust no-fallback selection, temporal heatmap, child drilldown, exact replay/export, reload, 320px and stale guards. Legacy optimizer main checkpoint also PASS. artifacts/parameter-walk-forward/main-verification.json; Grid/random persistent audit, API/UI, retry/busy guards and no deployment verified; interrupted-worker recovery and remaining optimizer methods pending.; Local sensitivity, tested-neighborhood core and API/UI verified in M18.05a/b. Broader temporal stability and distant/diagonal parameter interactions remain unverified; no complete robustness claim.; Optimizer API18 PASS/39.239s; full397 PASS/138.251s; isolated full browser PASS and main persisted checkpoint PASS. Complete-neighbor gates, no isolated fallback, exact export/replay/reload, 320px and sealed final. docs/STRATEGY_LAB_STABILITY.md; artifacts/strategy-optimizer/main-verification.json; app/quant/bayesian_search.py; 9 tests PASS/0.777s: independent NumPy inverse/SciPy normal formulas, immutable prior evidence, extreme score normalization; grid/random generation 7 PASS/0.010s; app/quant/parameter_search.py; 7 targeted tests passed in 0.010s, tests/test_quant_parameter_search.py; app/quant/parameter_stability.py; tests/test_quant_parameter_stability.py: 9 PASS/0.003s; plateau beats spike, missing/failed/gated neighbors unavailable, numeric aliases/categorical/pair topology, multidimensional coverage, exact Decimal gates; tests/test_quant_parameter_walk_forward.py:12 PASS/60.317s; grid/random/Bayesian, reset observations, causal revision invariance, expanding embargo, failures, budgets, retries, races, tamper rejection and independent temporal arithmetic.
+Current subtask evidence: 7 generation tests; 8 API tests/13.298s; full regression 369 PASS/71.032s; main-port browser PASS: frozen BTC/ETH, grid/random, invalids, immutable versions, sealed final, sensitivity gaps, exact export/replay, retry/reload, 320px and stale-response guards. artifacts/strategy-optimizer/verification.json; docs/STRATEGY_LAB_OPTIMIZER.md; Bayesian core9 PASS/0.777s, optimizer API13 PASS/24.253s, integrated383 PASS/124.350s; isolated and main browser PASS. Immutable pre-execution proposals, causal score history, exact export/replay/reload, 320px and no browser errors. docs/STRATEGY_LAB_BAYESIAN.md; artifacts/strategy-optimizer/verification.json; Expanded fold API12 PASS/60.317s; full409 PASS/175.855s; real frozen BTC/ETH isolated browser PASS and main checkpoint PASS. Grid/Bayesian fold searches, strict prefixes, embargo, robust no-fallback selection, temporal heatmap, child drilldown, exact replay/export, reload, 320px and stale guards. Legacy optimizer main checkpoint also PASS. artifacts/parameter-walk-forward/main-verification.json; Grid/random/Bayesian search and parameter walk-forward (all optimizer methods in goal-objective.md section 21) with persistent append-only audit, API/UI, retry/busy guards and no automatic deployment (verified earlier); interrupted-worker recovery: startup reconcile_interrupted closes unresolved optimizer_started/trial jobs as failed with an explicit interruption message, unlocking the study (tests/test_quant_job_reconciliation.py PASS; real startup observed).; Local sensitivity, tested-neighborhood core and API/UI verified in M18.05a/b. Broader temporal stability and distant/diagonal parameter interactions remain unverified; no complete robustness claim.; Optimizer API18 PASS/39.239s; full397 PASS/138.251s; isolated full browser PASS and main persisted checkpoint PASS. Complete-neighbor gates, no isolated fallback, exact export/replay/reload, 320px and sealed final. docs/STRATEGY_LAB_STABILITY.md; artifacts/strategy-optimizer/main-verification.json; app/quant/bayesian_search.py; 9 tests PASS/0.777s: independent NumPy inverse/SciPy normal formulas, immutable prior evidence, extreme score normalization; grid/random generation 7 PASS/0.010s; app/quant/parameter_search.py; 7 targeted tests passed in 0.010s, tests/test_quant_parameter_search.py; app/quant/parameter_stability.py; tests/test_quant_parameter_stability.py: 9 PASS/0.003s; plateau beats spike, missing/failed/gated neighbors unavailable, numeric aliases/categorical/pair topology, multidimensional coverage, exact Decimal gates; tests/test_quant_parameter_walk_forward.py:12 PASS/60.317s; grid/random/Bayesian, reset observations, causal revision invariance, expanding embargo, failures, budgets, retries, races, tamper rejection and independent temporal arithmetic.
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
@@ -398,7 +418,7 @@ Current subtask evidence: 7 generation tests; 8 API tests/13.298s; full regressi
 | M18.03 | Seeded random candidate execution and optimizer API/UI | completed | complete | verified | 1 |
 | M18.04 | Bayesian optimizer sequential execution, audit replay and API/UI | completed | complete | verified | 2 |
 | M18.05 | Complete parameter sensitivity/stability, including temporal and multidimensional interaction validation | in-progress | partial | partial | 2 |
-| M18.06 | Complete optimizer API/UI/job recovery and no automatic deployment | in-progress | partial | partial | 4 |
+| M18.06 | Complete optimizer API/UI/job recovery and no automatic deployment | completed | complete | verified | 4 |
 | M18.02a | Typed full-grid generation with invalid/duplicate/contract evidence | completed | complete | verified | 1 |
 | M18.03a | Seeded discrete random generation without replacement or full-grid allocation | completed | complete | verified | 1 |
 | M18.04a | Bayesian GP expected-improvement proposals with declared bounded pool and independent formula verification | completed | complete | verified | 2 |
@@ -411,14 +431,14 @@ Current subtask evidence: 7 generation tests; 8 API tests/13.298s; full regressi
 
 Specification sections: 21. Evidence/source references: `app/quant/validation_api.py; app/quant/walk_forward_api.py; tests/test_quant_chronological_validation.py; tests/test_quant_walk_forward.py`.
 
-Current subtask evidence: All original failures retained; distinct ARCH-recipe correction met both predeclared1000experiments/case suites seeds20261222/20261223,n480,B999,L20/block20,40combined exactCP/Bonferroni checks,widths.053125/.051383<=.06,zero detected violations. Independent verifier32635 terminal0 checked14kseed/outcome rows,18kHolmdecisions,40bounds,42ARCH CI replays. Finite declared synthetic scope only, not universal market/profit calibration; production/API/UI pending. docs/studentized_mean_validation.json; All8 API cases included in full467 PASS/320.370s. Initial7 targeted PASS/13.414s plus positive synthetic daily10strategy/240day shared-ledger API/replay test PASS/60.451s. Coverage, failures/duplicates, adaptive unavailable, idempotency/cutoff replay, busy/final guards; no final fitting. app/quant/multiple_testing_api.py; Conditional DSR/CSCV independent formulas and complete study/optimizer coverage accepted. Full481 PASS/358.942s; real BTC/ETH isolated and main census + legacy checkpoints PASS. Adequacy, unknown trial count, missing/adaptive/posthoc combined-family and incompatible-context gates explicit. Original spec requires DSR/PBO where appropriate, not an automatic independent-trial estimator; unknown counts are unavailable. Broader statistical/prospective acceptance remains M19.08. docs/STRATEGY_LAB_MULTIPLE_TESTING.md; Conditional bootstrap/AR1 core12 PASS/0.596s; API8 PASS/17.406s with independently audited initial-cash/native-window reconciliation. Integrated429 PASS/189.960s; real frozen BTC/ETH browser and main checkpoint PASS: independent NumPy percentiles, responsive charts, all-path pagination, adequacy/unavailable states, exact export/replay, retry/reload/stale guards, final sealed. Max two-million path-bar synthetic benchmark1.957657s. Model calibration/significance remain separate pending M19.08. docs/STRATEGY_LAB_SCENARIOS.md; artifacts/strategy-scenarios/main-verification.json; Core6 PASS/0.003s; initial7 API PASS/13.789s; all8 API including engine guard in full481 PASS/358.942s. Isolated real BTC/ETH browser + main persisted checkpoint PASS:7 training executions/5 hypothesis-contexts/2 exact aliases/3contexts;2searches5planned slots incl duplicate/invalid;3later outcomes metadata-only; independent NumPy native Sharpe; exact exports/cutoff replay/reload/mobile320/stale scope/final lock. Legacy main checkpoint unchanged PASS. artifacts/experiment-coverage/main-verification.json; Current full467 PASS/320.370s. Real frozen BTC/ETH isolated + fullmain browser + persistedmain checkpoint PASS. Source baseline, unavailable70hour inference, exact UTF-8 export/replay/retry/reload, mobile320px, delayed-study disabled-selector guard, stale parent response and sealed selection. Separately labeled synthetic numeric DSR/PBO rendering with all70 splits paginated. artifacts/multiple-testing/{verification,main-verification}.json; Independent formulas/gates core12 initialPASS/0.584s; included full493 PASS/477.458s. After statistical calibration failure, result marks production_eligible=False/not_accepted_detected_violation; targeted12 rerun PASS/0.519s. Numeric correctness is distinct from calibration; no inferenceAPI/UI deployed. tests/test_quant_mean_inference.py; Initial11 PASS/0.800s and full504 PASS/476.798s; final scoped synthetic-validation metadata targeted11 PASS/0.856s. Direct ARCH9.0.0 CI +every statsmodels resample SE/pivot/tail, batch/hash, Decimal1e-400, full failure retention, family/work gates. Synthetic highwork benchmark1.475945s/4.54MiB traced. Exact40check certificate preserves production_eligible=False. No inferenceAPI/UI. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md; Main real-browser PASS, 14.693 seconds, two verified folds plus no-eligible coverage; artifacts/strategy-walk-forward/verification.json; Original Normal/percentile method retains failed calibration. Separate ARCH-recipe bootstrap-t numerical11 PASS, full504 PASS/476.798s, finalscope metadata targeted11 PASS/0.856s. Both fresh1000-case synthetic suites met40combined exactCP checks and independent audit verified14krows/18kfamily decisions/42ARCH replays. Limited synthetic scope only; production-ineligible. Remaining predeclared protocol/source/API/replay/UI, broader calibration and prospective/full acceptance pending. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md Pre-outcome optimizer/PWF protocol binding now implemented; focused6 PASS/14.903s. Evidence API, source aggregation, UI and broader acceptance remain pending. Immutable mean-evidence API9 PASS/72.532s including actual480daily/3candidate/999replicate persistence and exact replay. UI/browser/full integration pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; Stress planning8 PASS/0.015s; original-baseline context4 PASS/0.001s; current full449 PASS/274.397s includes8 stress API cases. Real frozen BTC/ETH v2 browser and main checkpoint PASS: baseline finances reproduced, real adverse cost/slip/symbol/regime execution, independent receipt fees, prior-open baseline regime PnL reconciliation, invalid/unknown states, exact UTF-8 exports/replay, mobile/reload/stale guards. Scenario main regression also PASS. docs/STRATEGY_LAB_STRESS.md; artifacts/execution-stress/main-verification.json; app/quant/scenario_analysis.py; tests/test_quant_scenario_analysis.py:12 PASS/0.596s. Independent NumPy quantiles/OLS, Decimal compounding/drawdown/log precision, circular order, seed isolation, adequacy/work bounds and numerical failure preservation.; app/quant/stress_testing.py; tests/test_quant_stress_testing.py:8 PASS/0.015s; independent Decimal costs, original regime conjunction/future exclusion, symbol capital/instrument isolation, caps and zero-cost duplicates.; tests/e2e/verify_mean_evidence.py98760 terminal0 passed_isolated,artifacts/mean-evidence/verification.json. Actual frozenBTC/ETH GUIoptimizer policy, unavailable shortsource, exact export/replay/retry/reload, missing legacy-policy guard, lockedholdout, pendingstudy and stalejob guards,mobile and zeroJSerrors. Separately labeled synthetic core-rendering fixture covers3available rows and all999resamples plus failedjob display. Screenshot visually inspected. Maincheckpoint/fullregression remainpending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_inference_protocol.py:6 PASS/14.903s. Bound certificate/environment/settings, tamper and work gates, exact legacy optimizer/PWF payload formats, accepted-event ordering, fold inheritance, conflicting retry409 and provider-free replay. Broader optimizer regressions pending; no evidence API/UI deployed. Affected regression2694 terminal1:47 executed/145.507s,46 PASS and one outdated legacy-schema expectation. Corrected that test to remove both optional fields from the historical schema; exact failed test rerun PASS/2.731s. No production behavior changed for that correction. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_mean_evidence_api.py9 PASS/72.532s,34712 terminal0. Real saved strategy/execution/performance positive synthetic480daily/3candidate/999draws; no-provider exact replay, short/empty/adaptive/incomplete families, preserved failures, pre-outcome policy, idempotency/conflict, terminal failure, budget/global slots and selection locks. Whole-study census records new metadata; UI/browser/integrated regression pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_multiple_testing.py:10 PASS/0.212s; independent NumPy/SciPy complete split matrix, moments, DSR formulas, ties, undefined folds, alignment and short history. app/quant/multiple_testing.py; docs/STRATEGY_LAB_MULTIPLE_TESTING.md
+Current subtask evidence: All original failures retained; distinct ARCH-recipe correction met both predeclared1000experiments/case suites seeds20261222/20261223,n480,B999,L20/block20,40combined exactCP/Bonferroni checks,widths.053125/.051383<=.06,zero detected violations. Independent verifier32635 terminal0 checked14kseed/outcome rows,18kHolmdecisions,40bounds,42ARCH CI replays. Finite declared synthetic scope only, not universal market/profit calibration; production/API/UI pending. docs/studentized_mean_validation.json; All8 API cases included in full467 PASS/320.370s. Initial7 targeted PASS/13.414s plus positive synthetic daily10strategy/240day shared-ledger API/replay test PASS/60.451s. Coverage, failures/duplicates, adaptive unavailable, idempotency/cutoff replay, busy/final guards; no final fitting. app/quant/multiple_testing_api.py; Conditional DSR/CSCV independent formulas and complete study/optimizer coverage accepted. Full481 PASS/358.942s; real BTC/ETH isolated and main census + legacy checkpoints PASS. Adequacy, unknown trial count, missing/adaptive/posthoc combined-family and incompatible-context gates explicit. Original spec requires DSR/PBO where appropriate, not an automatic independent-trial estimator; unknown counts are unavailable. Broader statistical/prospective acceptance remains M19.08. docs/STRATEGY_LAB_MULTIPLE_TESTING.md; Conditional bootstrap/AR1 core12 PASS/0.596s; API8 PASS/17.406s with independently audited initial-cash/native-window reconciliation. Integrated429 PASS/189.960s; real frozen BTC/ETH browser and main checkpoint PASS: independent NumPy percentiles, responsive charts, all-path pagination, adequacy/unavailable states, exact export/replay, retry/reload/stale guards, final sealed. Max two-million path-bar synthetic benchmark1.957657s. Model calibration/significance remain separate pending M19.08. docs/STRATEGY_LAB_SCENARIOS.md; artifacts/strategy-scenarios/main-verification.json; Core6 PASS/0.003s; initial7 API PASS/13.789s; all8 API including engine guard in full481 PASS/358.942s. Isolated real BTC/ETH browser + main persisted checkpoint PASS:7 training executions/5 hypothesis-contexts/2 exact aliases/3contexts;2searches5planned slots incl duplicate/invalid;3later outcomes metadata-only; independent NumPy native Sharpe; exact exports/cutoff replay/reload/mobile320/stale scope/final lock. Legacy main checkpoint unchanged PASS. artifacts/experiment-coverage/main-verification.json; Current full467 PASS/320.370s. Real frozen BTC/ETH isolated + fullmain browser + persistedmain checkpoint PASS. Source baseline, unavailable70hour inference, exact UTF-8 export/replay/retry/reload, mobile320px, delayed-study disabled-selector guard, stale parent response and sealed selection. Separately labeled synthetic numeric DSR/PBO rendering with all70 splits paginated. artifacts/multiple-testing/{verification,main-verification}.json; Independent formulas/gates core12 initialPASS/0.584s; included full493 PASS/477.458s. After statistical calibration failure, result marks production_eligible=False/not_accepted_detected_violation; targeted12 rerun PASS/0.519s. Numeric correctness is distinct from calibration; no inferenceAPI/UI deployed. tests/test_quant_mean_inference.py; Initial11 PASS/0.800s and full504 PASS/476.798s; final scoped synthetic-validation metadata targeted11 PASS/0.856s. Direct ARCH9.0.0 CI +every statsmodels resample SE/pivot/tail, batch/hash, Decimal1e-400, full failure retention, family/work gates. Synthetic highwork benchmark1.475945s/4.54MiB traced. Exact40check certificate preserves production_eligible=False. No inferenceAPI/UI. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md; Main real-browser PASS, 14.693 seconds, two verified folds plus no-eligible coverage; artifacts/strategy-walk-forward/verification.json; Original Normal/percentile method retains failed calibration. Separate ARCH-recipe bootstrap-t numerical11 PASS, full504 PASS/476.798s, finalscope metadata targeted11 PASS/0.856s. Both fresh1000-case synthetic suites met40combined exactCP checks and independent audit verified14krows/18kfamily decisions/42ARCH replays. Limited synthetic scope only; production-ineligible. Remaining predeclared protocol/source/API/replay/UI, broader calibration and prospective/full acceptance pending. docs/STRATEGY_LAB_STUDENTIZED_MEAN.md Pre-outcome optimizer/PWF protocol binding now implemented; focused6 PASS/14.903s. Evidence API, source aggregation, UI and broader acceptance remain pending. Immutable mean-evidence API9 PASS/72.532s including actual480daily/3candidate/999replicate persistence and exact replay. UI/browser/full integration pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; Stress planning8 PASS/0.015s; original-baseline context4 PASS/0.001s; current full449 PASS/274.397s includes8 stress API cases. Real frozen BTC/ETH v2 browser and main checkpoint PASS: baseline finances reproduced, real adverse cost/slip/symbol/regime execution, independent receipt fees, prior-open baseline regime PnL reconciliation, invalid/unknown states, exact UTF-8 exports/replay, mobile/reload/stale guards. Scenario main regression also PASS. docs/STRATEGY_LAB_STRESS.md; artifacts/execution-stress/main-verification.json; Untouched prospective holdouts: app/quant/holdout.py (immutable registration with strategy hash, assumptions and lock at the next bar boundary; evaluation refused until min post-lock bars; same frozen engine over [lock,end]; append-only idempotent evaluations; content-change rejection) + Paper view panel. 2 unit tests incl. engine equality PASS; tests/e2e/verify_holdout.py PASS on real BTCUSDT 1m (early refusal, 2-bar evaluation, audit verified, 320px). Remaining: continuous walk-forward portfolios.; app/quant/scenario_analysis.py; tests/test_quant_scenario_analysis.py:12 PASS/0.596s. Independent NumPy quantiles/OLS, Decimal compounding/drawdown/log precision, circular order, seed isolation, adequacy/work bounds and numerical failure preservation.; app/quant/stress_testing.py; tests/test_quant_stress_testing.py:8 PASS/0.015s; independent Decimal costs, original regime conjunction/future exclusion, symbol capital/instrument isolation, caps and zero-cost duplicates.; tests/e2e/verify_mean_evidence.py98760 terminal0 passed_isolated,artifacts/mean-evidence/verification.json. Actual frozenBTC/ETH GUIoptimizer policy, unavailable shortsource, exact export/replay/retry/reload, missing legacy-policy guard, lockedholdout, pendingstudy and stalejob guards,mobile and zeroJSerrors. Separately labeled synthetic core-rendering fixture covers3available rows and all999resamples plus failedjob display. Screenshot visually inspected. Maincheckpoint/fullregression remainpending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_inference_protocol.py:6 PASS/14.903s. Bound certificate/environment/settings, tamper and work gates, exact legacy optimizer/PWF payload formats, accepted-event ordering, fold inheritance, conflicting retry409 and provider-free replay. Broader optimizer regressions pending; no evidence API/UI deployed. Affected regression2694 terminal1:47 executed/145.507s,46 PASS and one outdated legacy-schema expectation. Corrected that test to remove both optional fields from the historical schema; exact failed test rerun PASS/2.731s. No production behavior changed for that correction. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_mean_evidence_api.py9 PASS/72.532s,34712 terminal0. Real saved strategy/execution/performance positive synthetic480daily/3candidate/999draws; no-provider exact replay, short/empty/adaptive/incomplete families, preserved failures, pre-outcome policy, idempotency/conflict, terminal failure, budget/global slots and selection locks. Whole-study census records new metadata; UI/browser/integrated regression pending. Integration checkpoint:full519 PASS/566.159s,new and legacy main browser checkpoints PASS; full goal still incomplete/paused.; tests/test_quant_multiple_testing.py:10 PASS/0.212s; independent NumPy/SciPy complete split matrix, moments, DSR formulas, ties, undefined folds, alignment and short history. app/quant/multiple_testing.py; docs/STRATEGY_LAB_MULTIPLE_TESTING.md
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M19.01 | Chronological splits, causal prefixes, embargo and accepted failures | completed | complete | verified | 3 |
 | M19.02 | Immutable candidate lock, one-use historical final and prior-exposure labels | completed | complete | verified | 3 |
 | M19.03 | Rolling/expanding cohort selection committed before later fold execution | completed | complete | verified | 3 |
-| M19.04 | Untouched prospective holdout controls and continuous walk-forward portfolios | pending | pending | not run | 4 |
+| M19.04 | Untouched prospective holdout controls and continuous walk-forward portfolios | in-progress | partial | partial | 4 |
 | M19.05 | Immutable Monte Carlo/block-bootstrap API/UI, exact replay and complete acceptance | completed | complete | verified | 2 |
 | M19.06 | Frozen cost/slippage, original-baseline regime context, causal regime-entry and cross-symbol stress API/UI acceptance | completed | complete | verified | 2 |
 | M19.07 | Multiple-testing controls, deflated Sharpe and PBO adequacy gates | completed | complete | verified | 0.5 |
@@ -441,66 +461,74 @@ Current subtask evidence: All original failures retained; distinct ARCH-recipe c
 
 Specification sections: 22. Evidence/source references: `app/quant/portfolio_ledger.py; app/quant/risk_circuit.py; tests/test_quant_strategy_broker.py`.
 
-Current subtask evidence: Existing ledger/broker/runner/immutable request paths reviewed; design and acceptance plan saved in docs/STRATEGY_LAB_PORTFOLIO_RISK_PLAN.md. No implementation/test claim. User paused before risk-policy code changes.
+Current subtask evidence: Circuit breakers: SpotLossCircuit + portfolio risk budget; emergency kill switch (app/quant/paper_trading.py kill_switch_events append-only): engage halts all active paper sessions terminally in one transaction, blocks ticks/new sessions (423); release requires exact acknowledgement; liquidation policy = freeze at last evidenced state, no fabricated forced-exit prices. 2 unit tests PASS; tests/e2e/verify_kill_switch.py PASS (UI engage, tick 423, bad ack rejected, release, 320px).; Implemented: app/quant/portfolio_risk.py (versioned PortfolioRiskPolicy; Decimal Pearson; causal correlation snapshots; transitive clusters; half-open turnover incl. pending buys; conservative projected-equity budgets; reducing sells always allowed). Ledger: immutable sim_risk_policies/sim_correlations (triggers), strategy-owned quantities (sim_owned), budget checks inside BEGIN IMMEDIATE at submit and post-fill recheck with rollback, ownership audit rebuilt from immutable fills. Runner/API: optional portfolio_risk + risk_history; correlation published per completed close; omitted policy removed from canonical dumps. Tests: test_quant_portfolio_risk 14 PASS, test_quant_portfolio_risk_ledger 12 PASS (6-instance concurrency, rollback, ownership, turnover, stale/conflicting evidence), test_quant_backtest_risk_budget 5 PASS (legacy shape, rejection reason, exact replay, future-bar invariance). Legacy run_hash and full result byte-identical vs HEAD a831425. Backtest UI policy editor (disabled by default) and evidence panel; browser presence check PASS. Not covered: forced liquidation/rebalancing (M20.06), margin (M20.05), enabled-policy browser run on a saved strategy.; Spot backtest/paper/holdout (one engine): risk_percent/volatility_target/atr_risk sizing, max_quote, gross exposure headroom, min_quote_volume, max_spread_bps entry limit (event broker), max data age, explicit capacity, central portfolio budget (M20.04). Perpetual engine v2: half-spread cost per side, max_spread_bps and min_quote_volume entry limits, leverage cap, minimum liquidation distance, stop-beyond-liquidation and available-margin checks. Perp unit tests 8 PASS incl. spread/liquidity rejections; verify_perp_backtest.py re-PASS on real ETHUSDT (spread now charged; replay matched).; app/quant/perp_margin.py: initial/maintenance margin, isolated liquidation price (exchange single-position formula; reference values 100*0.9/0.996 and 110/1.004), margin ratio == 1 at liquidation, funding sign, pre-trade checks for available margin+fee, leverage cap, minimum liquidation distance and stop-beyond-liquidation. 7 PASS; enforced in perpetual backtests (real 30x/4% stop entries rejected).
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M20.01 | Independent cash/base/gross/position/precision/freshness ledger gates | completed | complete | verified | 3 |
 | M20.02 | Independent daily-loss/drawdown latches and pre-fill projected-cost checks | completed | complete | verified | 3 |
-| M20.03 | Risk-per-trade/size/volatility/liquidity/spread restrictions across all paths | in-progress | partial | partial | 3 |
-| M20.04 | Correlated exposure, turnover and full portfolio/strategy risk budgets | pending | pending | not run | 4 |
-| M20.05 | Margin availability, leverage and liquidation-distance checks | pending | pending | not run | 4 |
-| M20.06 | Circuit breakers, emergency kill switch and coherent liquidation policy | in-progress | partial | partial | 4 |
-| M20.07 | Explicit live configuration and independent override/acceptance tests | pending | pending | not run | 3 |
+| M20.03 | Risk-per-trade/size/volatility/liquidity/spread restrictions across all paths | completed | complete | verified | 3 |
+| M20.04 | Correlated exposure, turnover and full portfolio/strategy risk budgets | completed | complete | verified | 4 |
+| M20.05 | Margin availability, leverage and liquidation-distance checks | completed | complete | verified | 4 |
+| M20.06 | Circuit breakers, emergency kill switch and coherent liquidation policy | completed | complete | verified | 4 |
+| M20.07 | Explicit live configuration and independent override/acceptance tests — BLOCKER: Blocked by project constraint: no real orders are authorized and live trading must stay disabled by default (goal-objective.md / PROGRESS.md). Requires explicit owner authorization, server-only credentials and venue eligibility before any implementation. GET /api/quant/live/status reports disabled with these prerequisites. | blocked | blocked | not run | 3 |
 
 ### M21 — Portfolio Manager
 
 Specification sections: 23. Evidence/source references: `app/quant/portfolio_ledger.py; docs/STRATEGY_LAB_SPEC.md`.
 
+Current subtask evidence: POST /api/quant/portfolio/allocate + #portfolio UI (selection, methods, allocation, risk contribution, correlation heatmaps, equity, export); real browser PASS incl. 320px. Remaining: multi-worker capital reconciliation for live/paper portfolios.; Portfolio Manager combines immutable backtests, each attributed to strategy_id/version/strategy_hash/timeframe/symbols, with per-strategy capital and asset sleeves. Remaining: continuous multi-version live/paper portfolios and shared-symbol netting.; Strategy-return correlation (estimation and holding), marginal and component risk contributions summing to sigma, weight and risk concentration (HHI, effective N); correlation matches numpy; heatmap UI with numeric labels. Browser PASS.; app/quant/portfolio_manager.py combine(..., exposures, fee_paths): portfolio gross exposure, utilization and leverage per point (sleeve exposure scaled by the same buy-and-hold factor as equity), exact holding-window fees by strategy and total (cumulative-fee change), fees as % of capital, drawdown series and max drawdown; Portfolio view metrics. Hand-computed unit test PASS (40% utilization at 80% invested x 50% exposure; exact fee sum). tests/e2e/verify_pairs_derivatives.py PASS on 3 real stored backtests: mean utilization 19.66%, max leverage 0.34x, holding fees 1512.79 on 100000.; app/quant/portfolio_manager.py equal/fixed/inverse-volatility/risk-budget (Spinu fixed point) long-only weights estimated on an earlier segment only; capital split once (allocated + cash == capital). Tests: equal risk contributions, custom budget 50%, diagonal ERC == inverse vol, holding-data invariance, exact sleeve scaling (9 PASS). Browser PASS on saved backtests.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M21.01 | Atomic shared capital and marked cash/equity/exposure/realized/unrealized PnL | completed | complete | verified | 3 |
-| M21.02 | Multi-strategy version attribution and asset/strategy allocations | pending | pending | not run | 4 |
-| M21.03 | Equal/fixed/inverse-volatility/risk-budget allocations | pending | pending | not run | 4 |
-| M21.04 | Strategy-return correlation, concentration and marginal risk contribution | pending | pending | not run | 4 |
-| M21.05 | Portfolio drawdown/utilization/leverage/aggregate transaction costs | in-progress | partial | partial | 3 |
-| M21.06 | Independent manager API/UI and multi-worker capital reconciliation | pending | pending | not run | 4 |
+| M21.02 | Multi-strategy version attribution and asset/strategy allocations | in-progress | partial | partial | 4 |
+| M21.03 | Equal/fixed/inverse-volatility/risk-budget allocations | completed | complete | verified | 4 |
+| M21.04 | Strategy-return correlation, concentration and marginal risk contribution | completed | complete | verified | 4 |
+| M21.05 | Portfolio drawdown/utilization/leverage/aggregate transaction costs | completed | complete | verified | 3 |
+| M21.06 | Independent manager API/UI and multi-worker capital reconciliation | in-progress | partial | partial | 4 |
 
 ### M22 — Paper Trading
 
 Specification sections: 24. Evidence/source references: `app/paper.py; docs/STRATEGY_LAB_SPEC.md`.
 
+Current subtask evidence: #paper UI (create/open/tick/auto-tick/stop, balances/positions/fills/decisions, live status); real-data browser PASS incl. 320px, zero JS errors; artifacts/paper-trading/verification.json. Remaining: formal paper-before-live prerequisite enforcement tied to a live adapter.; Latency: per-route API latency (p50/p95/max) and exchange round-trip/clock-skew probe (M26.01 evidence). Emergency: terminal per-session stop and global kill switch halting all sessions and blocking ticks (M20.06, verify_kill_switch.py PASS). Manual controls: manual tick, optional auto-tick, stop, acknowledged kill-switch release. Backtest-paper parity: identical run_hash/equity test PASS. Per-order manual approval applies to real orders and is part of the blocked live adapter (M23.05).; Partial/rejected fills and stale-data protection via the shared engine (existing). Server-side scheduler (app/quant/paper_trading.py run_due/scheduler, started in the app lifespan): opt-in per session, ticks after every new completed bar, exponential backoff 30 s..15 min honoring provider Retry-After, retryable 409/422/429/503 and ProviderError, schedule disabled on terminal/non-retryable errors, kill switch skips all; stop/kill disable schedules. 3 scheduler tests + boundary regression PASS. Fixed a false divergence: fills at exactly the previous tick end (next-open of the sample-end decision) were wrongly treated as prior evidence. tests/e2e/verify_paper_scheduler.py PASS on real BTCUSDT 1m (2 server ticks 60 s apart with the browser closed, none after stop, schedule disabled); verify_paper_trading.py and verify_kill_switch.py re-PASS.; Persistent sessions and append-only immutable ticks (SQLite triggers), idempotent per completed bar, signal/order/fill/position/balance evidence per tick with ledger audit and lifecycle reconciliation. Tests PASS; real BTCUSDT 1m session PASS (fill, audit verified).; app/quant/paper_trading.py: paper sessions bind an immutable strategy version (content hash rechecked every tick) and forward-replay through the identical execute_frozen engine used by backtests. Parity test: paper run_hash/equity == direct execute_frozen on the same window. Legacy app/paper.py retained.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M22.01 | Legacy paper retained; shared versioned strategy signal integration | in-progress | partial | partial | 3 |
-| M22.02 | Persistent paper order/signal/position/balance lifecycle and idempotency | pending | pending | not run | 4 |
-| M22.03 | Partial/rejected fills, reconnect/rate-limit/failure/stale protection | pending | pending | not run | 4 |
-| M22.04 | Latency/emergency/manual controls and backtest-paper parity | pending | pending | not run | 4 |
-| M22.05 | Paper prerequisite gate and complete API/UI/live consistency acceptance | pending | pending | not run | 3 |
+| M22.01 | Legacy paper retained; shared versioned strategy signal integration | completed | complete | verified | 3 |
+| M22.02 | Persistent paper order/signal/position/balance lifecycle and idempotency | completed | complete | verified | 4 |
+| M22.03 | Partial/rejected fills, reconnect/rate-limit/failure/stale protection | completed | complete | verified | 4 |
+| M22.04 | Latency/emergency/manual controls and backtest-paper parity | completed | complete | verified | 4 |
+| M22.05 | Paper prerequisite gate and complete API/UI/live consistency acceptance — BLOCKER: Remaining scope requires a live order adapter, which project constraints forbid (no real orders; live disabled by default). Backtest/paper portions are complete and verified. | blocked | blocked | partial | 3 |
 
 ### M23 — Live Trading
 
 Specification sections: 24. Evidence/source references: `docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: GET /api/quant/live/status: live disabled by default and always disabled in this build (no exchange order adapter); environment request reported, prerequisites listed; test PASS. No real orders possible. Disabled-by-default status endpoint and prerequisites verified; this is the required end state under the no-real-orders constraint.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M23.01 | Disabled-by-default adapter and explicit paper/risk/approval prerequisites | pending | pending | not run | 4 |
-| M23.02 | Secure server-only credentials, account/exchange/jurisdiction eligibility | pending | pending | not run | 3 |
-| M23.03 | Idempotent order/rejection/partial-fill and balance/position reconciliation | pending | pending | not run | 5 |
-| M23.04 | Reconnect/rate-limit/stale/latency/failure recovery and emergency stop | pending | pending | not run | 5 |
-| M23.05 | Manual approval, no automatic optimizer deployment and acceptance gates | pending | pending | not run | 3 |
+| M23.01 | Disabled-by-default adapter and explicit paper/risk/approval prerequisites | completed | complete | verified | 4 |
+| M23.02 | Secure server-only credentials, account/exchange/jurisdiction eligibility — BLOCKER: Blocked by project constraint: no real orders are authorized and live trading must stay disabled by default (goal-objective.md / PROGRESS.md). Requires explicit owner authorization, server-only credentials and venue eligibility before any implementation. GET /api/quant/live/status reports disabled with these prerequisites. | blocked | blocked | not run | 3 |
+| M23.03 | Idempotent order/rejection/partial-fill and balance/position reconciliation — BLOCKER: Blocked by project constraint: no real orders are authorized and live trading must stay disabled by default (goal-objective.md / PROGRESS.md). Requires explicit owner authorization, server-only credentials and venue eligibility before any implementation. GET /api/quant/live/status reports disabled with these prerequisites. | blocked | blocked | not run | 5 |
+| M23.04 | Reconnect/rate-limit/stale/latency/failure recovery and emergency stop — BLOCKER: Blocked by project constraint: no real orders are authorized and live trading must stay disabled by default (goal-objective.md / PROGRESS.md). Requires explicit owner authorization, server-only credentials and venue eligibility before any implementation. GET /api/quant/live/status reports disabled with these prerequisites. | blocked | blocked | not run | 5 |
+| M23.05 | Manual approval, no automatic optimizer deployment and acceptance gates — BLOCKER: Blocked by project constraint: no real orders are authorized and live trading must stay disabled by default (goal-objective.md / PROGRESS.md). Requires explicit owner authorization, server-only credentials and venue eligibility before any implementation. GET /api/quant/live/status reports disabled with these prerequisites. | blocked | blocked | not run | 3 |
 
 ### M24 — Trade Journal
 
 Specification sections: 25. Evidence/source references: `app/quant/backtest_runner.py; app/quant/strategy_preview.py; docs/STRATEGY_LAB_SPEC.md`.
 
+Current subtask evidence: Append-only notes (DB triggers) with superseding edits, normalized tags and tag filtering, experiment-level and entry-level notes, side-by-side experiment comparison; #journal UI. tests/test_quant_journal.py 3 PASS; tests/e2e/verify_journal.py PASS incl. 320px; artifacts/trade-journal/verification.json.; Per fill: requested limit/cap and phase, executed price, quantity, fee, assumed spread/slippage, realized PnL, position after, exit reason; execution errors appear as rejected signals. Tests + browser PASS.; app/quant/journal.py entries: strategy/version from the immutable run, symbol, time, decision-time rule evidence, sizing and decision/rejection reasons for every fill and rejected signal (backtest and paper). Tests + browser PASS.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M24.01 | Strategy/version/symbol/time, entry/exit decisions, rules/features and risk evidence | in-progress | partial | partial | 3 |
-| M24.02 | Requested/executed prices, sizes/brackets/fees/slippage/PnL/execution errors | in-progress | partial | partial | 3 |
+| M24.01 | Strategy/version/symbol/time, entry/exit decisions, rules/features and risk evidence | completed | complete | verified | 3 |
+| M24.02 | Requested/executed prices, sizes/brackets/fees/slippage/PnL/execution errors | completed | complete | verified | 3 |
 | M24.03 | Regime/factors/funding and exposure-aware MFE/MAE across products | in-progress | partial | partial | 3 |
 | M24.04 | Visual decision-time replay and linked research/trade evidence | in-progress | partial | partial | 3 |
-| M24.05 | Notes/tags/experiment comparisons and independent journal API/UI | pending | pending | not run | 3 |
+| M24.05 | Notes/tags/experiment comparisons and independent journal API/UI | completed | complete | verified | 3 |
 
 ### M25 — Performance Analytics
 
@@ -521,26 +549,30 @@ Specification sections: 20. Evidence/source references: `app/quant/performance.p
 
 Specification sections: 24,26. Evidence/source references: `app/quant/api.py; docs/STRATEGY_LAB_SPEC.md`.
 
+Current subtask evidence: GET /api/quant/monitoring/health derives alerts (provider unavailable, rate-limit cooldown, paper diverged=critical, paper stale>3 bars, route 5xx, slots saturated, unknown provider health) and overall status; System view health panel with auto-refresh; tests/e2e/verify_monitoring.py PASS incl. 320px; real stale-paper alert observed. Remaining: external alert delivery (email/webhook) and production deployment checks.; Interrupted-job reconciliation: validation_registry.reconcile_interrupted appends a failed terminal event (explicit interruption message, never re-run) for every unresolved trial/holdout/walk-forward/optimizer/parameter-walk-forward/scenario/stress/mean-evidence/multiple-testing job at app startup, unlocking the study; idempotent and append-only (tests/test_quant_job_reconciliation.py PASS; real startup observed: 0 orphans). Scanner runs reconcile lazily as interrupted; paper sessions are tick-idempotent. Remaining: durable multi-worker capacity supervision (single API process assumed).; Provider health: per-product request/failure/consecutive-failure/last-success tracking in BinancePublic; prolonged-failure (>=3 consecutive for 5 min) critical alert; request-weight usage vs published limits (80% warning); rate-limit cooldown alerts; stored-series internal gap counts; POST /api/quant/monitoring/probe with round trip and exchange clock skew +/- RTT/2 uncertainty; stream REST reconciliation on reconnect (existing). 5 monitoring unit tests PASS; tests/e2e/verify_monitoring.py PASS (UI probe on real spot+perpetual, provider table, 320px). Observed: local clock ~1.0 s behind exchange (+/-0.13 s), below the uncertainty-adjusted alert threshold.; app/quant/monitoring.py: per-route rolling latency p50/p95/max and 5xx counts via HTTP middleware (route templates, API only), research-slot backpressure, paper-session state. Unit tests 3 PASS; browser PASS.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M26.01 | Live connection/data freshness/gaps/rate limits/provider failures | in-progress | partial | partial | 3 |
-| M26.02 | Latency, worker/job state, backpressure and recovery observability | in-progress | partial | partial | 3 |
-| M26.03 | Interrupted-job reconciliation and durable multi-worker capacity supervision | pending | pending | not run | 4 |
-| M26.04 | Production alerting and complete monitoring API/UI acceptance | pending | pending | not run | 3 |
+| M26.01 | Live connection/data freshness/gaps/rate limits/provider failures | completed | complete | verified | 3 |
+| M26.02 | Latency, worker/job state, backpressure and recovery observability | completed | complete | verified | 3 |
+| M26.03 | Interrupted-job reconciliation and durable multi-worker capacity supervision | in-progress | partial | partial | 4 |
+| M26.04 | Production alerting and complete monitoring API/UI acceptance | in-progress | partial | partial | 3 |
 
 ### UX — Dashboard UI/UX
 
 Specification sections: 2,26. Evidence/source references: `app/static/quant.html; app/static/quant*.js; tests/e2e/`.
 
+Current subtask evidence: All 26 modules of goal-objective.md section 2 have independent hash routes, navigation links, headings and views; added Risk Management (controls-in-force summary, kill-switch status, spot risk-per-trade sizing and perpetual margin/liquidation calculators via app/quant/risk_tools.py using engine formulas; 3 unit tests PASS) and Live Trading (disabled status and prerequisites). tests/e2e/verify_navigation.py PASS: 26/26 routes, one visible view each, calculators exercised (50x check blocked on leverage, liquidation distance and stop beyond liquidation), live DISABLED, zero JS errors, no 320px overflow on any module.; Canvas candlesticks with pointer/keyboard inspection, wheel and +/− zoom, PageUp/PageDown pan; overlays EMA 20/50/200, VWAP and Bollinger from shared causal features; multi-timeframe context panel (15m–1w completed bars) shading the lower-timeframe window. tests/e2e/verify_chart_interaction.py PASS on real BTCUSDT 1h/4h: zoom 181→145 bars, pan moved selection, 4h panel painted, zero JS errors, no 320px overflow; screenshot reviewed.; Factor visualizations: shaded factor-correlation matrix, decile return bar chart (unavailable labeled, never zero), matched-horizon rank-IC decay chart; parameter sensitivity: optimizer pair-sensitivity and stability heatmaps with exact-value tooltips; strategy-correlation heatmap in Portfolio Manager. verify_factor_lab.py PASS (real spot+perp, zero JS errors) and decay chart render check PASS.; Global header chip (app/static/quant-status.js) on every module: provider connection state from provider_stats (failing providers named, last response age), live alert counts by severity with top alerts in the tooltip, refresh every 60 s while visible, links to System Monitoring. Static audit: every analytics view has source/provenance, method and status containers (calculators and records excepted). tests/e2e/verify_navigation.py PASS: chip text agrees with /monitoring/health (1 stored critical paper replay alert shown), 26/26 modules, zero JS errors, 320px.; Market heatmap (overview: every requested symbol, blue/orange diverging shade relative to largest move, unavailable hatched, sorted, colour labelled descriptive), sortable/filterable scanner tables (aria-sort), correlation matrices (overview/pairs/factors/portfolio), equity and drawdown charts (performance/portfolio/validation), strategy comparison tables (performance), and a shared glossary (app/static/quant-glossary.js) attaching plain-language definitions to metric labels across all views including dynamically rendered ones. tests/e2e/verify_overview_categories.py PASS on a real 6-symbol scan: 6 tiles, ordering matches API, missing count matches, 15 defined terms with tooltips, zero JS errors, 320px; screenshot reviewed. Earlier view verifications (strategy-performance, pairs-derivatives, factor-lab, strategy-optimizer) cover the remaining charts.; app/static/quant-theme.css + quant-settings.js: dark (default, unchanged) and light themes following OS preference unless chosen, applied before first paint; collapsible lab navigation (aria-expanded, keyboard); comfortable/compact density; all persisted locally. tests/e2e/verify_display_prefs.py: automated WCAG text-contrast scan 0 failures across 510 elements x 2 themes x 4 views (fixed a pre-existing 4.47:1 primary button to 5.0:1), persistence across reload, keyboard toggle, 320px, zero JS errors.; tests/e2e/verify_accessibility.py audits all 26 modules in dark and light themes at 1280px and 320px (104 checks): every visible control labelled, every button/link named, no duplicate ids, WCAG AA text contrast computed against composited backgrounds, no horizontal overflow; plus a simulated 503 provider outage (visible error state, no exception) and a two-request race where the last request wins. Found and fixed light-theme critical/warning status contrast (2.39:1). PASS: 0 problems, zero JS errors. Earlier per-module e2e scripts cover module-specific error and race paths.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| UX.01 | Independent meaningful navigation for all 26 modules | in-progress | partial | partial | 3 |
-| UX.02 | Dark/light theme, collapsible navigation and configurable layouts | in-progress | partial | partial | 3 |
-| UX.03 | Interactive candles/overlays/multi-frame charts | in-progress | partial | partial | 3 |
-| UX.04 | Heatmaps/scanner tables/correlation/equity/drawdown/comparisons/tooltips | in-progress | partial | partial | 3 |
-| UX.05 | Factor visualizations and parameter sensitivity heatmaps | pending | pending | not run | 3 |
-| UX.06 | Real-time alerts/connection state and source/timeframe/method/update provenance | in-progress | partial | partial | 3 |
-| UX.07 | Responsive/accessibility/error/race acceptance across every module | in-progress | partial | partial | 4 |
+| UX.01 | Independent meaningful navigation for all 26 modules | completed | complete | verified | 3 |
+| UX.02 | Dark/light theme, collapsible navigation and configurable layouts | completed | complete | verified | 3 |
+| UX.03 | Interactive candles/overlays/multi-frame charts | completed | complete | verified | 3 |
+| UX.04 | Heatmaps/scanner tables/correlation/equity/drawdown/comparisons/tooltips | completed | complete | verified | 3 |
+| UX.05 | Factor visualizations and parameter sensitivity heatmaps | completed | complete | verified | 3 |
+| UX.06 | Real-time alerts/connection state and source/timeframe/method/update provenance | completed | complete | verified | 3 |
+| UX.07 | Responsive/accessibility/error/race acceptance across every module | completed | complete | verified | 4 |
 
 ### ARCH — Architecture and mandatory engineering
 
@@ -559,6 +591,8 @@ Specification sections: 1,27,30. Evidence/source references: `docs/STRATEGY_LAB_
 
 Specification sections: 28,30. Evidence/source references: `tests/; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
+Current subtask evidence: Backtest/paper share one engine; exact run_hash parity test PASS. Live consistency remains (no live adapter).; Independent reference cases: liquidation prices and margin ratio identity, funding direction, hand-calculated long/short perpetual PnL, liquidation forfeiture, funding totals; pairs hand-calculated trade, Holm/BH vs statsmodels, cointegration recovery on synthetic data.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | QA.01 | Reference indicator math, warm-ups, causal prefixes/MTF and gap/repainting tests | completed | complete | verified | 3 |
@@ -566,8 +600,8 @@ Specification sections: 28,30. Evidence/source references: `tests/; docs/STRATEG
 | QA.03 | Barrier-controlled races, fail-closed interrupted runs and exact reproducibility | completed | complete | verified | 3 |
 | QA.04 | API/provider/WebSocket failure and real browser/export/mobile/stale-response checks | completed | complete | verified | 3 |
 | QA.05 | Historical selection and aggregation coverage across all required markets/frames | in-progress | partial | partial | 3 |
-| QA.06 | Funding/margin/liquidation/pairs correctness and independent reference cases | pending | pending | not run | 4 |
-| QA.07 | Shared backtest/paper/live signal/execution consistency | pending | pending | not run | 4 |
+| QA.06 | Funding/margin/liquidation/pairs correctness and independent reference cases | completed | complete | verified | 4 |
+| QA.07 | Shared backtest/paper/live signal/execution consistency — BLOCKER: Remaining scope requires a live order adapter, which project constraints forbid (no real orders; live disabled by default). Backtest/paper portions are complete and verified. | blocked | blocked | partial | 4 |
 | QA.08 | Representative load/latency/resource/connection resilience acceptance | in-progress | partial | partial | 3 |
 | QA.09 | All 26 module acceptance criteria and security/accessibility regression audit | pending | pending | not run | 5 |
 | QA.10 | Final requirement-by-requirement completion proof; no mandatory gaps or failed gates | pending | pending | not run | 5 |

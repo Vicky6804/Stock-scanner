@@ -1,7 +1,7 @@
 import {isFoldJob,renderFoldJob} from './quant-optimizer-folds.js';
 const $=id=>document.getElementById(id),node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
 let study=null,base=null,job=null,busy=false,generation=0,controller=null,listGeneration=0;
-const date=t=>t==null?'Unavailable':new Date(t).toISOString(),format=v=>v==null?'Unavailable':Number.isFinite(Number(v))?Number(v).toLocaleString(undefined,{maximumFractionDigits:5}):String(v);
+const date=t=>t==null?'Unavailable':window.labTime(t),format=v=>v==null?'Unavailable':Number.isFinite(Number(v))?Number(v).toLocaleString(undefined,{maximumFractionDigits:5}):String(v);
 async function api(path,options={}){const response=await fetch('/api/quant'+path,{cache:'no-store',headers:{'Content-Type':'application/json'},...options,signal:AbortSignal.any([options.signal||new AbortController().signal,AbortSignal.timeout(300000)])});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));return data;}
 function options(id,rows){$(id).replaceChildren(...rows.map(([v,text])=>{const o=node('option',text);o.value=v;return o;}));}
 function table(id,headers,rows){const e=node('table'),head=e.createTHead().insertRow();for(const title of headers){const h=node('th',title);h.scope='col';head.append(h);}const body=e.createTBody();for(const values of rows){const row=body.insertRow();for(const v of values)row.insertCell().textContent=String(v??'Unavailable');}$(id).replaceChildren(e);return e;}

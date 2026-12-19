@@ -153,3 +153,18 @@ class RegistryTests(unittest.TestCase):
         with patch('app.quant.strategy_preview.candles') as collector:
             with self.assertRaises(HTTPException) as error:preview_version('clock',1,oversized)
             self.assertEqual(error.exception.status_code,422);collector.assert_not_called()
+
+
+class TemplateCatalogTests(unittest.TestCase):
+    def test_every_template_documents_hypothesis_data_rules_and_failures(self):
+        from app.quant.strategy_registry import research_templates
+        executable=templates()
+        self.assertEqual(len(executable),11)
+        for key,value in executable.items():
+            self.assertTrue(value['hypothesis'] and value['failure_scenarios'] and value['assumptions'],key)
+            self.assertIsNotNone(value['entry']);self.assertIsNotNone(value['exit'])
+        research=research_templates()
+        self.assertEqual(set(research),{'relative_strength_rotation','cross_sectional_momentum','pairs_trading','funding_basis','order_flow_imbalance'})
+        for key,value in research.items():
+            for field in ('hypothesis','required_data','entry_rules','exit_rules','assumptions','risk_conditions','failure_scenarios','lab'):
+                self.assertTrue(value[field],(key,field))

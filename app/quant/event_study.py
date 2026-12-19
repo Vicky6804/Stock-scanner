@@ -12,7 +12,7 @@ from app.quant.momentum import momentum_features
 MomentumMetric = Literal['roc_1_pct','roc_3_pct','roc_5_pct','roc_10_pct','roc_20_pct','roc_50_pct',
     'rsi','macd','macd_histogram','stochastic_rsi','stochastic_rsi_k','stochastic_rsi_d','tsi_25_13',
     'momentum_acceleration_10_5_pp','positive_return_fraction_20','risk_adjusted_return_20',
-    'volatility_adjusted_momentum_20']
+    'volatility_adjusted_momentum_20','bearish_rsi_divergence','bullish_rsi_divergence','upside_exhaustion','downside_exhaustion']
 
 
 class MomentumRequest(BaseModel):

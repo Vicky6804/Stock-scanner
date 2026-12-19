@@ -19,7 +19,7 @@ FACTOR_DEFINITIONS = {
     'liquidity': ('Decision quote volume / intended quote order', 'candle capacity multiple, not book liquidity'),
     'mean_reversion': ('Trailing price Z-score', 'sample standard deviations; lower favors negative deviations'),
     'market_regime': ('Confirmed regime direction', '-1 / 0 / 1'),
-    'derivatives_positioning': ('Aligned historical derivatives positioning', 'unavailable with candle-only source'),
+    'derivatives_positioning': ('Last settled funding rate at or before the decision (perpetual sources; at most 24h old)', 'percent per settlement; unavailable for spot'),
     'execution_cost': ('Declared two-sided fees plus adverse slippage', 'basis points; assumed proxy, not measured spread'),
     'risk': ('Trailing downside realized volatility', 'annualized percent, continuous 365-day convention'),
 }

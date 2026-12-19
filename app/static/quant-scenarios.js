@@ -1,6 +1,6 @@
 import {drawScenarioFan,drawScenarioHistogram} from './quant-scenario-charts.js';
 const $=id=>document.getElementById(id),node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
-const date=t=>t==null?'Unavailable':new Date(t).toISOString(),format=v=>v==null?'Unavailable':!Number.isFinite(Number(v))?String(v):Math.abs(Number(v))>1e6?Number(v).toExponential(4):Number(v).toLocaleString(undefined,{maximumFractionDigits:6});
+const date=t=>t==null?'Unavailable':window.labTime(t),format=v=>v==null?'Unavailable':!Number.isFinite(Number(v))?String(v):Math.abs(Number(v))>1e6?Number(v).toExponential(4):Number(v).toLocaleString(undefined,{maximumFractionDigits:6});
 let study=null,source=null,job=null,busy=false,generation=0,listGeneration=0,controller=null,pathPage=0;
 async function api(path,options={}){const response=await fetch('/api/quant'+path,{cache:'no-store',headers:{'Content-Type':'application/json'},...options,signal:AbortSignal.any([options.signal||new AbortController().signal,AbortSignal.timeout(300000)])});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||data));return data;}
 function options(id,rows){$(id).replaceChildren(...rows.map(([value,text])=>{const e=node('option',text);e.value=value;return e;}));}

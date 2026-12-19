@@ -115,6 +115,17 @@ class BinancePublic:
     _capacity = BoundedSemaphore(4)
     _cooldowns = {}
     _observations = {}
+    _stats = {}
+
+    @classmethod
+    def _track(cls, product, ok):
+        """Caller holds _lock. Counts requests and failure streaks for prolonged-failure alerts."""
+        now = utc_ms(); s = cls._stats.setdefault(product, dict(requests=0, failures=0, consecutive_failures=0, last_success=None, failing_since=None))
+        s['requests'] += 1
+        if ok:
+            s.update(consecutive_failures=0, last_success=now, failing_since=None)
+        else:
+            s['failures'] += 1; s['consecutive_failures'] += 1; s['failing_since'] = s['failing_since'] or now
 
     def __init__(self, product: Product):
         self.product = product
@@ -143,13 +154,16 @@ class BinancePublic:
         except ProviderError as error:
             with self._lock:
                 self._observations[self.product] = dict(status='unavailable', observed_at=utc_ms(), message=str(error), retry_after=error.retry_after)
+                self._track(self.product, False)
             raise
         except (requests.RequestException, ValueError) as error:
             with self._lock:
                 self._observations[self.product] = dict(status='unavailable', observed_at=utc_ms(), message=type(error).__name__)
+                self._track(self.product, False)
             raise ProviderError('Binance public data unavailable: ' + type(error).__name__) from None
         with self._lock:
             self._observations[self.product] = dict(status='connected', observed_at=utc_ms(), request_weight=response.headers.get('X-MBX-USED-WEIGHT-1M'))
+            self._track(self.product, True)
         return result
 
     def server_time(self):
@@ -232,7 +246,12 @@ class CandleStore:
         with closing(self.connect()) as db:
             rows = db.execute('SELECT product,symbol,interval,count(*),min(opened),max(ended),max(observed) FROM research_candles GROUP BY product,symbol,interval').fetchall()
             revisions = db.execute('SELECT count(*) FROM research_revisions').fetchone()[0]
-        return dict(series=[dict(product=r[0], symbol=r[1], interval=r[2], candles=r[3], first_open=r[4], last_end=r[5], collected_at=r[6]) for r in rows], revisions=revisions)
+        series = []
+        for r in rows:
+            expected = (r[5]-r[4])//INTERVAL_MS[r[2]] if r[2] in INTERVAL_MS and r[5] and r[4] is not None else None
+            series.append(dict(product=r[0], symbol=r[1], interval=r[2], candles=r[3], first_open=r[4], last_end=r[5], collected_at=r[6],
+                               expected_span_candles=expected, missing_inside_span=max(0, expected-r[3]) if expected is not None else None))
+        return dict(series=series, revisions=revisions)
 
 
 def aggregate(candles, source_interval, target_interval):

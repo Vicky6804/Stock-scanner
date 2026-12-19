@@ -8,6 +8,7 @@ from app.quant.portfolio_ledger import SpotPortfolioLedger,LedgerError,amount,de
 from app.quant.position_lifecycle import PositionLifecycle,POSITION_ENGINE
 from app.quant.position_sizing import size_position
 from app.quant.risk_circuit import SpotLossCircuit,RISK_ENGINE
+from app.quant.portfolio_risk import PortfolioRiskPolicy,RISK_BUDGET_ENGINE,CORRELATION_ENGINE
 from app.quant.strategy_rules import RULE_ENGINE
 from app.quant.strategy_rules import RuleEvaluator
 
@@ -16,12 +17,18 @@ BACKTEST_ENGINE='fixed-universe-spot-backtest/4'
 
 @decimal_math
 def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs,capacities,*,
-                 initial_cash='10000',quote_asset='USDT',market_gap_cap_bps='100',volatility=None,feature_identity=None,strategy_reference=None):
+                 initial_cash='10000',quote_asset='USDT',market_gap_cap_bps='100',volatility=None,feature_identity=None,strategy_reference=None,
+                 portfolio_risk=None,risk_history=None,atr=None):
     """Inputs must be frozen canonical bars and causal evaluators for every symbol.
 
     Capacity keys are opening timestamps with per-symbol LiquidityBudget values.
     The entire fixed panel is validated before any ledger mutation. Gaps reject
     the run rather than compressing an incomplete execution path.
+
+    ``portfolio_risk`` optionally enables the central risk budget. When omitted, settings,
+    run hash and outputs are identical to the legacy engine. ``risk_history`` supplies
+    frozen primary bars (including context before the execution window) for causal
+    correlation evidence; only bars completed by each publication time are used.
     """
     definition=definition.model_copy(deep=True)
     symbols=sorted(definition.symbols);duration=INTERVAL_MS[definition.timeframe]
@@ -44,6 +51,11 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
         if set(group)!=set(symbols):raise LedgerError('Every symbol requires an explicit capacity value, including unavailable')
         for budget in group.values():
             if budget is not None and (not isinstance(budget,LiquidityBudget) or budget.asof>opened):raise LedgerError('Capacity must be known at its bar open')
+    policy=None
+    if portfolio_risk is not None:
+        policy=PortfolioRiskPolicy.parse(portfolio_risk)
+        if policy.correlation.interval_ms!=duration:raise LedgerError('Correlation interval must equal the primary timeframe')
+        history={s:sorted({b.end_time:b for b in list((risk_history or {}).get(s,()))+list(panel[s])}.values(),key=lambda b:b.end_time) for s in symbols}
     gap=amount(market_gap_cap_bps)
     if gap>1000:raise LedgerError('Market gap cap exceeds 1000 bps')
     settings=dict(engine=BACKTEST_ENGINE,strategy_hash=strategy_hash,strategy_reference=strategy_reference,definition=definition.model_dump(mode='json'),
@@ -53,6 +65,11 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
         capacities=identity({str(t):{s:vars(b) if b is not None else None for s,b in group.items()} for t,group in capacities.items()}),
         observations={s:identity(evaluators[s].observations) for s in symbols},volatility=identity(volatility or {}),
         engines=dict(broker=BROKER_ENGINE,execution=EXECUTION_ENGINE,ledger=LEDGER_ENGINE,position=POSITION_ENGINE,rules=RULE_ENGINE,risk=RISK_ENGINE))
+    if policy is not None:
+        settings['portfolio_risk']=policy.dump()
+        settings['risk_history']={s:[b.model_dump(mode='json') for b in history[s]] for s in symbols}
+        settings['engines'].update(risk_budget=RISK_BUDGET_ENGINE,correlation=CORRELATION_ENGINE)
+    if atr is not None:settings['atr']=identity(atr)
     run_hash=digest(settings)
     ledger=SpotPortfolioLedger(path)
     # A run owns an isolated, empty portfolio. Replaying into an existing ledger
@@ -61,7 +78,15 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
         if db.execute('SELECT 1 FROM sim_portfolios LIMIT 1').fetchone():raise LedgerError('Backtest ledger must be empty; replay into a fresh run')
     ledger.create('backtest',initial_cash,times[0],max_positions=definition.risk.max_positions,
         max_gross_pct=definition.risk.max_gross_exposure_pct,
-        max_mark_age_ms=definition.risk.max_data_age_seconds*1000,quote_asset=quote_asset)
+        max_mark_age_ms=definition.risk.max_data_age_seconds*1000,quote_asset=quote_asset,
+        risk_policy=portfolio_risk if policy is not None else None)
+    correlation_evidence=[]
+    def publish(asof):
+        # Only bars whose close is available at ``asof``; later bars cannot change earlier evidence.
+        closes={s:[(b.end_time,str(b.close)) for b in history[s] if b.end_time<=asof] for s in symbols}
+        receipt=ledger.publish_correlation('backtest',closes,asof,asof)
+        correlation_evidence.append(dict(asof=asof,snapshot_hash=receipt['snapshot_hash']))
+    if policy is not None:publish(times[0])
     life=PositionLifecycle(definition,strategy_hash,instruments)
     circuit=SpotLossCircuit(definition.risk.max_daily_loss_pct,definition.risk.max_drawdown_pct)
     broker=EventBroker(ledger,'backtest',quote_asset,definition.timeframe,costs,instruments,life,circuit)
@@ -70,6 +95,7 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
         group={s:panel[s][index] for s in symbols};ended=opened+duration
         processed=broker.process(group,capacities[opened]);groups.append(processed)
         state=processed['portfolio'];risk=processed['risk']
+        if policy is not None:publish(ended)
         curve.append(dict(time=ended,**{key:state[key] for key in ('cash','equity','realized_pnl','unrealized_pnl','fees_quote')},
             exposure_quote=text(sum((Decimal(p['market_value']) for p in state['positions']),Decimal(0))),risk=risk))
         proposals=[]
@@ -118,7 +144,8 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
                     exposure=sum((Decimal(p['market_value']) for p in state['positions']),Decimal(0))+Decimal(state['reserved_quote'])
                     headroom=max(Decimal(0),Decimal(state['equity'])*definition.risk.max_gross_exposure_pct/100-exposure)
                     vol=(volatility or {}).get(symbol,{}).get(ended)
-                    sized=size_position(definition,state['equity'],state['available_cash'],headroom,cap,stop,bar.close,f,costs,vol)
+                    sized=size_position(definition,state['equity'],state['available_cash'],headroom,cap,stop,bar.close,f,costs,vol,
+                        (atr or {}).get(symbol,{}).get(ended))
                     record['sizing']=sized
                     if sized['status']!='sized':raise LedgerError(sized['reason'])
                     spec=EntryOrder('buy',definition.execution.order_type,sized['quantity'],ended,definition.timeframe,
@@ -135,10 +162,14 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
     return dict(engine=BACKTEST_ENGINE,run_hash=run_hash,settings=settings,portfolio=final,equity_curve=curve,
         decisions=journal,execution_groups=groups,order_events=broker.records,positions=life.snapshot(),risk_events=circuit.events,
         audit=audit,reconciliation=reconciliation,
+        **(dict(risk_budget=dict(policy=policy.dump(),correlation_evidence=correlation_evidence,
+            final=ledger.risk_report('backtest',times[-1]+duration))) if policy is not None else {}),
         limitations=['Fixed user-specified universe, not point-in-time exchange membership; selection/survivorship bias remains.',
             'Unlevered spot long only. No funding, shorts, margin or liquidation model.',
             'Capacity and costs are explicit evidence/assumptions; OHLC cannot establish historical queue execution.',
             'Daily loss and drawdown use observed opening/closing equity, not an inferred intrabar equity path.',
             'Market buys use a finite close-derived gap cap. Sample-end positions remain open and marked.',
             'Primary-candle quote volume is the liquidity screening horizon. Allocation ties use ascending symbol.',
-            'This runner does not yet enforce correlation, turnover or a complete production risk policy.'])
+            'Correlation, turnover and portfolio/symbol/strategy/cluster budgets apply only when a portfolio_risk policy is supplied; '
+            'correlation clusters are a transitive threshold convention, not covariance risk decomposition. No margin or leverage model.'
+            if policy is not None else 'This runner does not yet enforce correlation, turnover or a complete production risk policy.'])

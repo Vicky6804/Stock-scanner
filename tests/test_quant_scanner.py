@@ -97,3 +97,30 @@ class CollectionTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class ScannerScoreTests(unittest.TestCase):
+    def test_percentile_ranks_mid_rank_and_unavailable(self):
+        from app.quant.scanner import percentile_ranks
+        self.assertEqual(percentile_ranks({'a':1,'b':2,'c':3}),{'a':0,'b':50,'c':100})
+        self.assertEqual(percentile_ranks({'a':1,'b':1,'c':None}),{'a':50,'b':50,'c':None})
+        self.assertEqual(percentile_ranks({'a':1,'b':None}),{'a':None,'b':None})
+
+    def test_scores_use_declared_direction_and_require_all_inputs(self):
+        from app.quant.scanner import add_scores
+        def row(r1,r4,r24,spread,vol,depth,rsi=50,vwap=0):
+            return dict(metrics={'1h':dict(return_1h=r1,return_4h=r4,return_24h=r24,adx=20,ema_alignment=1,ema_50_slope_5_pct=0.1,quote_volume_24h=vol,
+                bid_depth_quote=depth,ask_depth_quote=depth,spread_bps=spread,normalized_atr=1,realized_volatility_20_pct=1,rsi=rsi,distance_vwap_pct=vwap)})
+        rows=[row(3,3,3,1,9e9,1e6,rsi=30,vwap=-2),row(1,1,1,9,1e6,1e4,rsi=70,vwap=2),row(2,None,2,5,1e7,1e5)]
+        add_scores(rows,'1h')
+        m=[r['metrics']['1h'] for r in rows]
+        self.assertEqual(m[0]['momentum_score'],100);self.assertEqual(m[1]['momentum_score'],0);self.assertIsNone(m[2]['momentum_score'])
+        self.assertEqual(m[0]['liquidity_score'],100);self.assertEqual(m[1]['liquidity_score'],0)
+        self.assertGreater(m[0]['opportunity_mean_reversion'],m[1]['opportunity_mean_reversion'])
+        self.assertIsNone(m[2]['opportunity_trend_continuation'])
+
+    def test_default_benchmark_keeps_legacy_config_hash(self):
+        from app.quant.scanner import ScanRequest
+        request=ScanRequest();self.assertNotIn('benchmark',request.model_dump(mode='json',exclude={'columns','benchmark'}))
+        self.assertEqual(ScanRequest(benchmark='ETHUSDT').benchmark,'ETHUSDT')
+        with self.assertRaises(Exception):ScanRequest(benchmark='bad sym')

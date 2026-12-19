@@ -7,7 +7,9 @@ import tempfile
 import statsmodels
 
 from fastapi import HTTPException
-from pydantic import Field,model_validator
+from typing import Any
+
+from pydantic import Field,model_serializer,model_validator
 
 from app.quant.api import quant_router,candles,service
 from app.quant.backtest_runner import run_backtest
@@ -37,9 +39,22 @@ class BacktestRequest(StrictModel):
     market_gap_cap_bps:Decimal=Field(default=Decimal('100'),ge=0,le=1000)
     assumption_source:str=Field(min_length=10,max_length=200)
     instruments:dict[str,InstrumentAssumption]=Field(min_length=1,max_length=10)
+    # Optional central risk budget. Omitted from canonical dumps when absent so legacy
+    # request identities, run hashes and replays stay byte-identical.
+    portfolio_risk:dict[str,Any]|None=None
+
+    @model_serializer(mode='wrap')
+    def canonical(self,handler):
+        data=handler(self)
+        if data.get('portfolio_risk') is None:data.pop('portfolio_risk',None)
+        return data
 
     @model_validator(mode='after')
     def bounded(self):
+        if self.portfolio_risk is not None:
+            from app.quant.portfolio_risk import PortfolioRiskPolicy
+            try:PortfolioRiskPolicy.parse(self.portfolio_risk)
+            except LedgerError as error:raise ValueError(str(error)) from None
         if not self.dataset.closed_only or not 2<=self.dataset.limit<=1000:raise ValueError('Backtests require 2 to 1000 closed primary candles')
         if self.dataset.limit*len(self.instruments)>4000:raise ValueError('Backtest panel exceeds 4000 symbol-bars')
         return self
@@ -66,6 +81,7 @@ def execute_frozen(definition,strategy_hash,request,datasets,strategy_reference,
     observations={s:strategy_observations(definition,datasets[s]) for s in definition.symbols}
     evaluators={s:RuleEvaluator(rows,definition.blocks) for s,rows in observations.items()}
     bars={s:[Candle.model_validate(b) for b in data['bars']] for s,data in primary.items()}
+    history=bars
     if execution_window is not None:
         start,end=execution_window
         bars={s:[b for b in series if start<=b.open_time and b.end_time<=end] for s,series in bars.items()}
@@ -75,11 +91,16 @@ def execute_frozen(definition,strategy_hash,request,datasets,strategy_reference,
         for b in next(iter(bars.values()))}
     volatility={s:{r['end_time']:str(r['realized_volatility_pct']) for r in rows[definition.timeframe]
         if r.get('realized_volatility_pct') is not None and r['realized_volatility_pct']>0} for s,rows in observations.items()}
+    atr=None
+    if definition.sizing.method=='atr_risk':
+        atr={s:{r['end_time']:str(r['atr']) for r in rows[definition.timeframe] if r.get('atr') is not None and r['atr']>0} for s,rows in observations.items()}
     costs=TradingCosts(request.spread_bps,definition.execution.slippage_bps_per_side,request.assumption_source)
     with tempfile.TemporaryDirectory(prefix='strategy-backtest-') as directory:
         return run_backtest(Path(directory)/'ledger.sqlite3',definition,strategy_hash,bars,evaluators,instruments,costs,capacities,
             initial_cash=request.initial_cash,quote_asset=request.quote_asset,market_gap_cap_bps=request.market_gap_cap_bps,
-            volatility=volatility,strategy_reference=strategy_reference,feature_identity=dict(**feature_identity(),
+            volatility=volatility,strategy_reference=strategy_reference,
+            **(dict(portfolio_risk=request.portfolio_risk,risk_history=history) if request.portfolio_risk is not None else {}),
+            **(dict(atr=atr) if atr is not None else {}),feature_identity=dict(**feature_identity(),
                 dataset_hashes={s:{f:d['dataset_hash'] for f,d in frames.items()} for s,frames in datasets.items()}))
 
 

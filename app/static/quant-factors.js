@@ -30,9 +30,24 @@ function diagnostics(){
   const selected=rows[exposure];$('factor-decile-status').textContent=result.research.decile_reason||'Ten ascending midrank buckets; ties can leave empty bins. Counts are complete asset-label observations; no empty bin is assigned zero return.';
   table('factor-deciles',['Decile','Complete asset-label observations','Mean net forward return (%)'],(selected?.deciles||[]).map(row=>[row.decile,row.count,n(row.mean_net_return_pct)]));
   table('factor-regimes',['Known benchmark direction','Complete decisions','Valid IC','Mean IC','Mean rank IC','High net (%)'],result.research.regime_summary.filter(r=>r.horizon===h&&r.exposure===exposure).map(r=>[r.benchmark_regime_direction,r.complete_outcome_decisions,r.valid_ic_decisions,n(r.means.information_coefficient),n(r.means.rank_information_coefficient),n(r.means.high_mean_net_pct)]));
+  bars('factor-decile-chart',(selected?.deciles||[]).map(r=>[String(r.decile),r.mean_net_return_pct]),'Mean net forward return by factor decile (%)');
   const decay=result.research.matched_horizon_decay;
   $('factor-decay-detail').textContent=`${decay.complete_decisions} identical decision dates. ${decay.convention}. Overlapping forward outcomes are still dependent.`;
+  bars('factor-decay-chart',Object.entries(decay.summary).map(([h,summary])=>[h+' bars',summary[exposure]?.means.rank_information_coefficient]),'Mean rank IC by forward horizon (matched decisions)');
   table('factor-decay',['Forward bars','Matched decisions','Valid IC','Mean IC','Mean rank IC','High net (%)','High minus low (pp)'],Object.entries(decay.summary).map(([h,summary])=>{const r=summary[exposure];return [h,r.complete_outcome_decisions,r.valid_ic_decisions,n(r.means.information_coefficient),n(r.means.rank_information_coefficient),n(r.means.high_mean_net_pct),n(r.means.high_minus_low_pp)];}));
+}
+function bars(id,items,label){
+  // Zero-based bar chart; unavailable values are labeled, never drawn as zero.
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),W=600,H=180,pad=28,known=items.map(i=>i[1]).filter(v=>v!=null).map(Number);
+  const box=$(id);if(!box)return;if(!known.length){box.replaceChildren(node('p',label+': unavailable.'));return;}
+  const lo=Math.min(0,...known),hi=Math.max(0,...known),span=hi-lo||1,y=v=>pad+(hi-v)/span*(H-2*pad),w=(W-20)/items.length;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('role','img');svg.setAttribute('aria-label',label);
+  const axis=document.createElementNS(ns,'line');axis.setAttribute('x1',10);axis.setAttribute('x2',W-10);axis.setAttribute('y1',y(0));axis.setAttribute('y2',y(0));axis.setAttribute('class','q-guide');svg.append(axis);
+  items.forEach(([name,v],i)=>{const x=10+i*w,t=document.createElementNS(ns,'text');t.setAttribute('x',x+w/2);t.setAttribute('y',H-6);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','11');t.setAttribute('fill','currentColor');t.textContent=name;svg.append(t);
+    if(v==null){const u=document.createElementNS(ns,'text');u.setAttribute('x',x+w/2);u.setAttribute('y',y(0)-4);u.setAttribute('text-anchor','middle');u.setAttribute('font-size','10');u.setAttribute('fill','currentColor');u.textContent='n/a';svg.append(u);return;}
+    const r=document.createElementNS(ns,'rect'),val=Number(v);r.setAttribute('x',x+w*.15);r.setAttribute('width',w*.7);r.setAttribute('y',Math.min(y(0),y(val)));r.setAttribute('height',Math.max(1,Math.abs(y(val)-y(0))));
+    r.setAttribute('fill',val>=0?'rgba(102,181,232,.75)':'rgba(223,185,115,.75)');const tip=document.createElementNS(ns,'title');tip.textContent=`${name}: ${v}`;r.append(tip);svg.append(r);});
+  box.replaceChildren(node('h3',label),svg);
 }
 function correlations(){
   const names=result.settings.model.factors.filter(f=>Number(f.weight)>0).map(f=>f.factor),pairs=result.research.factor_correlations;

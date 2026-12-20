@@ -32,7 +32,7 @@ def stream_candle(payload, symbol, interval):
 
 @quant_router.websocket('/stream')
 async def stream(websocket: WebSocket, product: Product = 'spot',
-                 symbol: str = Query('BTCUSDT', pattern=r'^[A-Z0-9]{3,30}$'), interval: Interval = '1m'):
+                 symbol: str = Query('BTCUSDT', pattern=r'^[A-Z0-9]{2,30}$'), interval: Interval = '1m'):
     await websocket.accept()
     if not _capacity.acquire(blocking=False):
         await websocket.send_json(dict(type='status', status='unavailable', message='Research stream capacity reached'))

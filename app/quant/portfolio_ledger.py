@@ -158,7 +158,7 @@ class SpotPortfolioLedger:
         if asof>now or not isinstance(source,str) or not source or len(source)>200:raise LedgerError('Mark must have available timestamp and explicit source')
         with self.connection(True) as db:
             account=self._portfolio(db,portfolio,now)
-            if not re.fullmatch('[A-Z0-9]{3,30}',symbol) or not symbol.endswith(account['quote_asset']):raise LedgerError('Instrument does not match the portfolio quote asset')
+            if not re.fullmatch('[A-Z0-9]{2,30}',symbol) or not symbol.endswith(account['quote_asset']):raise LedgerError('Instrument does not match the portfolio quote asset')
             previous=db.execute('SELECT price,asof,source FROM sim_marks WHERE portfolio=? AND symbol=?',(portfolio,symbol)).fetchone()
             if previous and (asof<previous['asof'] or asof==previous['asof'] and (Decimal(previous['price'])!=price or previous['source']!=source)):
                 raise LedgerError('Out-of-order or conflicting same-time mark')
@@ -282,7 +282,7 @@ class SpotPortfolioLedger:
         key(order_id);key(symbol);timestamp(now)
         if not isinstance(strategy_hash,str) or not re.fullmatch('[a-f0-9]{64}',strategy_hash):raise LedgerError('Saved strategy content hash is required')
         if side not in ('buy','sell'):raise LedgerError('Spot orders must buy or sell')
-        if not isinstance(quote_asset,str) or not re.fullmatch('[A-Z0-9]{2,15}',quote_asset) or not re.fullmatch('[A-Z0-9]{3,30}',symbol) or not symbol.endswith(quote_asset):
+        if not isinstance(quote_asset,str) or not re.fullmatch('[A-Z0-9]{2,15}',quote_asset) or not re.fullmatch('[A-Z0-9]{2,30}',symbol) or not symbol.endswith(quote_asset):
             raise LedgerError('Explicit instrument quote asset must match the symbol')
         quantity,reserve_price,fee=amount(quantity,True),amount(reserve_price,True),amount(fee_bps)
         f=precision(filters);limit=amount(limit_price,True) if limit_price is not None else None

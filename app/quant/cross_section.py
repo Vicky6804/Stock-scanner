@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.quant.api import candles,quant_router
 from app.quant.event_study import forward_label
 from app.quant.labs_api import _slots
-from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,encoded,utc_ms
+from app.quant.market_data import adjacent,Candle,CandleQuery,INTERVAL_MS,encoded,utc_ms
 
 ENGINE='cross-sectional-research/2'
 
@@ -20,8 +20,8 @@ ENGINE='cross-sectional-research/2'
 class CrossRequest(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
     dataset:CandleQuery=Field(default_factory=CandleQuery)
-    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]]=Field(default_factory=lambda:['ETHUSDT','SOLUSDT'],min_length=2,max_length=10)
-    benchmark:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{2,30}$')]]=Field(default_factory=lambda:['ETHUSDT','SOLUSDT'],min_length=2,max_length=10)
+    benchmark:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     lookbacks:list[Annotated[int,Field(strict=True,ge=1,le=250)]]=Field(default_factory=lambda:[5,20,50],min_length=1,max_length=6)
     horizons:list[Annotated[int,Field(strict=True,ge=1,le=100)]]=Field(default_factory=lambda:[1,5,20],min_length=1,max_length=6)
     ranking:Literal['momentum','relative']='relative'
@@ -66,7 +66,7 @@ def pearson(left,right):
 def contiguous(series,index,length,duration):
     if index<length:return None
     window=series[index-length:index+1]
-    if any(b.open_time!=a.end_time or b.end_time-b.open_time!=duration for a,b in zip(window,window[1:])):return None
+    if any(not adjacent(a,b) or b.end_time-b.open_time!=duration for a,b in zip(window,window[1:])):return None
     return window
 
 
@@ -149,6 +149,7 @@ def cross_study(data,request):
 
 @quant_router.post('/labs/cross-sectional')
 def cross_lab(request:CrossRequest):
+    from app.quant.market_data import use_calendar;use_calendar(request.dataset.product)
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:
         try:start,end=request.dataset.bounds(utc_ms())

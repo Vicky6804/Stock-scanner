@@ -22,6 +22,7 @@ class StrategySettings(BaseModel):
     name: str = Field(default="My momentum rules", min_length=1, max_length=80)
     trigger: Literal["macd_cross", "ema_cross", "breakout"] = "macd_cross"
     direction: Literal["long", "short", "both"] = "long"
+    ma_type: Literal["ema", "sma"] = "ema"
     fast: int = Field(default=12, ge=2, le=100)
     slow: int = Field(default=26, ge=3, le=200)
     signal: int = Field(default=9, ge=2, le=100)
@@ -63,7 +64,7 @@ class StrategySettings(BaseModel):
     @model_validator(mode="after")
     def check_rules(self):
         if self.fast >= self.slow:
-            raise ValueError("Fast EMA must be shorter than slow EMA")
+            raise ValueError("Fast moving average must be shorter than slow")
         if self.rsi_low >= self.rsi_high:
             raise ValueError("RSI lower bound must be below the upper bound")
         for value in (self.entry_start, self.entry_end, self.exit_time):
@@ -124,7 +125,7 @@ def rule_checks(bars, values, index, settings, side):
     checks = [dict(rule=settings.trigger, passed=bool(trigger), value=current.get("macd_histogram") if settings.trigger == "macd_cross" else bars[index]["close"])]
     if settings.trend_filter:
         fast, slow = current["ema_fast"], current["ema_slow"]
-        checks.append(dict(rule="EMA trend", passed=fast is not None and slow is not None and (fast > slow if long else fast < slow), value=fast))
+        checks.append(dict(rule=f"{settings.ma_type.upper()} trend", passed=fast is not None and slow is not None and (fast > slow if long else fast < slow), value=fast))
     if settings.vwap_filter:
         vwap = current["vwap"]
         checks.append(dict(rule="Session bar VWAP", passed=vwap is not None and (bars[index]["close"] > vwap if long else bars[index]["close"] < vwap), value=vwap))
@@ -171,6 +172,13 @@ def simulate(bars, settings, market, interval, tz, *, trading_start=0, finalize=
     """Evaluate at close, enter next bar open, and resolve ambiguous bars stop-first."""
     values = indicator_series(bars, settings.fast, settings.slow, settings.signal,
                               settings.atr_period, settings.volume_period, settings.rsi_period)
+    if settings.ma_type == "sma":  # crossover and trend filter use simple averages; MACD stays EMA-based
+        closes = [bar["close"] for bar in bars]
+        for key, n in (("ema_fast", settings.fast), ("ema_slow", settings.slow)):
+            run = 0.0
+            for i, close in enumerate(closes):
+                run += close - (closes[i - n] if i >= n else 0)
+                values[i][key] = run / n if i >= n - 1 else None
     zone = ZoneInfo(tz)
     equity = peak = settings.initial_equity
     day, day_start, day_trades = None, equity, 0

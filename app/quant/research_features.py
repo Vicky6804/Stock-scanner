@@ -5,7 +5,7 @@ from statistics import mean, stdev
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.indicators import ema
-from app.quant.market_data import INTERVAL_MS
+from app.quant.market_data import INTERVAL_MS, adjacent
 from app.quant.momentum import momentum_features
 from app.quant.structure import confirmed_structure, add_structure_context
 
@@ -161,7 +161,7 @@ def research_features(candles, interval, parameters=None):
     start = 0
     while start<len(candles):
         end = start+1
-        while end<len(candles) and candles[end].open_time==candles[end-1].end_time:
+        while end<len(candles) and adjacent(candles[end-1],candles[end]):
             end += 1
         segment = candles[start:end]
         bars = [{key:float(getattr(c,key)) for key in ('open','high','low','close')} for c in segment]

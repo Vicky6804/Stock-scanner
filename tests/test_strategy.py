@@ -103,3 +103,18 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(result["halted"])
         self.assertEqual(result["trades"][0]["reason"], "Drawdown exit")
         self.assertIn("Drawdown/equity circuit breaker", result["guard_state"]["reasons"])
+
+
+class MovingAverageTypeTests(unittest.TestCase):
+    def test_sma_lines_are_plain_averages_and_ema_default_unchanged(self):
+        bars = [dict(bar(0, op=100 + i, high=102 + i, low=99 + i, close=100 + i + (i % 3)),
+                     time=f"2025-01-02T{10 + i * 5 // 60:02d}:{i * 5 % 60:02d}:00+00:00") for i in range(60)]
+        closes = [b["close"] for b in bars]
+        sma = simulate(bars, StrategySettings(trigger="ema_cross", ma_type="sma", fast=5, slow=20), "crypto", "5m", "UTC")
+        last = sma["indicators"][-1]
+        self.assertAlmostEqual(last["ema_fast"], sum(closes[-5:]) / 5, places=9)
+        self.assertAlmostEqual(last["ema_slow"], sum(closes[-20:]) / 20, places=9)
+        self.assertIsNone(sma["indicators"][18]["ema_slow"])
+        ema = simulate(bars, StrategySettings(trigger="ema_cross", fast=5, slow=20), "crypto", "5m", "UTC")
+        self.assertNotAlmostEqual(ema["indicators"][-1]["ema_fast"], last["ema_fast"], places=6)
+        self.assertEqual(ema["indicators"][-1]["macd"], last["macd"])  # MACD stays EMA-based

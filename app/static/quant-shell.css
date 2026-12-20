@@ -189,3 +189,9 @@ body.app-shell button[id$="-run"]:hover:not(:disabled), body.app-shell button[id
 html[data-theme="light"] body.app-shell .side-group a[aria-current="page"]::before { background: var(--accent); }
 .crumbs [aria-hidden] { color: var(--quiet); }
 html[data-theme="light"] body.app-shell .research-badge { color: #6a4300; border-color: #d7b26b; background: #fff4dc; }
+
+/* NSE market: crypto-only modules stay reachable but are visibly marked. */
+.q-crypto-only{opacity:.55}
+.q-crypto-only::after{content:"crypto";margin-left:6px;padding:0 5px;border-radius:4px;font-size:10px;border:1px solid currentColor;vertical-align:middle}
+.q-market-note:empty{display:none}
+.q-market-note{margin:-4px 0 12px;font-size:13px}

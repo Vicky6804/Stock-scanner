@@ -4,7 +4,7 @@ import math
 from statistics import mean, stdev
 
 from app.indicators import ema, indicator_series
-from app.quant.market_data import Candle, INTERVAL_MS
+from app.quant.market_data import Candle, INTERVAL_MS, adjacent
 
 
 def directional_movement(bars, period=14):
@@ -44,7 +44,7 @@ def features(candles: list[Candle], interval):
         raise ValueError('Features require completed candles')
     segments, group = [], []
     for candle in candles:
-        if group and candle.open_time != group[-1].end_time:
+        if group and not adjacent(group[-1], candle):
             segments.append(group)
             group = []
         group.append(candle)
@@ -66,6 +66,7 @@ def features(candles: list[Candle], interval):
         movement = directional_movement(bars)
         closes = [bar['close'] for bar in bars]
         averages = {n: ema(closes, n) for n in (20, 50, 200)}
+        simple = {n: [sum(closes[i-n+1:i+1]) / n if i >= n-1 else None for i in range(len(closes))] for n in (50, 200)}
         returns = [None] + [math.log(b) - math.log(a) for a, b in zip(closes, closes[1:])]
         for i, (candle, existing) in enumerate(zip(segment, values)):
             lookback = closes[max(0, i - 19):i + 1]
@@ -87,6 +88,7 @@ def features(candles: list[Candle], interval):
                        roc_10_pct=100 * (closes[i] / closes[i - 10] - 1) if i >= 10 else None,
                        ema_50_slope_5_pct=100*(averages[50][i]/averages[50][i-5]-1) if i >= 54 else None,
                        **movement[i],
+                       **{f'sma_{n}': simple[n][i] for n in simple},
                        **{f'ema_{n}': averages[n][i] for n in averages})
             if duration >= 86400000 or segment[0].open_time % 86400000 and candle.open_time // 86400000 == segment[0].open_time // 86400000:
                 row['vwap'] = None  # A truncated first session cannot claim a full-session VWAP.

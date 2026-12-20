@@ -170,7 +170,7 @@ def overview(identifier: str, timeframe: Interval='1h', categories: str|None=Non
         try:mapping=json.loads(categories)
         except ValueError:raise HTTPException(422,'categories must be a JSON object') from None
         if (not isinstance(mapping,dict) or len(mapping)>50 or any(not isinstance(k,str) or not 0<len(k)<=40 or not isinstance(v,list) or len(v)>200
-                or any(not isinstance(x,str) or not re.fullmatch(r'[A-Z0-9]{3,30}',x) for x in v) for k,v in mapping.items())):
+                or any(not isinstance(x,str) or not re.fullmatch(r'[A-Z0-9]{2,30}',x) for x in v) for k,v in mapping.items())):
             raise HTTPException(422,'categories must map up to 50 names to lists of exchange symbols')
         if not category_source or len(category_source.strip())<5:raise HTTPException(422,'category_source is required with a categories mapping')
     try:

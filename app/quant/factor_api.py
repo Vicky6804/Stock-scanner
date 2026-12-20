@@ -45,7 +45,7 @@ def source_data(datasets,errors,request):
     for symbol,source in datasets.items():
         if not isinstance(source,dict):raise LedgerError('Each frozen dataset must be a mapping')
         if not isinstance(source.get('bars'),list) or len(source['bars'])>1000:raise LedgerError('Frozen factor source exceeds1000bars')
-        if any(source.get(k)!=v for k,v in dict(schema=1,venue='binance',product=request.dataset.product,symbol=symbol,
+        if any(source.get(k)!=v for k,v in dict(schema=1,venue='yahoo-nse' if request.dataset.product=='nse' else 'binance',product=request.dataset.product,symbol=symbol,
                 interval=request.dataset.interval,start=request.dataset.start,end=request.dataset.end).items()):
             raise LedgerError('Frozen factor source product, interval or window differs')
         identity={k:source[k] for k in ('schema','venue','product','symbol','interval','start','end','bars')}
@@ -76,6 +76,7 @@ def report(datasets,errors,request,calculated_at,funding=None):
 
 @quant_router.post('/labs/factors')
 def factor_lab(request:FactorRequest):
+    from app.quant.market_data import use_calendar;use_calendar(request.dataset.product)
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:
         start,end=request.dataset.bounds(utc_ms());duration=INTERVAL_MS[request.dataset.interval]

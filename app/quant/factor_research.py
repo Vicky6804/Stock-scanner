@@ -10,7 +10,7 @@ from pydantic import Field, field_validator, model_validator
 from app.quant.event_study import forward_label
 from app.quant.factor_model import (FactorGates, FactorModel, correlation, deciles, exact_setting,
     groups, score_panel, target_turnover)
-from app.quant.market_data import CandleQuery, INTERVAL_MS
+from app.quant.market_data import adjacent,CandleQuery, INTERVAL_MS
 from app.quant.performance import number
 from app.quant.portfolio_ledger import LedgerError, decimal_math, text
 from app.quant.regime import add_regimes
@@ -21,8 +21,8 @@ from app.quant.volume import add_volume
 
 class FactorRequest(StrictModel):
     dataset: CandleQuery = Field(default_factory=CandleQuery)
-    symbols: list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]] = Field(default_factory=lambda:['ETHUSDT','SOLUSDT','BNBUSDT'],min_length=3,max_length=20)
-    benchmark: str = Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbols: list[Annotated[str,Field(pattern=r'^[A-Z0-9]{2,30}$')]] = Field(default_factory=lambda:['ETHUSDT','SOLUSDT','BNBUSDT'],min_length=3,max_length=20)
+    benchmark: str = Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     model: FactorModel = Field(default_factory=FactorModel)
     gates: FactorGates = Field(default_factory=FactorGates)
     parameters: ResearchParameters = Field(default_factory=ResearchParameters)
@@ -62,7 +62,7 @@ def feature_series(data,request):
 def trailing_return(bars,index,lookback,duration):
     if index is None or index<lookback:return None
     window=bars[index-lookback:index+1]
-    if any(b.open_time!=a.end_time or b.end_time-b.open_time!=duration for a,b in zip(window,window[1:])):return None
+    if any(not adjacent(a,b) or b.end_time-b.open_time!=duration for a,b in zip(window,window[1:])):return None
     return window[-1].close/window[0].close-1
 
 

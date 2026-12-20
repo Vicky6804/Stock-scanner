@@ -90,3 +90,15 @@ class StreamNormalizationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SimpleMovingAverageFeatureTests(unittest.TestCase):
+    def test_sma_50_and_200_are_plain_trailing_means(self):
+        data = candles()
+        out = features(data, '1m')
+        closes = [float(c.close) for c in data]
+        for i in (49, 120, 219):
+            self.assertAlmostEqual(out[i]['sma_50'], sum(closes[i - 49:i + 1]) / 50, places=9)
+        self.assertAlmostEqual(out[219]['sma_200'], sum(closes[20:220]) / 200, places=9)
+        self.assertIsNone(out[48]['sma_50'])
+        self.assertIsNone(out[198]['sma_200'])

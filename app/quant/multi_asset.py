@@ -161,11 +161,11 @@ class Costs(BaseModel):
 
 class RotationRequest(Costs):
     symbols:list[str]=Field(min_length=3,max_length=20)
-    product:Literal['spot','perpetual']='spot'
-    interval:Literal['1h','4h','1d']='4h'
+    product:Literal['spot','perpetual','nse']='spot'
+    interval:Literal['1h','4h','1d']='4h'  # NSE: 1d only
     limit:int=Field(default=1000,ge=100,le=1000,strict=True)
     mode:Literal['cross_sectional','relative_strength']='cross_sectional'
-    benchmark:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    benchmark:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     lookback:int=Field(default=42,ge=2,le=500,strict=True)
     skip:int=Field(default=1,ge=0,le=50,strict=True)
     rebalance_every:int=Field(default=6,ge=1,le=500,strict=True)
@@ -178,9 +178,10 @@ class RotationRequest(Costs):
     def check(self):
         import re
         self.symbols=list(dict.fromkeys(s.strip().upper() for s in self.symbols))
-        if any(not re.fullmatch(r'[A-Z0-9]{3,30}',s) for s in self.symbols):raise ValueError('Invalid symbol')
+        if any(not re.fullmatch(r'[A-Z0-9]{2,30}',s) for s in self.symbols):raise ValueError('Invalid symbol')
         if len(self.symbols)<3:raise ValueError('At least three distinct symbols')
         if self.top_k>=len(self.symbols):raise ValueError('top_k must be smaller than the universe')
+        if self.product=='nse' and self.interval!='1d':raise ValueError('NSE rotation uses daily candles (1d)')
         if self.lookback+self.skip+10>self.limit:raise ValueError('Lookback and skip leave too few bars')
         return self
 
@@ -206,6 +207,7 @@ def _align(datasets):
 
 @quant_router.post('/labs/rotation')
 def rotation_lab(request:RotationRequest):
+    from app.quant.market_data import use_calendar;use_calendar(request.product)
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:
         needed=list(dict.fromkeys([*request.symbols,*( [request.benchmark] if request.mode=='relative_strength' else [])]))
@@ -216,7 +218,8 @@ def rotation_lab(request:RotationRequest):
         aligned,common=_align({**universe,**({request.benchmark:datasets[request.benchmark]} if request.mode=='relative_strength' else {})})
         duration=INTERVAL_MS[request.interval]
         if len(common)<request.lookback+request.skip+10:raise HTTPException(422,'Too few common bars')
-        if any(b-a!=duration for a,b in zip(common,common[1:])):raise HTTPException(422,'Common timeline has gaps; rotation requires contiguous aligned bars')
+        from app.quant.nse_data import has_gaps  # NSE: nights, weekends and holidays are not gaps
+        if has_gaps(common,request.interval,request.product):raise HTTPException(422,'Common timeline has gaps; rotation requires contiguous aligned bars')
         bench=aligned.pop(request.benchmark) if request.mode=='relative_strength' and request.benchmark not in request.symbols else aligned.get(request.benchmark)
         result=simulate_rotation({s:aligned[s] for s in universe},request.model_dump(),bench)
         used={**{s:aligned[s] for s in universe},**({'benchmark:'+request.benchmark:bench} if bench is not None else {})}
@@ -232,7 +235,7 @@ def rotation_lab(request:RotationRequest):
 
 
 class CarryRequest(Costs):
-    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     interval:Literal['1h','4h']='1h'
     limit:int=Field(default=500,ge=50,le=500,strict=True)
     enter_annualized_pct:float=Field(default=10,ge=-100,le=1000)
@@ -268,7 +271,7 @@ def funding_carry_lab(request:CarryRequest):
 
 
 class ImbalanceRequest(Costs):
-    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     product:Literal['spot','perpetual']='spot'
     interval:Literal['5m','15m','30m','1h','4h']='15m'
     limit:int=Field(default=1000,ge=100,le=1000,strict=True)

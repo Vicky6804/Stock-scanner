@@ -167,7 +167,7 @@ class FuturesData:
 
 class DerivativesRequest(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
-    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     interval:Literal[RATIO_PERIODS]='1h'
     limit:int=Field(default=500,ge=50,le=500,strict=True)
     end:int|None=Field(default=None,gt=0)

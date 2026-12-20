@@ -1,5 +1,7 @@
 """Independent causal state machines; confidence means evidence agreement, not profit."""
 
+from app.quant.market_data import adjacent
+
 LABELS = {
     'direction': {-1:'bearish',0:'neutral',1:'bullish'},
     'trend': {0:'range-bound',1:'weak trend',2:'strong trend'},
@@ -46,7 +48,7 @@ def add_regimes(candles,observations,p):
     since={name:None for name in LABELS};ages={name:0 for name in LABELS}
     transitions=[];previous=None
     for candle,row in zip(candles,observations):
-        gap=previous is not None and previous.end_time!=candle.open_time
+        gap=previous is not None and not adjacent(previous,candle)
         if gap:
             for name in LABELS:
                 if states[name] is not None:

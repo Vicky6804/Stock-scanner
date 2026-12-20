@@ -11,7 +11,7 @@ from app.quant.market_data import Interval,Product,INTERVAL_MS
 from app.quant.research_contract import ALL_METRICS
 from app.quant.research_features import ResearchParameters
 
-FIELDS=ALL_METRICS | {'close','open','high','low','ema_20','ema_50','ema_200','atr','vwap'}
+FIELDS=ALL_METRICS | {'close','open','high','low','ema_20','ema_50','ema_200','sma_20','sma_50','sma_200','atr','vwap'}
 RULE_ENGINE='strategy-rules/1'
 
 
@@ -121,7 +121,7 @@ class StrategyDefinition(StrictModel):
     assumptions:list[str]=Field(min_length=1,max_length=20)
     failure_scenarios:list[str]=Field(min_length=1,max_length=20)
     product:Product='spot'
-    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]]=Field(min_length=1,max_length=20)
+    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{2,30}$')]]=Field(min_length=1,max_length=20)
     direction:Literal['long','short','both']='long'
     timeframe:Interval='1h'
     parameters:ResearchParameters=Field(default_factory=ResearchParameters)

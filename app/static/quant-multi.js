@@ -21,10 +21,10 @@ async function run(key,path,body,render){const status=$(key+'-status');$(key+'-r
     $(key+'-methods').replaceChildren(...d.methods.map(m=>node('p',m)));}
   catch(e){status.textContent='Simulation unavailable: '+e.message;}finally{$(key+'-run').disabled=false;}}
 $('rot-form').addEventListener('submit',e=>{e.preventDefault();
-  run('rot','/labs/rotation',{symbols:$('rot-symbols').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean),mode:$('rot-mode').value,benchmark:$('rot-benchmark').value.trim().toUpperCase(),
+  run('rot','/labs/rotation',{product:$('q-product').value,symbols:$('rot-symbols').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean),mode:$('rot-mode').value,benchmark:$('rot-benchmark').value.trim().toUpperCase(),
     interval:$('rot-interval').value,lookback:Number($('rot-lookback').value),skip:Number($('rot-skip').value),rebalance_every:Number($('rot-every').value),top_k:Number($('rot-k').value),
     absolute_filter:$('rot-abs').value==='true',...costs('rot')},d=>{const r=d.research,s=r.summary;
-    $('rot-status').textContent=`${d.status.toUpperCase()} · ${d.window.bars} aligned ${d.settings.interval} bars, ${t(d.window.start)} to ${t(d.window.end)} · Binance ${d.settings.product} · analysis ${d.analysis_hash.slice(0,16)}…`;
+    $('rot-status').textContent=`${d.status.toUpperCase()} · ${d.window.bars} aligned ${d.settings.interval} bars, ${t(d.window.start)} to ${t(d.window.end)} · ${d.settings.product==='nse'?'NSE (Yahoo)':'Binance '+d.settings.product} · analysis ${d.analysis_hash.slice(0,16)}…`;
     metrics('rot-summary',[['Total return (%)',num(s.total_return_pct,2)],['Equal-weight buy and hold (%)',num(s.buy_and_hold_return_pct,2)],['Max drawdown (%)',num(s.max_drawdown_pct,2)],
       ['Rebalances',s.rebalance_count],['Turnover (× equity)',num(s.turnover,2)],['Total costs',num(s.total_costs,2)]]);
     chart('rot-chart',[{name:'Rotation',color:'#4080ff',colorName:'blue',points:r.equity.map(p=>({x:p.time,y:p.equity}))},{name:'Buy and hold',color:'#808c9e',colorName:'grey',points:r.buy_and_hold.map(p=>({x:p.time,y:p.equity}))}],'Rotation equity versus buy and hold');

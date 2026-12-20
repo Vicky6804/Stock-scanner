@@ -8,7 +8,7 @@ const colors = {
   pinned: "#8fb5ff",
 };
 const intervalNames = {
-  "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes",
+  "30s": "30 seconds", "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes",
   "1h": "1 hour", "1d": "Daily", "1wk": "Weekly", "1mo": "Monthly",
 };
 const integer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0, notation: "compact" });
@@ -126,7 +126,7 @@ function suggestDates() {
 }
 
 function timeFormatters(chart) {
-  const intraday = ["1m", "5m", "15m", "1h"].includes(chart.interval);
+  const intraday = ["30s", "1m", "5m", "15m", "1h"].includes(chart.interval);
   const timeZone = chart.timezone || "UTC";
   const dateOptions = { timeZone, month: "short", day: "numeric" };
   const cursorOptions = { ...dateOptions, year: "numeric" };
@@ -147,7 +147,7 @@ function timeFormatters(chart) {
 }
 
 function pointTime(point) {
-  if (!["1m", "5m", "15m", "1h"].includes(activeChart.interval) && point.session_date) {
+  if (!["30s", "1m", "5m", "15m", "1h"].includes(activeChart.interval) && point.session_date) {
     return sessionText(point.session_date);
   }
   return formatDateTime.format(new Date(point.time));

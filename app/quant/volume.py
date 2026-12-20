@@ -4,6 +4,7 @@ import math
 from statistics import mean
 
 from app.quant.market_data import INTERVAL_MS
+from app.quant.market_data import adjacent
 
 ZERO = Decimal(0)
 DAY = 86400000
@@ -41,7 +42,7 @@ def add_volume(candles,observations,interval,p):
     obv=ad=ZERO
     latest_profile=None
     for candle,row in zip(candles,observations):
-        if previous is None or previous.end_time!=candle.open_time:
+        if previous is None or not adjacent(previous,candle):
             segment=[];typicals=[];flows=[];positive=[];negative=[];slots={};obv=ad=ZERO
             if anchor_seen:
                 anchor_valid=False

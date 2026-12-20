@@ -2,6 +2,7 @@
 
 from calendar import monthrange
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 import logging
@@ -20,7 +21,7 @@ from yfinance.exceptions import YFTickerMissingError
 
 Market = Literal["crypto", "indian_stocks", "us_stocks"]
 ChartRange = Literal["1d", "5d", "1mo", "60d", "3mo", "6mo", "ytd", "1y", "5y", "max", "custom"]
-Interval = Literal["auto", "1m", "5m", "15m", "1h", "1d", "1wk", "1mo"]
+Interval = Literal["auto", "30s", "1m", "5m", "15m", "1h", "1d", "1wk", "1mo"]
 
 chart_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ CACHE_TTL = 60
 CACHE_SIZE = 64
 MARKET_TIMEZONES = {"crypto": "UTC", "indian_stocks": "Asia/Kolkata", "us_stocks": "America/New_York"}
 MARKET_CURRENCIES = {"crypto": "USDT", "indian_stocks": "INR", "us_stocks": "USD"}
-INTRADAY_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "1h": 60}
+INTRADAY_MINUTES = {"30s": 0.5, "1m": 1, "5m": 5, "15m": 15, "1h": 60}
 MONTHS = {"1mo": 1, "3mo": 3, "6mo": 6, "1y": 12, "5y": 60}
 _cache = OrderedDict()
 _cache_lock = Lock()
@@ -112,6 +113,12 @@ def _window(market: Market, chart_range: ChartRange, requested_interval: Interva
         else:
             interval = "1d"
 
+    if interval == "30s":
+        if market != "crypto":
+            raise HTTPException(422, "30-second candles are only available for crypto. Stock data providers start at 1 minute.")
+        if chart_range != "1d":
+            raise HTTPException(422, "30-second candles cover the last 8 hours. Choose the 1D range.")
+        return Window(interval, today - timedelta(days=1), end)
     if chart_range == "max" and interval not in ("1wk", "1mo"):
         raise HTTPException(422, "Use weekly or monthly bars for the maximum chart range.")
     if interval in INTRADAY_MINUTES:
@@ -153,7 +160,34 @@ def _binance_batch(params: dict) -> list:
     return rows
 
 
+SUB_MINUTE_HOURS = 8
+
+
+def _binance_30s_points(symbol: str) -> list[dict]:
+    """Last SUB_MINUTE_HOURS of 30-second candles, aggregated from Binance 1-second klines.
+    Seconds with no trades are absent from Binance; a 30-second bucket uses whatever seconds exist."""
+    end = int(datetime.now(timezone.utc).timestamp() * 1000) // 30000 * 30000  # exclude the forming bucket
+    begin = end - SUB_MINUTE_HOURS * 3600000
+    pages = [(t, min(t + 1000000, end) - 1) for t in range(begin, end, 1000000)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        batches = list(pool.map(lambda w: _binance_batch(dict(symbol=symbol, interval="1s", startTime=w[0], endTime=w[1], limit=1000)), pages))
+    buckets = {}
+    for bar in (b for batch in batches for b in batch):
+        key = bar[0] // 30000 * 30000
+        o, h, l, c, v = (float(x) for x in bar[1:6])
+        cur = buckets.get(key)
+        buckets[key] = [o, h, l, c, v] if cur is None else [cur[0], max(cur[1], h), min(cur[2], l), c, cur[4] + v]
+    points = []
+    for key in sorted(buckets):
+        point = _point(datetime.fromtimestamp(key / 1000, timezone.utc), buckets[key])
+        if point is not None:
+            points.append(point)
+    return points
+
+
 def _binance_points(symbol: str, window: Window) -> list[dict]:
+    if window.interval == "30s":
+        return _binance_30s_points(symbol)
     interval = {"1wk": "1w", "1mo": "1M"}.get(window.interval, window.interval)
     start = window.start if interval in ("1w", "1M") else window.start - timedelta(days=1)
     start = max(start, BINANCE_START)

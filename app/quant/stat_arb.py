@@ -195,9 +195,9 @@ from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,encoded,utc_ms
 class PairsRequest(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
     dataset:CandleQuery=Field(default_factory=lambda:CandleQuery(interval='1h',limit=1000))
-    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]]=Field(default_factory=lambda:['BTCUSDT','ETHUSDT','SOLUSDT'],min_length=2,max_length=8)
+    symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{2,30}$')]]=Field(default_factory=lambda:['BTCUSDT','ETHUSDT','SOLUSDT'],min_length=2,max_length=8)
     formation_fraction:Decimal=Field(default=Decimal('0.5'),ge=Decimal('0.2'),le=Decimal('0.8'))
-    pair:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]]|None=Field(default=None,min_length=2,max_length=2)
+    pair:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{2,30}$')]]|None=Field(default=None,min_length=2,max_length=2)
     alpha:Decimal=Field(default=Decimal('0.05'),gt=0,lt=1)
     window:int=Field(default=120,ge=30,le=500,strict=True)
     entry_z:Decimal=Field(default=Decimal('2'),gt=0,le=10)
@@ -227,7 +227,8 @@ def pairs_study(data,request):
     common=sorted(set.intersection(*(set(b.open_time for b in series) for series in data.values())))
     duration=INTERVAL_MS[request.dataset.interval]
     if len(common)<80:raise ValueError('Fewer than 80 common completed bars across the universe')
-    if any(y-x!=duration for x,y in zip(common,common[1:])):raise ValueError('Common timeline has gaps; pairs studies require contiguous aligned bars')
+    from app.quant.nse_data import has_gaps  # NSE: nights, weekends and holidays are not gaps
+    if has_gaps(common,request.dataset.interval,request.dataset.product):raise ValueError('Common timeline has gaps; pairs studies require contiguous aligned bars')
     index={s:{b.open_time:b for b in series} for s,series in data.items()}
     aligned={s:[index[s][t] for t in common] for s in data}
     dropped={s:len(series)-len(common) for s,series in data.items()}
@@ -256,6 +257,7 @@ def pairs_study(data,request):
 
 @quant_router.post('/labs/pairs')
 def pairs_lab(request:PairsRequest):
+    from app.quant.market_data import use_calendar;use_calendar(request.dataset.product)
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:
         try:start,end=request.dataset.bounds(utc_ms())

@@ -122,7 +122,7 @@ class ScanRequest(BaseModel):
     order_notional: Decimal = Field(default=Decimal('1000'), gt=0, le=Decimal('1e9'))
     max_execution_cost_bps: Decimal = Field(default=Decimal('25'), gt=0, le=1000)
     max_quote_age_seconds: int = Field(default=180, ge=5, le=900)
-    benchmark: str = Field(default='BTCUSDT', pattern=r'^[A-Z0-9]{3,30}$')
+    benchmark: str = Field(default='BTCUSDT', pattern=r'^[A-Z0-9]{2,30}$')
 
     @model_validator(mode='after')
     def check_limits(self):
@@ -132,7 +132,7 @@ class ScanRequest(BaseModel):
         self.columns = list(dict.fromkeys(self.columns))
         if self.symbols:
             self.symbols = list(dict.fromkeys(s.strip().upper() for s in self.symbols))
-            if any(not re.fullmatch(r'[A-Z0-9]{3,30}', symbol) for symbol in self.symbols):
+            if any(not re.fullmatch(r'[A-Z0-9]{2,30}', symbol) for symbol in self.symbols):
                 raise ValueError('Invalid scan symbol')
         node_count, frames = 0, set(self.timeframes)
         def visit(node, depth=1):

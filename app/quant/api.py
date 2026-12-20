@@ -67,6 +67,9 @@ def feature_dataset(query: Annotated[CandleQuery, Query()]):
 
 @quant_router.get('/instruments')
 def instruments(product: Product = 'spot'):
+    if product == 'nse':
+        from app.quant.nse_data import nse_instruments
+        return nse_instruments()
     cached = _instrument_cache.get(product)
     if cached and monotonic() < cached[0]:
         return dict(cached[1], cache_used=True)
@@ -138,8 +141,10 @@ def depth_metrics(raw, requested_notional):
 
 
 @quant_router.get('/market')
-def market(product: Product = 'spot', symbol: str = Query('BTCUSDT', pattern=r'^[A-Z0-9]{3,30}$'),
+def market(product: Product = 'spot', symbol: str = Query('BTCUSDT', pattern=r'^[A-Z0-9]{2,30}$'),
            notional: str = Query('1000', max_length=40)):
+    if product == 'nse':
+        raise HTTPException(422, 'Order book, spread and depth data are not available for NSE stocks from the current free source (Yahoo Finance).')
     requested = positive(notional)
     if requested is None or requested > Decimal('1000000000'):
         raise HTTPException(422, 'Quote notional must be positive and at most 1 billion')

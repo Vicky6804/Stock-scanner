@@ -1,5 +1,6 @@
 """Objective swings and break events, emitted only when confirmation is known."""
 import math
+from app.quant.market_data import adjacent
 
 
 def confirmed_structure(candles, left=2, right=2):
@@ -47,7 +48,7 @@ def add_structure_context(candles, observations, parameters):
     pending={'up':None,'down':None}
     previous=None;previous_direction=None
     for candle,row in zip(candles,observations):
-        if previous is None or previous.end_time!=candle.open_time:
+        if previous is None or not adjacent(previous,candle):
             support=resistance=None;pending={'up':None,'down':None};previous_direction=None
         events=[]
         # Existing breaks retain their original zones even if a new pivot confirms.
@@ -74,7 +75,7 @@ def add_structure_context(candles, observations, parameters):
             else:resistance=zone
         breaks={}
         for side,zone in [('up',resistance),('down',support)]:
-            known=zone is not None and previous is not None and previous.end_time==candle.open_time
+            known=zone is not None and previous is not None and adjacent(previous,candle)
             broke=bool(float(previous.close)<=zone['upper']<float(candle.close)) if known and side=='up' else bool(float(previous.close)>=zone['lower']>float(candle.close)) if known else None
             breaks[side]=int(broke) if broke is not None else None
             if broke and pending[side] is None:

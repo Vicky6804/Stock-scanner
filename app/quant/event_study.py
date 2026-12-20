@@ -6,13 +6,14 @@ from typing import Literal, Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.quant.market_data import CandleQuery, INTERVAL_MS
+from app.quant.market_data import CandleQuery, INTERVAL_MS, adjacent
 from app.quant.momentum import momentum_features
 
 MomentumMetric = Literal['roc_1_pct','roc_3_pct','roc_5_pct','roc_10_pct','roc_20_pct','roc_50_pct',
     'rsi','macd','macd_histogram','stochastic_rsi','stochastic_rsi_k','stochastic_rsi_d','tsi_25_13',
     'momentum_acceleration_10_5_pp','positive_return_fraction_20','risk_adjusted_return_20',
-    'volatility_adjusted_momentum_20','bearish_rsi_divergence','bullish_rsi_divergence','upside_exhaustion','downside_exhaustion']
+    'volatility_adjusted_momentum_20','bearish_rsi_divergence','bullish_rsi_divergence','upside_exhaustion','downside_exhaustion',
+    'momentum_direction','phase_emerging','phase_accelerating','phase_sustained','phase_decelerating','phase_exhaustion']
 
 
 class MomentumRequest(BaseModel):
@@ -50,7 +51,7 @@ def forward_label(candles, index, horizon, fee_bps, slippage_bps):
     stop = min(len(candles),index+horizon+1)
     previous = candles[index]
     for candle in candles[index+1:stop]:
-        if candle.open_time != previous.end_time:
+        if not adjacent(previous, candle):
             return None, 'data_gap'
         previous = candle
     if index+horizon >= len(candles):

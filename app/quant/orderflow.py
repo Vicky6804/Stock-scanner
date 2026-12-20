@@ -96,7 +96,7 @@ def fetch_agg_trades(provider,symbol,start,end,max_requests=60):
 class OrderFlowRequest(BaseModel):
     model_config=ConfigDict(extra='forbid')
     product:Literal['spot','perpetual']='spot'
-    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
+    symbol:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{2,30}$')
     interval:Literal['1m','5m','15m','30m','1h','4h']='5m'
     limit:int=Field(default=500,ge=60,le=1000,strict=True)
     window:int=Field(default=50,ge=20,le=500,strict=True)

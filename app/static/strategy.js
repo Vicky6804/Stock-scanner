@@ -7,12 +7,13 @@ const groups = [
     ["start", "Custom start", "date", ""], ["end", "Custom end", "date", ""],
     ["name", "Strategy name", "text", "My momentum rules"],
     ["trigger", "Entry trigger", "select", "macd_cross", ["macd_cross", "ema_cross", "breakout"]],
+    ["ma_type", "Moving average type (cross + trend)", "select", "ema", ["ema", "sma"]],
     ["direction", "Direction (shorts hypothetical)", "select", "long", ["long", "short", "both"]],
-    ["fast", "Fast EMA / MACD", "number", 12, 2, 100],
-    ["slow", "Slow EMA / MACD", "number", 26, 3, 200],
+    ["fast", "Fast MA / MACD", "number", 12, 2, 100],
+    ["slow", "Slow MA / MACD", "number", 26, 3, 200],
     ["signal", "MACD signal EMA", "number", 9, 2, 100],
     ["breakout_period", "Breakout lookback bars", "number", 20, 2, 100],
-    ["trend_filter", "Require EMA trend alignment", "checkbox", true],
+    ["trend_filter", "Require moving-average trend alignment", "checkbox", true],
     ["vwap_filter", "Require session VWAP alignment", "checkbox", false],
     ["rsi_filter", "Require RSI range", "checkbox", false],
     ["rsi_period", "RSI period", "number", 14, 2, 100],
@@ -242,7 +243,7 @@ function render(result) {
     } else if (item.matched) container.append(element("p", item.plan.reason, "warning"));
   }
   const latestValues = result.indicators.at(-1);
-  container.append(table(["Fast EMA", "Slow EMA", "MACD", "MACD signal", "Histogram", "RSI", "ATR", "Bar-volume ratio", "Session bar VWAP"], [[
+  container.append(table(["Fast MA", "Slow MA", "MACD", "MACD signal", "Histogram", "RSI", "ATR", "Bar-volume ratio", "Session bar VWAP"], [[
     format(latestValues.ema_fast), format(latestValues.ema_slow), format(latestValues.macd),
     format(latestValues.macd_signal), format(latestValues.macd_histogram), format(latestValues.rsi),
     format(latestValues.atr), format(latestValues.volume_ratio), format(latestValues.vwap),

@@ -1,5 +1,6 @@
 """Canonical, decimal-preserving, reproducible Binance research datasets."""
 from contextlib import closing
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
@@ -13,13 +14,38 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 import requests
 
-Product = Literal['spot', 'perpetual']
+Product = Literal['spot', 'perpetual', 'nse']
 Interval = Literal['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w']
 INTERVAL_MS = {**{f'{n}m': n * 60000 for n in (1, 3, 5, 15, 30)},
                **{f'{n}h': n * 3600000 for n in (1, 2, 4, 6, 12)}, '1d': 86400000, '1w': 604800000}
 ROOTS = {'spot': ('https://api.binance.com', '/api/v3'), 'perpetual': ('https://fapi.binance.com', '/fapi/v1')}
 DB_PATH = Path(__file__).resolve().parents[2] / 'data' / 'quant.sqlite3'
 MAX_BARS = 5000
+
+
+# Session calendar for the data being processed in this request. Crypto trades 24/7, so any break between
+# candles is a data gap. NSE trades 09:15-15:30 IST on trading days, so nights, weekends and holidays are not.
+SESSION_CALENDAR = ContextVar('session_calendar', default=None)
+_DURATION_NAMES = {}
+
+
+def use_calendar(product):
+    SESSION_CALENDAR.set('nse' if product == 'nse' else None)
+
+
+def adjacent(previous, candle):
+    """True when ``candle`` directly follows ``previous`` with no missing trading period in between."""
+    if candle.open_time == previous.end_time:
+        return True
+    if SESSION_CALENDAR.get() != 'nse' or candle.open_time < previous.end_time:
+        return False
+    duration = candle.end_time - candle.open_time
+    interval = _DURATION_NAMES.get(duration) or next((k for k, v in INTERVAL_MS.items() if v == duration), None)
+    if interval is None:
+        return False
+    _DURATION_NAMES[duration] = interval
+    from app.quant.nse_data import in_session
+    return not any(in_session(t, interval) for t in range(previous.end_time, candle.open_time, duration))
 
 
 def utc_ms():
@@ -83,7 +109,7 @@ class Candle(BaseModel):
 class CandleQuery(BaseModel):
     model_config = ConfigDict(extra='forbid')
     product: Product = 'spot'
-    symbol: str = Field(default='BTCUSDT', pattern=r'^[A-Z0-9]{3,30}$')
+    symbol: str = Field(default='BTCUSDT', pattern=r'^[A-Z0-9]{2,30}$')
     interval: Interval = '1h'
     start: int | None = Field(default=None, ge=0)
     end: int | None = Field(default=None, gt=0)
@@ -95,6 +121,16 @@ class CandleQuery(BaseModel):
         end = self.end if self.end is not None else now
         if end > now + 1000:
             raise ValueError('Research end cannot be in the future')
+        if self.product == 'nse' and self.start is None:
+            # NSE: "limit" counts trading-session candles, not clock time that is mostly nights and weekends.
+            from app.quant.nse_data import SUPPORTED, in_session
+            duration, cursor, found = INTERVAL_MS[self.interval], bucket_start(end, self.interval), 0
+            retention = SUPPORTED.get(self.interval)
+            floor = bucket_start(now - retention * 86400000, self.interval) + duration if retention else 0
+            while found < self.limit and cursor - duration >= floor:
+                cursor -= duration
+                found += in_session(cursor, self.interval)
+            return cursor, end
         start = self.start if self.start is not None else bucket_start(end, self.interval) - self.limit * INTERVAL_MS[self.interval]
         if start < 0 or start >= end or bucket_start(start, self.interval) != start:
             raise ValueError('Start must precede end and align to the UTC interval')
@@ -128,6 +164,8 @@ class BinancePublic:
             s['failures'] += 1; s['consecutive_failures'] += 1; s['failing_since'] = s['failing_since'] or now
 
     def __init__(self, product: Product):
+        if product not in ROOTS:
+            raise ProviderError(f'{product} data is not available from Binance')
         self.product = product
         self.root, self.prefix = ROOTS[product]
 
@@ -276,17 +314,28 @@ def aggregate(candles, source_interval, target_interval):
     return output, rejected
 
 
+def provider_for(product):
+    if product == 'nse':
+        from app.quant.nse_data import YahooNSE
+        return YahooNSE(product)
+    return BinancePublic(product)
+
+
 class ResearchData:
-    def __init__(self, store=None, provider_factory=BinancePublic):
+    def __init__(self, store=None, provider_factory=provider_for):
         self.store = store or CandleStore()
         self.provider_factory = provider_factory
 
     def history(self, query: CandleQuery):
+        use_calendar(query.product)
         provider = self.provider_factory(query.product)
         observed = provider.server_time()
         start, end = query.bounds(observed)
         duration = INTERVAL_MS[query.interval]
         expected = [t for t in range(start, end, duration) if not query.closed_only or t + duration <= min(end, observed)]
+        if query.product == 'nse':  # only regular NSE sessions can have candles
+            from app.quant.nse_data import in_session
+            expected = [t for t in expected if in_session(t, query.interval)]
         cached = self.store.read(query.product, query.symbol, query.interval, start, end)
         known = {c.open_time for c in cached if c.closed}
         missing = [t for t in expected if t not in known]
@@ -341,7 +390,7 @@ class ResearchData:
         available = {c.open_time for c in bars}
         missing = [t for t in expected if t not in available]
         serialized = [c.model_dump(mode='json') for c in bars]
-        identity = dict(schema=1, venue='binance', product=query.product, symbol=query.symbol,
+        identity = dict(schema=1, venue='yahoo-nse' if query.product == 'nse' else 'binance', product=query.product, symbol=query.symbol,
                         interval=query.interval, start=start, end=end, bars=serialized)
         fingerprint = hashlib.sha256(encoded(identity).encode()).hexdigest()
         revisions = self.store.revision_count(query.product, query.symbol, query.interval, start, end)
@@ -352,6 +401,6 @@ class ResearchData:
                                  missing_open_times=missing, duplicate_count=duplicates, conflicting_duplicates=len(conflict_times),
                                  rejected=rejected, recorded_revisions=revisions,
                                  incomplete_withheld=sum(not c.closed for c in stored) if query.closed_only else 0),
-                    methodology='UTC native Binance intervals; completed candles only by default; decimal strings; gaps are never padded.',
+                    methodology=('NSE cash equities from Yahoo Finance (may be delayed; split-adjusted). Regular 09:15-15:30 IST sessions only; daily candles labelled at 00:00 UTC of the IST trading date. No trade counts or taker volume. ' if query.product == 'nse' else '') + 'UTC native intervals; completed candles only by default; decimal strings; gaps are never padded.',
                     limitations=['Current exchange availability is not a historical point-in-time universe.',
                                  'Source updates are recorded as revisions. Save this dataset export to retain its exact experiment inputs.'])

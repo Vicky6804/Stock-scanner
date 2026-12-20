@@ -563,8 +563,8 @@
         <form id="relative-form"><div class="risk-form">
           <label>Universe (2–10 comma-separated symbols)<input id="relative-symbols" value="ETHUSDT,SOLUSDT,BNBUSDT" required></label>
           <label>Separate benchmark<input id="relative-benchmark" value="BTCUSDT" required></label>
-          <label>Trailing horizons (up to 3, bars)<input id="relative-lookbacks" value="5,20,50" required></label>
-          <label>Forward horizons (up to 3, bars)<input id="relative-horizons" value="1,5,20" required></label>
+          <label>Trailing horizons (up to 6, bars)<input id="relative-lookbacks" value="5,20,50" required></label>
+          <label>Forward horizons (up to 6, bars)<input id="relative-horizons" value="1,5,20" required></label>
           <label>Ranking score<select id="relative-ranking"><option value="relative">Mean benchmark-relative return</option><option value="momentum">Mean asset price return</option></select></label>
           <label>Top/bottom group size (ties expand)<input id="relative-top" type="number" value="1" min="1" max="5" required></label>
           <label>Correlation/beta trailing return count<input id="relative-regression" type="number" value="20" min="5" max="100" required></label>

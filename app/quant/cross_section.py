@@ -22,8 +22,8 @@ class CrossRequest(BaseModel):
     dataset:CandleQuery=Field(default_factory=CandleQuery)
     symbols:list[Annotated[str,Field(pattern=r'^[A-Z0-9]{3,30}$')]]=Field(default_factory=lambda:['ETHUSDT','SOLUSDT'],min_length=2,max_length=10)
     benchmark:str=Field(default='BTCUSDT',pattern=r'^[A-Z0-9]{3,30}$')
-    lookbacks:list[Annotated[int,Field(strict=True,ge=1,le=250)]]=Field(default_factory=lambda:[5,20,50],min_length=1,max_length=3)
-    horizons:list[Annotated[int,Field(strict=True,ge=1,le=100)]]=Field(default_factory=lambda:[1,5,20],min_length=1,max_length=3)
+    lookbacks:list[Annotated[int,Field(strict=True,ge=1,le=250)]]=Field(default_factory=lambda:[5,20,50],min_length=1,max_length=6)
+    horizons:list[Annotated[int,Field(strict=True,ge=1,le=100)]]=Field(default_factory=lambda:[1,5,20],min_length=1,max_length=6)
     ranking:Literal['momentum','relative']='relative'
     top_n:int=Field(default=1,ge=1,le=5,strict=True)
     regression_window:int=Field(default=20,ge=5,le=100,strict=True)

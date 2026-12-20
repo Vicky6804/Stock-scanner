@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_status": "paused",
   "goal_complete": false,
-  "last_updated_utc": "2026-12-19T17:37:42Z",
+  "last_updated_utc": "2026-12-20T04:18:20Z",
   "estimate_note": "Planning estimate, not measured elapsed completion or permission to mark the goal complete. Partial implementation/test scopes receive half credit; mandatory acceptance remains strict.",
   "workload_hours_per_remaining_point": [
     2,
@@ -1260,7 +1260,7 @@
       "testing": "partial",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py"
+      "evidence": "app/quant/cross_section.py; tests/test_quant_cross_section.py 2026-12-20: lookbacks and horizons each configurable up to six (tests/test_quant_cross_section.py 17 PASS); rotation via multi_asset TPL.05. Remaining: dynamic historical universes need point-in-time listing data, which is unavailable."
     },
     {
       "id": "M11.01",
@@ -1446,11 +1446,11 @@
       "id": "M15.01",
       "group": "M15",
       "requirement": "Independent momentum/trend/volatility/relative/volume/liquidity/MR/regime factors",
-      "implementation": "partial",
-      "testing": "partial",
+      "implementation": "complete",
+      "testing": "verified",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet."
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. 2026-12-20 audit: all eleven declared factors (momentum, trend, volatility, relative strength, volume, liquidity, mean reversion, market regime, derivatives positioning, execution cost, risk) are extracted causally in factor_research.decision_inputs; covered by sub-rows M15.03a/M15.04a/M15.05a/M15.06a, factor tests 24 PASS, real spot+perpetual browser checkpoint PASS and real perpetual funding study 900/900 non-null."
     },
     {
       "id": "M15.02",
@@ -1460,7 +1460,7 @@
       "testing": "partial",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial."
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial. 2026-12-20: funding derivatives_positioning verified on real Binance perpetual study (ETH/SOL/BNB 4h x300, 154 settlements each, 900/900 non-null values), frozen funding replay verified, spot report has no funding. Remaining gap: execution_cost is a declared fee/slippage proxy; historical order-book spreads are not available from the provider."
     },
     {
       "id": "M15.03",
@@ -1486,11 +1486,11 @@
       "id": "M15.04",
       "group": "M15",
       "requirement": "Correlation/redundancy; IC/rank IC/deciles/forward-return diagnostics",
-      "implementation": "partial",
-      "testing": "partial",
+      "implementation": "complete",
+      "testing": "verified",
       "effort_points": 2,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet."
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. 2026-12-20 audit: correlation/redundancy, IC/rank IC, deciles and forward diagnostics verified by M15.04a core, factor API tests and real-data browser checkpoint (artifacts/factor-lab/main-verification.json)."
     },
     {
       "id": "M15.04a",
@@ -1506,11 +1506,11 @@
       "id": "M15.05",
       "group": "M15",
       "requirement": "Decay/turnover/regime stability/ablation and cost-adjusted factor outcomes",
-      "implementation": "partial",
-      "testing": "partial",
+      "implementation": "complete",
+      "testing": "verified",
       "effort_points": 2,
       "blocker": null,
-      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial."
+      "evidence": "docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial. 2026-12-20 audit: decay/turnover/known-regime/ablation/cost-adjusted outcomes verified by M15.05a core, factor API tests and real-data browser checkpoint."
     },
     {
       "id": "M15.05a",

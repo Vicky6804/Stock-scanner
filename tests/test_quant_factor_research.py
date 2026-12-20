@@ -142,3 +142,18 @@ class FactorResearchTests(unittest.TestCase):
         original=factor_study(data,request)
         self.assertEqual(original,factor_study(dict(reversed(list(data.items()))),request))
         self.assertTrue(all(isinstance(b,Candle) for bars in data.values() for b in bars))
+
+
+class FundingAsOfTests(unittest.TestCase):
+    def test_only_settled_rates_at_or_before_decision_within_24h(self):
+        from app.quant.factor_research import funding_asof, FUNDING_MAX_AGE_MS
+        series=[dict(time=0,rate='0.0001'),dict(time=8*3600000,rate=None),dict(time=16*3600000,rate='-0.0002')]
+        self.assertIsNone(funding_asof(series,-1))
+        self.assertEqual(funding_asof(series,0)['rate'],'0.0001')
+        self.assertEqual(funding_asof(series,10*3600000)['rate'],'0.0001')
+        self.assertEqual(funding_asof(series,16*3600000)['rate'],'-0.0002')
+        self.assertEqual(funding_asof(series,16*3600000+FUNDING_MAX_AGE_MS)['rate'],'-0.0002')
+        self.assertIsNone(funding_asof(series,16*3600000+FUNDING_MAX_AGE_MS+1))
+        self.assertIsNone(funding_asof(None,0))
+        future=series+[dict(time=17*3600000,rate='0.9')]
+        self.assertEqual(funding_asof(future,16*3600000+1)['rate'],'-0.0002')

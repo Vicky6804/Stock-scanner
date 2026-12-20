@@ -130,3 +130,14 @@ class CrossSectionTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as error:cross_lab(self.request())
             self.assertEqual(error.exception.status_code,429)
             slots.release()
+
+
+class CrossBroadHorizonTests(CrossSectionTests):
+    def test_six_lookbacks_and_horizons_each_produce_cohorts(self):
+        request=self.request(lookbacks=[1,2,3,4,5,6],horizons=[1,2,3,4,5,6])
+        result=cross_study(self.data(60),request)
+        self.assertTrue(any(p['eligible'] for p in result['timeline']))
+        text=repr(result)
+        for horizon in range(1,7):self.assertIn(repr(str(horizon)),text)
+        for change in [dict(horizons=[1,2,3,4,5,6,7]),dict(lookbacks=[1,2,3,4,5,6,7])]:
+            with self.assertRaises(ValueError):self.request(**change)

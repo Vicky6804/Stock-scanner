@@ -1,17 +1,17 @@
 # Strategy Lab — PROGRESS
 
-Last updated: **2026-12-19 23:07 IST**.
+Last updated: **2026-12-20 09:48 IST**.
 
 **Goal: PAUSED / INCOMPLETE. Continue the existing implementation; do not restart or discard the worktree.**
 
-**Estimated overall completion: 77.8%** (planning estimate; partial scopes receive half credit).
-Strictly completed and verified effort: **67.0%**. Implementation coverage estimate: **78.5%**; verification coverage estimate: **78.4%**.
+**Estimated overall completion: 78.4%** (planning estimate; partial scopes receive half credit).
+Strictly completed and verified effort: **68.2%**. Implementation coverage estimate: **79.1%**; verification coverage estimate: **79.0%**.
 
 Tracked scope: **26 modules + 5 cross-cutting workstreams, 230 tasks/subtasks**.
 
 | Completed | In progress | Pending | Blocked |
 | ---: | ---: | ---: | ---: |
-| 167 | 46 | 3 | 14 |
+| 170 | 43 | 3 | 14 |
 
 ## Resume from this checkpoint
 
@@ -26,9 +26,9 @@ Read this checkpoint first, then the task matrix and detailed handoff. Preserve 
 
 ## Remaining workload estimate
 
-- **63 open tasks/subtasks**, including partial and data-blocked work.
-- **124.125 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
-- Rough planning range: **248–496 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
+- **60 open tasks/subtasks**, including partial and data-blocked work.
+- **120.625 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
+- Rough planning range: **241–482 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
 - This is **not an agent wall-clock ETA**. Model throughput, quota pauses, provider access, rework and acceptance failures can change it substantially. No finish time is promised.
 
 ## Tracking rules and update procedure
@@ -96,7 +96,7 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 | M12 | Derivatives Lab | 5 / 5 | 100% | 100% |
 | M13 | Statistical Arbitrage Lab | 4 / 4 | 100% | 100% |
 | M14 | Market Regime Engine | 3 / 4 | 83% | 83% |
-| M15 | Factor Research Lab | 6 / 10 | 74% | 74% |
+| M15 | Factor Research Lab | 9 / 10 | 92% | 92% |
 | M16 | Strategy Builder | 8 / 9 | 93% | 93% |
 | TPL | Built-in research strategy templates | 16 / 16 | 100% | 100% |
 | M17 | Backtesting Engine | 6 / 9 | 73% | 73% |
@@ -266,6 +266,8 @@ Specification sections: 12. Evidence/source references: `app/quant/structure.py;
 
 Specification sections: 14. Evidence/source references: `app/quant/cross_section.py; tests/test_quant_cross_section.py`.
 
+Current subtask evidence: app/quant/cross_section.py; tests/test_quant_cross_section.py 2026-12-20: lookbacks and horizons each configurable up to six (tests/test_quant_cross_section.py 17 PASS); rotation via multi_asset TPL.05. Remaining: dynamic historical universes need point-in-time listing data, which is unavailable.
+
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M10.01 | Aligned benchmark-relative returns and fixed-universe cross-sectional ranks | completed | complete | verified | 2 |
@@ -329,17 +331,17 @@ Specification sections: 15. Evidence/source references: `app/quant/regime.py; te
 
 Specification sections: 16. Evidence/source references: `docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md`.
 
-Current subtask evidence: Core/report18 PASS/4.366s; after zero-decile materialization optimization,API aggregate31 PASS/11.278s included8 duplicate report discoveries, removed duplicate import. Real10asset deciles, ties/emptybins, SciPyIC/rankIC, constantpair unavailable, prefix/futuremutation/gaps. API5 finalPASS/3.651s. UI/full regression pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; Independent core and matched report/API23 PASS/6.339s plus isolated real spot/perpetual GUI model settings,score/exposure diagnostics and export/replay PASS88005,zeroJSerrors. Editable name/normalization/exactweights/orientation/target and gates supported; broader module acceptance tracked separately. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; Report8 tests included18 PASS/4.366s and aggregate31 PASS/11.278s, preservingbaseeligibility underablation, noempty-modelablation, nextopen independentfees/slippage, futuremutation/prefixinvariance, gap-reset turnover, nofuture regimes. API5 finalPASS/3.651s. Portfolio execution/production claims excluded; UI/performance/full acceptance pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet.; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial.; tests/e2e/verify_factor_lab.py88005 terminal0:passed_isolated. Real cachedBTC/ETH/SOL/BNB spot+perpetual,201eligible each,4.563/4.474s,4.04/3.93MB replies; independent ranks,exact exports/providerfree replay,requiredrisk andderivativeunknown guards,coveragepaging,staleresponses,mobile,noJSerrors. Synthetictenassetdecilerendering explicitlyseparate. Maincheckpoint/fullregression pending inQA/global acceptance; rootcurrentwork tracks. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; tests/test_quant_factor_api.py5 PASS/3.651s. Canonical dataset hashes/product/window, fixedbounds, source/error universe, deterministic result andsnapshot hashes, providerfailure/fulluniverse unavailable, source/result/settings/status/method tamper rejection,300kworkpreflight, global429,closed-onlyvalidation,spot/perp separation. Replayisconsistency notproviderauthenticity. Dashboard/fullregressionpending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; tests/test_quant_factor_model.py:10 PASS/0.024s,35845 terminal0. SciPy rankdata/median_abs_deviation/Pearson/Spearman reference, independent weighted means/turnover, target/lower direction,1e-400 scale,zeroMAD/nonconstant unavailable,exactties,unknownrequired/zero-weightfactors and full-universe gates. Integration/API/UI still pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.
+Current subtask evidence: Core/report18 PASS/4.366s; after zero-decile materialization optimization,API aggregate31 PASS/11.278s included8 duplicate report discoveries, removed duplicate import. Real10asset deciles, ties/emptybins, SciPyIC/rankIC, constantpair unavailable, prefix/futuremutation/gaps. API5 finalPASS/3.651s. UI/full regression pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; Independent core and matched report/API23 PASS/6.339s plus isolated real spot/perpetual GUI model settings,score/exposure diagnostics and export/replay PASS88005,zeroJSerrors. Editable name/normalization/exactweights/orientation/target and gates supported; broader module acceptance tracked separately. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; Report8 tests included18 PASS/4.366s and aggregate31 PASS/11.278s, preservingbaseeligibility underablation, noempty-modelablation, nextopen independentfees/slippage, futuremutation/prefixinvariance, gap-reset turnover, nofuture regimes. API5 finalPASS/3.651s. Portfolio execution/production claims excluded; UI/performance/full acceptance pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. 2026-12-20 audit: all eleven declared factors (momentum, trend, volatility, relative strength, volume, liquidity, mean reversion, market regime, derivatives positioning, execution cost, risk) are extracted causally in factor_research.decision_inputs; covered by sub-rows M15.03a/M15.04a/M15.05a/M15.06a, factor tests 24 PASS, real spot+perpetual browser checkpoint PASS and real perpetual funding study 900/900 non-null.; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. 2026-12-20 audit: correlation/redundancy, IC/rank IC, deciles and forward diagnostics verified by M15.04a core, factor API tests and real-data browser checkpoint (artifacts/factor-lab/main-verification.json).; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial. 2026-12-20 audit: decay/turnover/known-regime/ablation/cost-adjusted outcomes verified by M15.05a core, factor API tests and real-data browser checkpoint.; docs/STRATEGY_LAB_SPEC.md; docs/STRATEGY_LAB_ARCHITECTURE.md Factor extraction/diagnostic implementation now in app/quant/factor_research.py; integration not tested yet. Factor23PASS/6.339s,full542PASS/488.196s,realspot/perp isolatedbrowser and maincheckpointPASS. Named candle-derived gates/diagnostics verified; broader historical positioning/book costs/regime dimensions and full acceptance remain partial. 2026-12-20: funding derivatives_positioning verified on real Binance perpetual study (ETH/SOL/BNB 4h x300, 154 settlements each, 900/900 non-null values), frozen funding replay verified, spot report has no funding. Remaining gap: execution_cost is a declared fee/slippage proxy; historical order-book spreads are not available from the provider.; tests/e2e/verify_factor_lab.py88005 terminal0:passed_isolated. Real cachedBTC/ETH/SOL/BNB spot+perpetual,201eligible each,4.563/4.474s,4.04/3.93MB replies; independent ranks,exact exports/providerfree replay,requiredrisk andderivativeunknown guards,coveragepaging,staleresponses,mobile,noJSerrors. Synthetictenassetdecilerendering explicitlyseparate. Maincheckpoint/fullregression pending inQA/global acceptance; rootcurrentwork tracks. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; tests/test_quant_factor_api.py5 PASS/3.651s. Canonical dataset hashes/product/window, fixedbounds, source/error universe, deterministic result andsnapshot hashes, providerfailure/fulluniverse unavailable, source/result/settings/status/method tamper rejection,300kworkpreflight, global429,closed-onlyvalidation,spot/perp separation. Replayisconsistency notproviderauthenticity. Dashboard/fullregressionpending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.; tests/test_quant_factor_model.py:10 PASS/0.024s,35845 terminal0. SciPy rankdata/median_abs_deviation/Pearson/Spearman reference, independent weighted means/turnover, target/lower direction,1e-400 scale,zeroMAD/nonconstant unavailable,exactties,unknownrequired/zero-weightfactors and full-universe gates. Integration/API/UI still pending. Finalintegration:full542 PASS/488.196s and mainfactor+legacycheckpointchain21760 PASS/39.214s; finalmobileJSONeditor sizing/darkstyle asserted and screenshot inspected.
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
-| M15.01 | Independent momentum/trend/volatility/relative/volume/liquidity/MR/regime factors | in-progress | partial | partial | 3 |
+| M15.01 | Independent momentum/trend/volatility/relative/volume/liquidity/MR/regime factors | completed | complete | verified | 3 |
 | M15.02 | Derivatives/execution-cost/risk factors and mandatory gates | in-progress | partial | partial | 3 |
 | M15.03 | Percentile/robust-Z normalization, editable weights and strategy-specific models | completed | complete | verified | 1.5 |
 | M15.03a | Independent percentile/robust-Z normalization, exact editable model weights/orientations, tie handling and gate-first mathematical scoring contract | completed | complete | verified | 1.5 |
-| M15.04 | Correlation/redundancy; IC/rank IC/deciles/forward-return diagnostics | in-progress | partial | partial | 2 |
+| M15.04 | Correlation/redundancy; IC/rank IC/deciles/forward-return diagnostics | completed | complete | verified | 2 |
 | M15.04a | Fixed-universe factor IC/rank-IC, decile and correlation/redundancy diagnostic mathematical integration | completed | complete | verified | 1 |
-| M15.05 | Decay/turnover/regime stability/ablation and cost-adjusted factor outcomes | in-progress | partial | partial | 2 |
+| M15.05 | Decay/turnover/regime stability/ablation and cost-adjusted factor outcomes | completed | complete | verified | 2 |
 | M15.05a | Causal horizon decay, target-weight turnover, known-regime breakdowns and sample-preserving factor ablation/cost-adjusted labels | completed | complete | verified | 2 |
 | M15.06 | Factor API/UI, score visualization and no unsupported profit probabilities | completed | complete | verified | 2 |
 | M15.06a | Bounded factor API, source provenance and exact provider-free frozen-export calculation replay | completed | complete | verified | 1 |

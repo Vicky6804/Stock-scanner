@@ -21,7 +21,7 @@ function apply() {
   if (toggle) {
     const collapsed = root.dataset.nav === 'collapsed';
     toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.textContent = collapsed ? 'Show all labs' : 'Hide lab list';
+    const label = toggle.querySelector('.sr-only') || toggle; label.textContent = collapsed ? 'Show all labs' : 'Hide lab list';
   }
 }
 apply();

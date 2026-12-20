@@ -32,6 +32,8 @@ from app.quant import stat_arb as quant_stat_arb
 from app.quant import derivatives as quant_derivatives
 from app.quant import portfolio_manager as quant_portfolio_manager
 from app.quant import paper_trading as quant_paper_trading
+from app.quant import paper_portfolio as quant_paper_portfolio  # noqa: F401  (registers routes)
+from app.quant import notify as quant_notify
 from app.quant import journal as quant_journal
 from app.quant import monitoring as quant_monitoring
 from app.quant import perp_backtest as quant_perp_backtest
@@ -118,6 +120,7 @@ async def lifespan(app):
     scan_task = asyncio.create_task(scheduled_scans())
     history_task = asyncio.create_task(history_loop())
     quant_paper_task = asyncio.create_task(quant_paper_trading.scheduler())
+    alert_task = asyncio.create_task(quant_notify.watcher())
     try:
         yield
     finally:
@@ -125,6 +128,9 @@ async def lifespan(app):
         scan_task.cancel()
         history_task.cancel()
         quant_paper_task.cancel()
+        alert_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await alert_task
         with suppress(asyncio.CancelledError):
             await quant_paper_task
         with suppress(asyncio.CancelledError):

@@ -23,6 +23,11 @@ CONTRAST='''() => {
 }'''
 
 
+def open_settings(page):
+    """Display settings live in the topbar popover."""
+    if not page.is_visible('#q-theme'):page.click('.q-settings summary')
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--base-url',default='http://127.0.0.1:8010')
     root=parser.parse_args().base_url.rstrip('/');out=Path('artifacts/display-prefs');out.mkdir(parents=True,exist_ok=True);errors=[];evidence={}
@@ -32,7 +37,7 @@ def main():
         page.goto(root+'/lab#builder');page.wait_for_timeout(1200)
         assert page.evaluate('document.documentElement.dataset.theme')=='dark'
         for theme in ('dark','light'):
-            page.select_option('#q-theme',theme);page.wait_for_timeout(200)
+            open_settings(page);page.select_option('#q-theme',theme);page.wait_for_timeout(200)
             for view in ('builder','paper','orderflow','overview'):
                 page.goto(root+'/lab#'+view);page.wait_for_timeout(900)
                 result=page.evaluate(CONTRAST);evidence[f'{theme}:{view}']=dict(checked=result['checked'],failures=result['count'],examples=result['failures'][:6])
@@ -41,8 +46,8 @@ def main():
         page.click('#q-nav-toggle');assert page.locator('.q-lab-links').first.is_hidden();assert page.get_attribute('#q-nav-toggle','aria-expanded')=='false'
         page.reload();page.wait_for_timeout(500);assert page.locator('.q-lab-links').first.is_hidden(),'collapsed navigation persists'
         page.focus('#q-nav-toggle');page.keyboard.press('Enter');assert page.locator('.q-lab-links').first.is_visible()
-        page.select_option('#q-density','compact');page.reload();page.wait_for_timeout(300);assert page.evaluate('document.documentElement.dataset.density')=='compact'
-        page.select_option('#q-density','comfortable');page.select_option('#q-theme','dark')
+        open_settings(page);page.select_option('#q-density','compact');page.reload();page.wait_for_timeout(300);assert page.evaluate('document.documentElement.dataset.density')=='compact'
+        open_settings(page);page.select_option('#q-density','comfortable');page.select_option('#q-theme','dark')
         page.set_viewport_size({'width':320,'height':900});page.wait_for_timeout(300)
         assert not page.evaluate('document.documentElement.scrollWidth>document.documentElement.clientWidth')
         b.close()

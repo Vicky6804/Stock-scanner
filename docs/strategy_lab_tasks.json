@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_status": "paused",
   "goal_complete": false,
-  "last_updated_utc": "2026-12-20T04:18:20Z",
+  "last_updated_utc": "2026-12-20T05:57:25Z",
   "estimate_note": "Planning estimate, not measured elapsed completion or permission to mark the goal complete. Partial implementation/test scopes receive half credit; mandatory acceptance remains strict.",
   "workload_hours_per_remaining_point": [
     2,
@@ -1860,7 +1860,7 @@
       "testing": "partial",
       "effort_points": 5,
       "blocker": null,
-      "evidence": "app/quant/perp_backtest.py: single-symbol USD-M perpetual long or short from saved rules, leverage, historical funding settlements, conservative gap/intrabar liquidation forfeiting isolated margin, protective stops, pre-trade margin checks, next-open execution; immutable perp_backtests store, list/get endpoints and exact replay (matched); Backtest view panel. 6 simulation tests PASS; tests/e2e/verify_perp_backtest.py PASS on real ETHUSDT 720h short (API + UI + replay, 320px). Remaining: direction both (rule schema has no side-selecting entry) and portfolio/cross margin."
+      "evidence": "app/quant/perp_backtest.py: single-symbol USD-M perpetual long or short from saved rules, leverage, historical funding settlements, conservative gap/intrabar liquidation forfeiting isolated margin, protective stops, pre-trade margin checks, next-open execution; immutable perp_backtests store, list/get endpoints and exact replay (matched); Backtest view panel. 6 simulation tests PASS; tests/e2e/verify_perp_backtest.py PASS on real ETHUSDT 720h short (API + UI + replay, 320px). Remaining: direction both (rule schema has no side-selecting entry) and portfolio/cross margin. 2026-12-20: direction both implemented: short_entry/short_exit rules (serialized only when present, so existing hashes are unchanged), per-position side in simulate_perp with conflict skip and next-open reversal exit; 4 simulator + schema tests PASS; tests/e2e/verify_perp_both.py PASS on real ETHUSDT 720h (45 trades, long and short, replay matched). 2026-12-20: single-symbol cross margin mode (whole wallet as collateral, full-wallet forfeiture on liquidation); 2 hand-computed tests PASS; real ETHUSDT cross run replay matched; isolated run hashes unchanged. Remaining: multi-asset cross-margin netting."
     },
     {
       "id": "M17.08",
@@ -2210,7 +2210,7 @@
       "testing": "partial",
       "effort_points": 4,
       "blocker": null,
-      "evidence": "Portfolio Manager combines immutable backtests, each attributed to strategy_id/version/strategy_hash/timeframe/symbols, with per-strategy capital and asset sleeves. Remaining: continuous multi-version live/paper portfolios and shared-symbol netting."
+      "evidence": "Portfolio Manager combines immutable backtests, each attributed to strategy_id/version/strategy_hash/timeframe/symbols, with per-strategy capital and asset sleeves. Remaining: continuous multi-version live/paper portfolios and shared-symbol netting. 2026-12-20: paper portfolios (app/quant/paper_portfolio.py) group 2-10 paper sessions running different strategy versions on separate capital sleeves; combined totals equal the exact sum of sleeves, per-strategy capital weight/contribution, shared-symbol net exposure (reporting only), tick-all with per-member outcomes; 2 tests PASS; Paper Trading UI panel. Remaining: shared-capital netting of orders across strategies."
     },
     {
       "id": "M21.03",
@@ -2260,7 +2260,7 @@
       "testing": "verified",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "app/quant/paper_trading.py: paper sessions bind an immutable strategy version (content hash rechecked every tick) and forward-replay through the identical execute_frozen engine used by backtests. Parity test: paper run_hash/equity == direct execute_frozen on the same window. Legacy app/paper.py retained."
+      "evidence": "app/quant/paper_trading.py: paper sessions bind an immutable strategy version (content hash rechecked every tick) and forward-replay through the identical execute_frozen engine used by backtests. Parity test: paper run_hash/equity == direct execute_frozen on the same window. Legacy app/paper.py retained. 2026-12-20: multi-symbol sessions use an even split of the 4000 symbol-bar panel with a fixed per-session warm-up (replay_budget); 6-symbol session test PASS."
     },
     {
       "id": "M22.02",
@@ -2520,7 +2520,7 @@
       "testing": "partial",
       "effort_points": 3,
       "blocker": null,
-      "evidence": "GET /api/quant/monitoring/health derives alerts (provider unavailable, rate-limit cooldown, paper diverged=critical, paper stale>3 bars, route 5xx, slots saturated, unknown provider health) and overall status; System view health panel with auto-refresh; tests/e2e/verify_monitoring.py PASS incl. 320px; real stale-paper alert observed. Remaining: external alert delivery (email/webhook) and production deployment checks."
+      "evidence": "GET /api/quant/monitoring/health derives alerts (provider unavailable, rate-limit cooldown, paper diverged=critical, paper stale>3 bars, route 5xx, slots saturated, unknown provider health) and overall status; System view health panel with auto-refresh; tests/e2e/verify_monitoring.py PASS incl. 320px; real stale-paper alert observed. Remaining: external alert delivery (email/webhook) and production deployment checks. 2026-12-20: outbound alert delivery (app/quant/notify.py): Telegram and/or webhook from server-only environment, 30-minute key dedupe, append-only delivery log, background health watcher (critical/warning), paper fills, divergence and kill-switch alerts; 2 tests PASS with a fake transport; Monitoring UI panel with test send. Live delivery not exercised: no channel configured."
     },
     {
       "id": "UX.01",

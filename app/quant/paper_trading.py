@@ -30,6 +30,19 @@ from app.quant.strategy_rules import StrategyDefinition
 
 ENGINE='forward-replay-paper/1'
 MAX_BARS=1000
+PANEL_BARS=4000   # shared symbol-bar budget of the frozen backtest engine
+MIN_HORIZON=20
+
+
+def replay_budget(symbol_count):
+    """Per-symbol bars, fixed warm-up and replay horizon for a universe of ``symbol_count``.
+
+    The 4000 symbol-bar panel is split evenly. The warm-up is fixed for the life of a session so
+    every tick replays from the same first bar and earlier evidence cannot shift. Universes of up
+    to four symbols keep the original 1000 bars / 300 warm-up / 700-bar horizon.
+    """
+    per_symbol=min(MAX_BARS,PANEL_BARS//max(1,symbol_count));warmup=min(300,per_symbol//2)
+    return dict(per_symbol=per_symbol,warmup=warmup,horizon=per_symbol-warmup)
 
 
 def paper_db():
@@ -97,6 +110,8 @@ def engage_kill_switch(db,reason,now):
         db.execute('UPDATE paper_schedules SET enabled=0,updated=? WHERE enabled=1',(now,))
         db.execute('INSERT INTO kill_switch_events(created,engaged,reason,halted) VALUES(?,?,?,?)',(now,1,reason,json.dumps(active)));db.commit()
     except Exception:db.rollback();raise
+    from app.quant.notify import safe_notify
+    safe_notify(f'kill-switch:{now}','critical','Emergency kill switch engaged',f'{reason}. Halted {len(active)} paper session(s).',cooldown_ms=0)
     return kill_state(db)
 
 
@@ -116,13 +131,13 @@ def tick_session(db,session,now,collect=collect_strategy_datasets,execute=execut
     definition=StrategyDefinition.model_validate(stored['definition']);request=BacktestRequest.model_validate(json.loads(session['request']))
     duration=INTERVAL_MS[definition.timeframe];end=bucket_start(now,definition.timeframe)
     if end<=session['start']+duration:raise HTTPException(409,'At least two completed bars since the session start are required before the first tick')
-    bars=(end-session['start'])//duration
-    if bars>MAX_BARS-300:raise HTTPException(409,'Session exceeded the bounded replay horizon; start a new session')
+    bars=(end-session['start'])//duration;budget=replay_budget(len(definition.symbols))
+    if bars>budget['horizon']:raise HTTPException(409,f"Session exceeded its {budget['horizon']}-bar replay horizon for {len(definition.symbols)} symbols; start a new session")
     previous=db.execute('SELECT end_time,result FROM paper_ticks WHERE session=? ORDER BY end_time DESC LIMIT 1',(session['id'],)).fetchone()
     if previous and previous[0]==end:return json.loads(previous[1])
     # Warm-up: indicators see earlier completed bars; execution starts at the session start.
     query=request.dataset.model_copy(update=dict(symbol=definition.symbols[0],interval=definition.timeframe,start=None,end=end,
-        limit=min(MAX_BARS,bars+300),closed_only=True,refresh=True))
+        limit=min(budget['per_symbol'],bars+budget['warmup']),closed_only=True,refresh=True))
     try:
         datasets,frozen=collect(definition,query)
         if frozen[1]<end-duration:raise HTTPException(409,'Latest completed candle is stale; tick blocked')
@@ -136,10 +151,20 @@ def tick_session(db,session,now,collect=collect_strategy_datasets,execute=execut
         if digest(evidence(result,prior['end_time']))!=prior['evidence_hash_at_end']:
             db.execute("UPDATE paper_sessions SET status='diverged',reason=? WHERE id=?",
                 ('Earlier decisions or fills changed on replay (provider revision or repainting); session halted',session['id']));db.commit()
+            from app.quant.notify import safe_notify
+            safe_notify(f"paper:diverged:{session['id']}",'critical',f"Paper session halted: {session['strategy_id']} v{session['version']}",
+                'Earlier decisions or fills changed on replay (provider revision or repainting); the session was halted.')
             raise HTTPException(409,'Paper session diverged: earlier evidence changed; halted')
     payload['evidence_hash_at_end']=digest(evidence(result,end))
     db.execute('INSERT INTO paper_ticks VALUES(?,?,?,?,?,?)',(session['id'],end,payload['created'],result['run_hash'],payload['evidence_hash_at_end'],encoded(payload)))
     db.commit()
+    known={f['receipt']['fill_id'] for f in json.loads(previous[1])['summary']['fills']} if previous else set()
+    fresh=[f['receipt'] for f in payload['summary']['fills'] if f['receipt']['fill_id'] not in known]
+    if fresh:
+        from app.quant.notify import safe_notify
+        lines=[f"{r['side'].upper()} {r['quantity']} {r['symbol']} @ {r['price']} (fee {r['fee_quote']})" for r in fresh[:10]]
+        safe_notify(f"paper:fills:{session['id']}:{end}",'info',f"Paper fills: {session['strategy_id']} v{session['version']}",
+            '\n'.join(lines)+f"\nEquity {payload['summary']['equity']}",cooldown_ms=0)
     return payload
 
 
@@ -164,13 +189,15 @@ def create_session(request:PaperSessionRequest):
     stored=get_version(request.strategy_id,request.version);definition=StrategyDefinition.model_validate(stored['definition'])
     if definition.product!='spot' or definition.direction!='long':raise HTTPException(422,'Paper trading currently supports the unlevered spot long engine')
     if set(request.execution.instruments)!=set(definition.symbols):raise HTTPException(422,'Provide instrument and capacity assumptions for the complete saved universe')
+    budget=replay_budget(len(definition.symbols))
+    if budget['horizon']<MIN_HORIZON:raise HTTPException(422,f"{len(definition.symbols)} symbols leave only {budget['horizon']} replay bars; reduce the universe")
     now=utc_ms();start=bucket_start(now,definition.timeframe)
     identifier='paper-'+uuid.uuid4().hex[:16]
     with closing(paper_db()) as db:
         if kill_state(db)['engaged']:raise HTTPException(423,'Emergency kill switch is engaged; new sessions are blocked')
         db.execute('INSERT INTO paper_sessions VALUES(?,?,?,?,?,?,?,?,?)',(identifier,request.strategy_id,request.version,stored['content_hash'],
             encoded(request.execution.model_dump(mode='json')),start,now,'active',None));db.commit()
-        return dict(load_session(db,identifier),engine=ENGINE)
+        return dict(load_session(db,identifier),engine=ENGINE,symbols=sorted(definition.symbols),replay=budget)
 
 
 @quant_router.get('/paper/sessions')
@@ -190,7 +217,8 @@ def get_session(session_id:str):
         s=load_session(db,session_id)
         last=db.execute('SELECT result FROM paper_ticks WHERE session=? ORDER BY end_time DESC LIMIT 1',(session_id,)).fetchone()
         ticks=db.execute('SELECT end_time,created,run_hash FROM paper_ticks WHERE session=? ORDER BY end_time',(session_id,)).fetchall()
-    return dict(s,latest=json.loads(last[0]) if last else None,ticks=[dict(end_time=t[0],created=t[1],run_hash=t[2]) for t in ticks])
+    symbols=sorted(StrategyDefinition.model_validate(get_version(s['strategy_id'],s['version'])['definition']).symbols)
+    return dict(s,symbols=symbols,replay=replay_budget(len(symbols)),latest=json.loads(last[0]) if last else None,ticks=[dict(end_time=t[0],created=t[1],run_hash=t[2]) for t in ticks])
 
 
 @quant_router.post('/paper/sessions/{session_id}/tick')

@@ -16,7 +16,7 @@ async function sessions(){
 }
 function render(s){
   current=s;const latest=s.latest;
-  $('paper-state').textContent=`${s.id} · ${s.strategy_id} v${s.version} · status ${s.status}${s.reason?' ('+s.reason+')':''} · started ${date(s.start)} · ${s.ticks.length} ticks · last ${date(latest?.end_time)}`;
+  $('paper-state').textContent=`${s.id} · ${s.strategy_id} v${s.version} · status ${s.status}${s.reason?' ('+s.reason+')':''} · started ${date(s.start)} · ${s.ticks.length} ticks · last ${date(latest?.end_time)}`+(s.symbols?` · ${s.symbols.length} symbol${s.symbols.length>1?'s':''} (${s.symbols.join(', ')}) · replay horizon ${s.replay.horizon} bars after ${s.replay.warmup} warm-up bars`:'');
   $('paper-stop').disabled=s.status!=='active';$('paper-tick').disabled=s.status!=='active';$('paper-server-schedule').disabled=s.status!=='active';
   api(`/paper/sessions/${s.id}/schedule`).then(x=>{if(current?.id!==s.id)return;$('paper-server-schedule').checked=x.enabled;
     if(x.backoff)$('paper-status').textContent=`Server scheduler backing off (${x.backoff.failures} failures): ${x.backoff.last_error}`;}).catch(()=>{});

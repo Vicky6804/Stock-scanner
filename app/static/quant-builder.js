@@ -1,7 +1,9 @@
 const $=id=>document.getElementById(id), node=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e;};
 let contract=null,draft=null,loaded=null,dirty=true,preview=null,generation=0,controller=null,saving=false;
 const clone=value=>structuredClone(value), title=key=>key.replaceAll('_',' '), date=value=>value==null?'Unavailable':window.labTime(value);
-const stages=['regime_filter','asset_selection','entry','confirmation','exit','invalidation_exit'];
+const stages=['regime_filter','asset_selection','entry','confirmation','exit','invalidation_exit','short_entry','short_exit'];
+const SHORT_STAGES=['short_entry','short_exit'];
+const STAGE_TITLES={entry:'Entry (long side when direction is both)',exit:'Exit (long side when direction is both)',short_entry:'Short entry',short_exit:'Short exit'};
 const operators=['gt','gte','lt','lte','eq','between','exists','crossabove','crossbelow','rising','falling','rollingmax','rollingmin','percentile_gte'];
 const noValue=new Set(['exists','rising','falling','rollingmax','rollingmin']);
 const predicate=()=>({kind:'condition',timeframe:draft?.timeframe || '1h',field:'close',operator:'gt',value:0,rhs_field:null,periods:5});
@@ -11,7 +13,7 @@ function button(text,action){const e=node('button',text);e.type='button';e.addEv
 async function api(path,options={}){const response=await fetch('/api/quant'+path,{...options,headers:{'Content-Type':'application/json',...options.headers},signal:options.signal || AbortSignal.timeout(120000)});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail));return data;}
 function controls(){ $('builder-save').disabled=saving || !draft;$('builder-preview').disabled=!loaded || dirty || saving;$('builder-export-preview').disabled=!preview; }
 function clearPreview(){controller?.abort();generation++;preview=null;$('builder-preview-status').textContent='No current rule replay. Save the draft before previewing it.';for(const id of ['builder-preview-source','builder-preview-table','builder-entry-evidence','builder-exit-evidence'])$(id).replaceChildren();$('builder-decision').replaceChildren();controls();}
-function changed(){dirty=true;clearPreview();$('builder-identity').textContent=loaded?`Unsaved edits based on ${loaded.strategy_id} version ${loaded.version}. Saving appends a version; it cannot overwrite the original.`:'Unsaved draft. No version or order has been created.';}
+function changed(){if(draft&&(draft.direction==='both')!==('short_entry' in draft)){renderRules();$('builder-json').value=JSON.stringify(draft,null,2);}dirty=true;clearPreview();$('builder-identity').textContent=loaded?`Unsaved edits based on ${loaded.strategy_id} version ${loaded.version}. Saving appends a version; it cannot overwrite the original.`:'Unsaved draft. No version or order has been created.';}
 function schema(spec){if(spec.$ref)return contract.schema.$defs[spec.$ref.split('/').at(-1)];return spec;}
 function properties(container,object,spec,keys=Object.keys(object)){
   container.replaceChildren();
@@ -54,12 +56,18 @@ function ruleEditor(host,rule,replace,depth=0){
     if(rule.kind!=='not'&&rule.children.length<20&&depth<7)host.append(button('Add condition',()=>{rule.children.push(predicate());replace(rule);changed();}));
   }
 }
+// Direction 'both' needs a short entry; single-direction strategies must not carry short rules.
+function syncDirection(){
+  if(draft.direction==='both'){if(draft.short_entry==null)draft.short_entry=predicate();if(draft.short_exit===undefined)draft.short_exit=null;}
+  else{delete draft.short_entry;delete draft.short_exit;}
+}
 function renderRules(){
-  $('builder-rules').replaceChildren();
-  for(const stage of stages){const section=node('section');section.className='builder-stage';const heading=node('h3',title(stage));section.append(heading);$('builder-rules').append(section);
+  syncDirection();$('builder-rules').replaceChildren();
+  for(const stage of stages){if(SHORT_STAGES.includes(stage)&&draft.direction!=='both')continue;
+    const section=node('section');section.className='builder-stage';const heading=node('h3',draft.direction==='both'&&STAGE_TITLES[stage]?STAGE_TITLES[stage]:title(stage));section.append(heading);$('builder-rules').append(section);
     const holder=node('div');
     const update=value=>{draft[stage]=value;ruleEditor(holder,value,update);};
-    if(stage!=='entry'){const enabled=node('input');enabled.type='checkbox';enabled.checked=draft[stage]!==null;enabled.dataset.stage=stage;enabled.addEventListener('change',()=>{draft[stage]=enabled.checked?predicate():null;renderRules();changed();});section.append(label('Enable '+title(stage),enabled));}
+    if(stage!=='entry'&&stage!=='short_entry'){const enabled=node('input');enabled.type='checkbox';enabled.checked=draft[stage]!==null;enabled.dataset.stage=stage;enabled.addEventListener('change',()=>{draft[stage]=enabled.checked?predicate():null;renderRules();changed();});section.append(label('Enable '+title(stage),enabled));}
     if(draft[stage]!==null){section.append(holder);update(draft[stage]);}
   }
 }

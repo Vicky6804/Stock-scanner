@@ -79,6 +79,18 @@ The paper endpoints are `POST /api/paper/start`, `GET /api/paper`, `GET /api/pap
 
 All defaults are editable examples. Historical results are hypothetical and depend on the selected sample, data quality, costs and fill assumptions. Short availability, portfolio-wide exposures, market impact, variable spreads, taxes and broker orders require separate handling. Monitoring refreshes research signals and historical simulations. Broker execution is a separate integration.
 
+## Strategy Lab alerts
+
+Strategy Lab (`/lab`) pushes paper fills, halted or diverged paper sessions, the emergency kill switch and critical or warning health alerts to Telegram and/or a webhook. Configure channels in the server environment before starting it; they are never sent to the browser:
+
+```bash
+STRATEGY_LAB_TELEGRAM_BOT_TOKEN=...   # from @BotFather
+STRATEGY_LAB_TELEGRAM_CHAT_ID=...     # your chat or group id
+STRATEGY_LAB_WEBHOOK_URL=https://...  # optional: receives JSON {key, severity, title, message, time}
+```
+
+Open **System monitoring** to see the configured channels, send a test alert and review the delivery log. The same alert is not repeated within 30 minutes.
+
 ## Chart interaction
 
 Select a symbol from a results table or enter a ticker for the active market. Choose a preset or enter custom dates, then move across the chart to inspect a bar. Select two points to compare their closing prices. The range return compares the first and last available closes in the selected window. Dates without trading use the available bars within the range. Older intraday history depends on provider retention, and long windows use coarser bars. To inspect a specific older day, narrow the date range and use daily bars.

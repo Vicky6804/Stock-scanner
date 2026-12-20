@@ -12,14 +12,14 @@ def main():
     root=parser.parse_args().base_url.rstrip('/');out=Path('artifacts/timezone');out.mkdir(parents=True,exist_ok=True);errors=[]
     with sync_playwright() as p:
         b=p.chromium.launch();page=b.new_page(viewport={'width':1280,'height':900});page.on('pageerror',lambda e:errors.append(str(e)))
-        page.goto(root+'/lab');page.select_option('#q-timezone','Asia/Tokyo');page.reload();page.wait_for_timeout(500)
+        page.goto(root+'/lab');page.click('.q-settings summary') if not page.is_visible('#q-timezone') else None;page.select_option('#q-timezone','Asia/Tokyo');page.reload();page.wait_for_timeout(500)
         assert page.locator('#q-timezone').input_value()=='Asia/Tokyo','timezone not persisted'
         epoch=page.evaluate('window.labTime(0)');assert '09:00:00' in epoch and ('GMT+9' in epoch or 'JST' in epoch),epoch
         page.evaluate("location.hash='#data'");page.click('#q-load')
         page.wait_for_function("document.querySelector('#q-cursor').textContent.length>0",timeout=120000)
         cursor=page.locator('#q-cursor').inner_text();assert 'GMT+9' in cursor or 'JST' in cursor,cursor
-        page.select_option('#q-timezone','UTC');page.wait_for_timeout(200);utc=page.locator('#q-cursor').inner_text();assert 'UTC' in utc,utc
-        page.select_option('#q-timezone','Asia/Tokyo')
+        page.click('.q-settings summary') if not page.is_visible('#q-timezone') else None;page.select_option('#q-timezone','UTC');page.wait_for_timeout(200);utc=page.locator('#q-cursor').inner_text();assert 'UTC' in utc,utc
+        page.click('.q-settings summary') if not page.is_visible('#q-timezone') else None;page.select_option('#q-timezone','Asia/Tokyo')
         iso=[]
         for name,route in MODULES:
             page.evaluate(f"location.hash='#{route}'");page.wait_for_timeout(700)

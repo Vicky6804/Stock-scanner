@@ -132,6 +132,8 @@ class StrategyDefinition(StrictModel):
     confirmation:Rule|None=None
     exit:Rule|None=None
     invalidation_exit:Rule|None=None
+    short_entry:Rule|None=None   # direction 'both' only: short-side entry; entry/exit are the long side
+    short_exit:Rule|None=None    # direction 'both' only: optional short-side exit
     sizing:PositionSizing=Field(default_factory=PositionSizing)
     risk:StrategyRisk=Field(default_factory=StrategyRisk)
     execution:ExecutionSettings=Field(default_factory=ExecutionSettings)
@@ -139,11 +141,23 @@ class StrategyDefinition(StrictModel):
     pyramiding_additions:int=Field(default=0,ge=0,le=5,strict=True)
     cooldown_bars:int=Field(default=5,ge=0,le=10000,strict=True)
 
+    @model_serializer(mode='wrap')
+    def _omit_absent_short_rules(self,handler):
+        # Single-direction definitions serialize exactly as before the short-side fields existed,
+        # so every stored content/run hash and frozen replay stays identical.
+        body=handler(self)
+        for key in ('short_entry','short_exit'):
+            if body.get(key) is None:body.pop(key,None)
+        return body
+
     @model_validator(mode='after')
     def contract(self):
         if len(set(self.symbols))!=len(self.symbols):raise ValueError('Universe symbols must be unique')
         if self.product=='spot' and (self.direction!='long' or self.risk.max_leverage!=1 or self.risk.max_gross_exposure_pct>100):
             raise ValueError('Spot strategy definitions require unlevered long exposure')
+        if self.direction=='both' and self.short_entry is None:raise ValueError('Direction both requires a short_entry rule (entry/exit are the long side)')
+        if self.direction!='both' and (self.short_entry is not None or self.short_exit is not None):
+            raise ValueError('short_entry/short_exit are only valid with direction both')
         count=0;frames={self.timeframe}
         def visit(rule,path=(),depth=1):
             nonlocal count
@@ -160,7 +174,7 @@ class StrategyDefinition(StrictModel):
         for name in self.blocks:
             if not name or len(name)>40 or not name[0].islower() or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789_' for c in name):
                 raise ValueError('Invalid reusable block name')
-        for rule in list(self.blocks.values())+[r for r in [self.regime_filter,self.asset_selection,self.entry,self.confirmation,self.exit,self.invalidation_exit] if r is not None]:visit(rule)
+        for rule in list(self.blocks.values())+[r for r in [self.regime_filter,self.asset_selection,self.entry,self.confirmation,self.exit,self.invalidation_exit,self.short_entry,self.short_exit] if r is not None]:visit(rule)
         if len(frames)>3:raise ValueError('At most three decision/confirmation timeframes')
         return self
 
@@ -222,6 +236,17 @@ class RuleEvaluator:
             threshold=rule.value,rhs_field=rule.rhs_field,observed=observed,rhs_observed=rhs[-1] if rhs else None,
             percentile=percentile,bar_end=times[index] if index>=0 else None,passed=passed,reason=reason)
 
+    def short_decision(self,definition,decision_time):
+        """Short side of a 'both' strategy: shared regime/selection/confirmation gates, its own entry and exit."""
+        entry={}
+        for name in ('regime_filter','asset_selection','short_entry','confirmation'):
+            rule=getattr(definition,name)
+            if rule is not None:entry[name]=self.evaluate(rule,decision_time)[1]
+        exits={name:self.evaluate(getattr(definition,name),decision_time)[1] for name in ('short_exit','invalidation_exit') if getattr(definition,name) is not None}
+        return dict(short_entry_passed=combine('all',[item['passed'] for item in entry.values()]),
+            short_exit_passed=combine('any',[item['passed'] for item in exits.values()]) if exits else False,
+            short_entry_evidence=entry,short_exit_evidence=exits)
+
     def decision(self,definition,decision_time):
         entry={}
         for name in ('regime_filter','asset_selection','entry','confirmation'):
@@ -231,4 +256,5 @@ class RuleEvaluator:
         return dict(decision_time=decision_time,entry_passed=combine('all',[item['passed'] for item in entry.values()]),
             exit_passed=combine('any',[item['passed'] for item in exits.values()]) if exits else False,
             entry_evidence=entry,exit_evidence=exits,
+            **(self.short_decision(definition,decision_time) if definition.direction=='both' else {}),
             limitation='Rule evaluation only; portfolio, position, liquidity, exchange and risk gates must still authorize any execution.')

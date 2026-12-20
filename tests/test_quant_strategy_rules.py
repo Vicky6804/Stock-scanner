@@ -168,3 +168,17 @@ class TemplateCatalogTests(unittest.TestCase):
         for key,value in research.items():
             for field in ('hypothesis','required_data','entry_rules','exit_rules','assumptions','risk_conditions','failure_scenarios','lab'):
                 self.assertTrue(value[field],(key,field))
+
+
+class BothDirectionSchemaTests(unittest.TestCase):
+    def test_both_requires_short_entry_and_single_direction_serialization_is_unchanged(self):
+        from test_quant_position_lifecycle import definition
+        from app.quant.strategy_rules import StrategyDefinition
+        body=definition().model_dump(mode='json')
+        self.assertNotIn('short_entry',body);self.assertNotIn('short_exit',body)
+        perp=dict(body,product='perpetual')
+        with self.assertRaises(ValueError):StrategyDefinition.model_validate(dict(perp,direction='both'))
+        with self.assertRaises(ValueError):StrategyDefinition.model_validate(dict(perp,direction='long',short_entry=body['entry']))
+        both=StrategyDefinition.model_validate(dict(perp,direction='both',short_entry=body['entry'],short_exit=body['entry']))
+        dumped=both.model_dump(mode='json');self.assertIn('short_entry',dumped)
+        self.assertEqual(StrategyDefinition.model_validate(dumped),both)

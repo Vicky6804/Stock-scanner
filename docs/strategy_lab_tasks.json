@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_status": "paused",
   "goal_complete": false,
-  "last_updated_utc": "2026-12-20T05:57:25Z",
+  "last_updated_utc": "2026-12-20T21:38:33Z",
   "estimate_note": "Planning estimate, not measured elapsed completion or permission to mark the goal complete. Partial implementation/test scopes receive half credit; mandatory acceptance remains strict.",
   "workload_hours_per_remaining_point": [
     2,
@@ -886,11 +886,11 @@
       "id": "M03.04",
       "group": "M03",
       "requirement": "Emerging/accelerating/sustained/decelerating/exhaustion classifications",
-      "implementation": "partial",
-      "testing": "partial",
+      "implementation": "complete",
+      "testing": "verified",
       "effort_points": 2,
       "blocker": null,
-      "evidence": "app/quant/momentum.py; tests/test_quant_momentum_lab.py"
+      "evidence": "app/quant/momentum.py momentum_phases (causal direction from |vol-adj momentum|>=0.5; precedence exhaustion>emerging(10-bar)>accelerating/decelerating(+-10% of |ROC10|)>sustained; missing->unavailable); phase flags in event-study metrics and Momentum UI; tests/test_quant_momentum_lab.py MomentumPhaseTests 17 PASS; affected consumers 139 PASS (2026-12-21). Browser e2e of new UI field not run."
     },
     {
       "id": "M03.05",
@@ -2854,7 +2854,7 @@
     }
   ],
   "current_work": {
-    "task": "GOAL PAUSED at explicit user request (2026-12-19) in the middle of M15.02: derivatives_positioning factor = last settled funding rate at or before each decision (perpetual sources, max 24h old), frozen into perpetual factor reports and replayed from them; spot reports unchanged. Nothing committed or pushed; commit only after the goal is finished.",
+    "task": "M03.04 momentum phase classification completed 2026-12-21; next: other partial rows (M03.06/.07/.08, M04.03).",
     "implemented": "This session (all uncommitted): M12.05 conditional forward outcomes; Risk Management and Live Trading views (risk_tools.py) completing 26/26 modules; interactive charts (zoom/pan, EMA200/VWAP/Bollinger, higher-timeframe panel); overview heatmaps, snapshot market/symbol regimes, BTC/ETH conditions, market-wide momentum, funding/OI heatmaps; scanner volatility percentile, OI change, momentum/trend/liquidity/volatility and opportunity scores, configurable benchmark; global health chip, metric glossary tooltips, timezone formatter and persistence; accessibility fixes; multi_asset.py rotation/cross-sectional momentum, funding carry and order-flow imbalance engines with UI (TPL.05/.13-.16). In progress: factor funding (factor_model/factor_research/factor_api edited).",
     "verified": "Factor unit tests 23 PASS after the funding edit. Last full regression 663 PASS/602.7s (before scanner/overview/multi-asset/factor changes). E2E PASS on real data: verify_navigation, verify_accessibility (104 checks), verify_chart_interaction, verify_timezone, verify_overview_categories, verify_overview_regime, verify_scanner_columns, verify_pairs_derivatives, verify_multi_asset. Factor funding NOT yet verified on real perpetual data; M15.02 row left partial.",
     "unverified": "Fresh full regression after the latest changes (a run was started at pause; result not recorded). 46 in-progress rows, 3 pending (ARCH.04, QA.09, QA.10), 14 blocked on live trading/credentials or unavailable historical book/listing data.",

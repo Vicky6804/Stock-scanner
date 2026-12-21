@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/workspace.css">
   <script type="module" src="/static/workspace.js"></script>
   <script type="module" src="/static/dashboard.js"></script>
+<style>.nse-test{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;color:#6d28d9;text-decoration:none}.nse-test:hover{text-decoration:underline}</style>
 </head>
 <body>
   <a class="skip-link" href="#workspace-main">Skip to workspace</a>
@@ -47,6 +48,7 @@
       </nav>
       <span id="market-source" class="muted">Binance Spot · USDT pairs</span>
       <nav class="workspace-links" aria-label="Workspace sections">
+        <a href="/nse" title="NSE intraday desk, algos, screener and backtests">NSE Desk ↗</a>
         <a href="#price-chart">Chart</a>
         <a href="#trade-title">Session</a>
         <a href="#research-title">Research</a>
@@ -75,6 +77,7 @@
           <div class="overline">Price history</div>
           <h2 id="chart-title" tabindex="-1">BTC/USDT</h2>
           <div id="chart-source" class="muted">Loading history</div>
+          <a id="nse-test" class="nse-test" href="/nse" target="_blank" rel="noopener" hidden title="Backtest, screen and chart this stock with MACD/SMA/EMA algos">Test in NSE Studio ↗</a>
         </div>
         <form id="symbol-form" class="symbol-form">
           <label class="sr-only" for="chart-symbol">Chart symbol</label>

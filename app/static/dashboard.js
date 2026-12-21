@@ -90,6 +90,19 @@ function selectSymbol(nextMarket, rawSymbol, period = null) {
   showTrade(market, symbol);
   selectStrategySymbol(market, symbol);
   openChart(market, symbol, period);
+  updateNseLink(market, symbol);
+}
+
+function updateNseLink(activeMarket, symbol) {
+  const link = byId("nse-test");
+  if (!link) return;
+  const nse = activeMarket === "indian_stocks";
+  link.hidden = !nse;
+  if (nse) {
+    const plain = symbol.replace(/\.NS$/, "");
+    link.href = "/nse?symbol=" + encodeURIComponent(plain) + "#chart";
+    link.textContent = "Test " + plain + " in NSE Studio ↗";
+  }
 }
 
 function scrollToChart() {

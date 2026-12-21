@@ -41,10 +41,11 @@ function render() {
     ['Stochastic RSI raw','stochastic_rsi'],['Stochastic RSI K','stochastic_rsi_k'],['Stochastic RSI D','stochastic_rsi_d'],
     ['ROC10 acceleration (pp)','momentum_acceleration_10_5_pp'],['Positive-return fraction (20)','positive_return_fraction_20'],
     ['Mean return / volatility (20)','risk_adjusted_return_20'],['Volatility-adjusted momentum (20)','volatility_adjusted_momentum_20'],
-    ['Bearish RSI divergence (1/0)','bearish_rsi_divergence'],['Bullish RSI divergence (1/0)','bullish_rsi_divergence'],['Upside exhaustion (1/0)','upside_exhaustion'],['Downside exhaustion (1/0)','downside_exhaustion']];
+    ['Bearish RSI divergence (1/0)','bearish_rsi_divergence'],['Bullish RSI divergence (1/0)','bullish_rsi_divergence'],['Upside exhaustion (1/0)','upside_exhaustion'],['Downside exhaustion (1/0)','downside_exhaustion'],
+    ['Momentum direction (+1/-1/0)','momentum_direction']];
   $('momentum-features').replaceChildren(...fields.map(([label,key]) => {
     const element = node('div');element.className = 'trade-metric';element.append(node('dt', label),node('dd', number(latest?.[key])));return element;
-  }));
+  }), (() => {const element = node('div');element.className = 'trade-metric';element.append(node('dt', 'Momentum phase'),node('dd', latest?.momentum_phase ?? 'Unavailable'));return element;})());
   const prior = $('momentum-display-horizon').value;
   $('momentum-display-horizon').replaceChildren(...research.settings.horizons.map(h => {const option = node('option', h + ' bars');option.value = h;return option;}));
   $('momentum-display-horizon').value = research.settings.horizons.includes(Number(prior)) ? prior : String(research.settings.horizons.at(-1));

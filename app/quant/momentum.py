@@ -55,6 +55,48 @@ def momentum_events(closes, rsi, ema20, atr, acceleration):
     return out
 
 
+PHASES = ('emerging','accelerating','sustained','decelerating','exhaustion')
+PHASE_DIRECTION_Z = 0.5      # |volatility-adjusted 20-bar momentum| needed to call a direction
+PHASE_EMERGING_BARS = 10     # direction absent/opposite this many bars ago -> emerging
+PHASE_ACCEL_SHARE = 0.1      # |ROC10 5-bar change| below this share of |ROC10| -> sustained
+
+
+def momentum_phases(vam, roc10, acceleration, upside_exhaustion, downside_exhaustion):
+    """Causal momentum phase per bar; every input is known at the bar close.
+
+    Direction d = sign(vam) when |vam| >= PHASE_DIRECTION_Z, else none (phase None, direction 0).
+    Precedence: exhaustion (existing same-direction exhaustion flag) > emerging (direction was not
+    d PHASE_EMERGING_BARS bars ago) > accelerating (d*accel >= share*|ROC10|) > decelerating
+    (d*accel <= -share*|ROC10|) > sustained. Any missing required input gives None.
+    """
+    n = len(vam)
+    direction, phase = [None]*n, [None]*n
+    def sign(i):
+        v = vam[i]
+        return None if v is None else (1 if v >= PHASE_DIRECTION_Z else -1 if v <= -PHASE_DIRECTION_Z else 0)
+    for i in range(n):
+        d = sign(i)
+        if d is None:
+            continue
+        direction[i] = d
+        if d == 0:
+            phase[i] = 'none'
+            continue
+        exhausted = upside_exhaustion[i] if d > 0 else downside_exhaustion[i]
+        prior = sign(i-PHASE_EMERGING_BARS) if i >= PHASE_EMERGING_BARS else None
+        if exhausted:
+            phase[i] = 'exhaustion'
+        elif prior is not None and prior != d:
+            phase[i] = 'emerging'
+        elif None in (acceleration[i], roc10[i]) or exhausted is None or prior is None:
+            direction[i] = None
+        else:
+            band = PHASE_ACCEL_SHARE*abs(roc10[i])
+            phase[i] = ('accelerating' if d*acceleration[i] >= band and acceleration[i] != 0 else
+                'decelerating' if d*acceleration[i] <= -band and acceleration[i] != 0 else 'sustained')
+    return direction, phase
+
+
 def momentum_features(candles, interval):
     duration = INTERVAL_MS[interval]
     for i, candle in enumerate(candles):
@@ -101,7 +143,11 @@ def momentum_features(candles, interval):
         rows = output[start:end]
         events = momentum_events(closes, [r['rsi'] for r in rows], [r.get('ema_20') for r in rows], [r.get('atr') for r in rows],
             [r['momentum_acceleration_10_5_pp'] for r in rows])
+        direction, phase = momentum_phases([r['volatility_adjusted_momentum_20'] for r in rows],
+            [r['roc_10_pct'] for r in rows], [r['momentum_acceleration_10_5_pp'] for r in rows],
+            events['upside_exhaustion'], events['downside_exhaustion'])
         for i, row in enumerate(rows):
-            row.update(**{k: v[i] for k, v in events.items()})
+            row.update(**{k: v[i] for k, v in events.items()}, momentum_direction=direction[i], momentum_phase=phase[i],
+                **{f'phase_{p}': (None if phase[i] is None else int(phase[i] == p)) for p in PHASES})
         start = end
     return output

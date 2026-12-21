@@ -1,0 +1,582 @@
+// NSE Algo Studio front end: Chart, Algo, Screener and Backtest tabs.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 2) => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const money = n => n == null ? '—' : (n > 0 ? '+' : '') + fmt(n);
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
+const IST = {timeZone: 'Asia/Kolkata'};
+const when = (t, tf) => new Date(t).toLocaleString('en-IN', tf === '1d' ? {...IST, day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'} : {...IST, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
+const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+const TF = {'15s': '15 seconds', '30s': '30 seconds', '45s': '45 seconds', '1m': '1 minute', '3m': '3 minutes', '5m': '5 minutes', '15m': '15 minutes', '1d': '1 day'};
+const SECONDS = new Set(['15s', '30s', '45s']);
+let REC = null;
+const HISTORY = {'1m': 7, '3m': 7, '5m': 59, '15m': 59, '1d': null};
+let META = {universe: []}, ALGOS = [], SCREENERS = [], SCREEN_ROWS = [], DASH = {};
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api/nse' + path, {headers: {'Content-Type': 'application/json'}, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = data.detail;
+    throw new Error(Array.isArray(d) ? d.map(x => `${x.loc?.slice(-1)[0] ?? ''}: ${x.msg}`).join('; ') : d || r.statusText);
+  }
+  return data;
+}
+function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2600); }
+function busy(btn, on, text) { if (on) { btn._t = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>${text || 'Working…'}`; } else { btn.disabled = false; btn.innerHTML = btn._t; } }
+
+// ------------------------------------------------------------ tabs, theme
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  location.hash = name;
+  if (name === 'chart') drawChart();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+const theme = localStorage.getItem('nse.theme') || 'light';
+document.documentElement.dataset.theme = theme;
+$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('nse.theme', t); drawChart(); };
+
+// ------------------------------------------------------------ indicator rule builder (shared)
+const KINDS = [['price', 'Close price'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'], ['change_pct', 'Change %'], ['sma', 'SMA'], ['ema', 'EMA'],
+  ['macd', 'MACD line'], ['macd_signal', 'MACD signal'], ['macd_hist', 'MACD histogram'], ['rsi', 'RSI'], ['roc', 'ROC %'], ['stoch_k', 'Stochastic %K'],
+  ['vwap', 'VWAP'], ['vwap_upper', 'VWAP upper band (σ)'], ['vwap_lower', 'VWAP lower band (σ)'],
+  ['supertrend', 'Supertrend line'], ['supertrend_dir', 'Supertrend direction (+1/-1)'],
+  ['bb_upper', 'Bollinger upper'], ['bb_mid', 'Bollinger middle'], ['bb_lower', 'Bollinger lower'], ['bb_pct_b', 'Bollinger %B'], ['bb_width', 'Bollinger width %'],
+  ['adx', 'ADX (trend strength)'], ['plus_di', '+DI'], ['minus_di', '-DI'], ['cci', 'CCI'], ['mfi', 'MFI (money flow)'], ['obv', 'OBV'],
+  ['atr', 'ATR (₹)'], ['atr_pct', 'ATR %'],
+  ['prev_day_high', 'Previous day high'], ['prev_day_low', 'Previous day low'], ['prev_day_close', 'Previous day close'],
+  ['day_open', 'Day open'], ['day_high', 'Day high so far'], ['day_low', 'Day low so far'], ['orb_high', 'Opening range high'], ['orb_low', 'Opening range low'],
+  ['pivot', 'Pivot (P)'], ['r1', 'R1'], ['s1', 'S1'], ['r2', 'R2'], ['s2', 'S2'], ['cpr_top', 'CPR top'], ['cpr_bottom', 'CPR bottom'],
+  ['volume', 'Volume'], ['volume_sma', 'Volume SMA'], ['number', 'Number']];
+const PERIOD = new Set(['sma', 'ema', 'rsi', 'roc', 'stoch_k', 'atr_pct', 'atr', 'volume_sma', 'supertrend', 'supertrend_dir', 'bb_upper', 'bb_mid', 'bb_lower', 'bb_pct_b', 'bb_width', 'adx', 'plus_di', 'minus_di', 'cci', 'mfi', 'orb_high', 'orb_low']);
+const MULT = new Set(['supertrend', 'supertrend_dir', 'bb_upper', 'bb_lower', 'bb_pct_b', 'bb_width', 'vwap_upper', 'vwap_lower']);
+const DEFAULT_PERIOD = {supertrend: 10, supertrend_dir: 10, bb_upper: 20, bb_mid: 20, bb_lower: 20, bb_pct_b: 20, bb_width: 20, cci: 20, orb_high: 15, orb_low: 15};
+const DEFAULT_MULT = {supertrend: 3, supertrend_dir: 3, vwap_upper: 1, vwap_lower: 1};
+const MACDK = new Set(['macd', 'macd_signal', 'macd_hist']);
+const OPS = [['crosses_above', 'crosses above'], ['crosses_below', 'crosses below'], ['>', 'is above (>)'], ['<', 'is below (<)']];
+function operandHtml(o = {}) {
+  const k = o.kind || 'price';
+  return `<div class="opnd"><select class="k">${KINDS.map(([v, t]) => `<option value="${v}"${v === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    <input class="p" type="number" min="1" title="Period" value="${o.period ?? 14}">
+    <input class="f" type="number" min="1" title="Fast" value="${o.fast ?? 12}"><input class="s" type="number" min="2" title="Slow" value="${o.slow ?? 26}"><input class="g" type="number" min="1" title="Signal" value="${o.signal ?? 9}">
+    <input class="m" type="number" step="0.1" min="0.1" title="Multiplier (ATR × or standard deviations)" value="${o.mult ?? 2}">
+    <input class="v" type="number" step="any" title="Value" value="${o.value ?? 0}"></div>`;
+}
+function syncOperand(el) {
+  const k = el.querySelector('.k').value;
+  el.querySelector('.p').hidden = !PERIOD.has(k);
+  ['.f', '.s', '.g'].forEach(c => el.querySelector(c).hidden = !MACDK.has(k));
+  el.querySelector('.v').hidden = k !== 'number';
+  el.querySelector('.m').hidden = !MULT.has(k);
+  el.querySelector('.p').title = k.startsWith('orb') ? 'Opening range minutes' : 'Period';
+}
+function addRule(rows, c = {left: {kind: 'ema', period: 9}, op: 'crosses_above', right: {kind: 'ema', period: 21}}) {
+  const div = document.createElement('div'); div.className = 'rule';
+  div.innerHTML = `${operandHtml(c.left)}<select class="op">${OPS.map(([v, t]) => `<option value="${v}"${v === c.op ? ' selected' : ''}>${t}</option>`).join('')}</select>${operandHtml(c.right)}<button type="button" class="x" title="Remove">✕</button>`;
+  div.querySelectorAll('.opnd').forEach(o => { syncOperand(o); o.querySelector('.k').onchange = () => { const k = o.querySelector('.k').value;
+    if (DEFAULT_PERIOD[k]) o.querySelector('.p').value = DEFAULT_PERIOD[k]; if (DEFAULT_MULT[k]) o.querySelector('.m').value = DEFAULT_MULT[k]; syncOperand(o); }; });
+  div.querySelector('.x').onclick = () => div.remove();
+  rows.append(div);
+}
+function readOperand(el) {
+  const n = c => Number(el.querySelector(c).value);
+  return {kind: el.querySelector('.k').value, period: n('.p') || 14, fast: n('.f') || 12, slow: n('.s') || 26, signal: n('.g') || 9, value: n('.v') || 0, mult: n('.m') || 2};
+}
+const readRules = rows => [...rows.querySelectorAll('.rule')].map(r => { const [a, b] = r.querySelectorAll('.opnd'); return {left: readOperand(a), op: r.querySelector('.op').value, right: readOperand(b)}; });
+document.querySelectorAll('.add-rule').forEach(b => b.onclick = () => addRule(b.parentElement.querySelector('.rows')));
+function describeOperand(o) {
+  const nice = KINDS.find(x => x[0] === o.kind)?.[1];
+  if (MULT.has(o.kind)) return `${nice} ${PERIOD.has(o.kind) ? o.period + ',' : ''}${o.mult}`;
+  if (!['number', 'price', 'sma', 'ema', 'rsi', 'roc', 'stoch_k', 'atr_pct', 'volume_sma', 'macd', 'macd_signal', 'macd_hist'].includes(o.kind)) return PERIOD.has(o.kind) ? `${nice} ${o.period}` : nice;
+  return {number: String(o.value), price: 'Close', sma: `SMA ${o.period}`, ema: `EMA ${o.period}`, rsi: `RSI ${o.period}`, roc: `ROC ${o.period}`, stoch_k: `%K ${o.period}`,
+    atr_pct: `ATR% ${o.period}`, volume_sma: `Vol SMA ${o.period}`, macd: 'MACD', macd_signal: 'MACD signal', macd_hist: 'MACD hist'}[o.kind] || o.kind;
+}
+const describeRule = c => `${describeOperand(c.left)} ${OPS.find(o => o[0] === c.op)[1]} ${describeOperand(c.right)}`;
+
+// ------------------------------------------------------------ segmented controls
+function seg(id, onChange) {
+  const el = $(id);
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { setSeg(id, b.dataset.v); onChange?.(b.dataset.v); });
+}
+function setSeg(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === v)); $(id).dataset.value = v; }
+
+// ------------------------------------------------------------ ALGO
+function strategySummary(a) {
+  const s = a.strategy;
+  let t = s.template === 'macd_cross' ? `MACD ${s.macd_fast},${s.macd_slow},${s.macd_signal} crossover${s.macd_zero_filter ? ' + zero line' : ''}`
+    : s.template === 'ma_cross' ? `${s.ma_type.toUpperCase()} ${s.fast}/${s.slow} crossover`
+    : s.template === 'supertrend' ? `Supertrend ${s.st_period},${s.st_mult} flip` : s.template === 'vwap_orb' ? `ORB ${s.orb_minutes}m breakout + VWAP` : `Custom: ${s.long_entry.concat(s.short_entry).map(describeRule).join(', ') || 'no rules'}`;
+  if (s.trend_filter) t += ` · above ${s.trend_type.toUpperCase()} ${s.trend_period}`;
+  if (s.rsi_filter) t += ` · RSI filter`;
+  if (s.adx_filter) t += ` · ADX ≥ ${s.adx_min}`;
+  if (s.vwap_filter) t += ' · VWAP side';
+  if (s.supertrend_filter) t += ' · Supertrend side';
+  return t;
+}
+function exitSummary(a) {
+  const lv = (l, name) => l.enabled ? `${name} ${l.value}${l.unit === 'percent' ? '%' : ' pts'}` : null;
+  return [lv(a.take_profit, 'TP'), lv(a.stop_loss, 'SL'), lv(a.trailing_stop, 'TSL'), a.intraday && a.timeframe !== '1d' ? `square-off ${a.squareoff}` : 'delivery'].filter(Boolean).join(' · ');
+}
+function symbolsSummary(a) {
+  if (a.symbol_source === 'screener') return 'Screener: ' + (SCREENERS.find(s => s.id === a.screener_id)?.name || 'missing');
+  return a.symbols.length > 4 ? `${a.symbols.slice(0, 4).join(', ')} +${a.symbols.length - 4}` : a.symbols.join(', ');
+}
+function renderAlgos() {
+  $('algo-list').innerHTML = ALGOS.length ? '' : '<p class="muted">No algos yet. Create one with ＋ New Algo.</p>';
+  for (const a of ALGOS) {
+    const card = document.createElement('div'); card.className = 'algo-card';
+    card.innerHTML = `<button class="play" title="Backtest this algo">▶</button>
+      <div><h3>${esc(a.name)}</h3><div class="meta"><span class="pill">${TF[a.timeframe]}</span><span>${esc(strategySummary(a))}</span></div>
+      <div class="meta"><span>${esc(symbolsSummary(a))}</span><span>${esc(a.direction === 'both' ? 'Long & short' : a.direction === 'long' ? 'Long only' : 'Short only')}</span><span>${esc(exitSummary(a))}</span><span>Last updated: ${new Date(a.updated).toLocaleDateString('en-IN')}</span></div></div>
+      <div class="menu"><button class="icon-btn" title="More">⋮</button><div class="menu-list" hidden>
+        <button data-act="edit">Edit</button><button data-act="chart">Show on chart</button><button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div></div>`;
+    card.querySelector('.play').onclick = () => { showTab('backtest'); showSetup(); $('b-algo').value = a.id; algoPicked(); };
+    const list = card.querySelector('.menu-list');
+    card.querySelector('.menu .icon-btn').onclick = e => { e.stopPropagation(); document.querySelectorAll('.menu-list').forEach(m => m !== list && (m.hidden = true)); list.hidden = !list.hidden; };
+    list.onclick = async e => {
+      const act = e.target.dataset.act; list.hidden = true;
+      if (act === 'edit') openAlgo(a);
+      if (act === 'dup') { const copy = structuredClone(a); delete copy.id; copy.name = (a.name + ' copy').slice(0, 50); await api('/algos', {method: 'POST', body: copy}); await loadAlgos(); toast('Duplicated'); }
+      if (act === 'del' && confirm(`Delete algo "${a.name}"?`)) { await api('/algos/' + a.id, {method: 'DELETE'}); await loadAlgos(); toast('Deleted'); }
+      if (act === 'chart') { $('c-algo').value = a.id; $('c-tf').value = a.timeframe; $('c-symbol').value = (a.symbols[0] || 'RELIANCE'); showTab('chart'); loadChart(); }
+    };
+    $('algo-list').append(card);
+  }
+  const opts = ALGOS.map(a => `<option value="${a.id}">${esc(a.name)} · ${TF[a.timeframe]}</option>`).join('');
+  const keepB = $('b-algo').value, keepC = $('c-algo').value;
+  $('b-algo').innerHTML = opts || '<option value="">Create an algo first</option>'; if (keepB) $('b-algo').value = keepB;
+  $('c-algo').innerHTML = '<option value="">None</option>' + opts; $('c-algo').value = keepC;
+  algoPicked();
+}
+document.addEventListener('click', () => document.querySelectorAll('.menu-list').forEach(m => m.hidden = true));
+async function loadAlgos() { ALGOS = await api('/algos'); renderAlgos(); }
+
+let chips = [];
+function renderChips() {
+  $('a-chips').innerHTML = chips.map(s => `<span class="chip">${esc(s)}<button type="button" data-s="${esc(s)}" title="Remove">✕</button></span>`).join('') || '<span class="muted small">No symbols yet</span>';
+  $('a-chips').querySelectorAll('button').forEach(b => b.onclick = () => { chips = chips.filter(x => x !== b.dataset.s); renderChips(); });
+}
+function addChip() {
+  for (const raw of $('a-sym-in').value.split(/[\s,]+/)) {
+    const s = raw.trim().toUpperCase().replace(/\.NS$/, '');
+    if (/^[A-Z0-9&-]{1,30}$/.test(s) && !chips.includes(s)) chips.push(s);
+  }
+  $('a-sym-in').value = ''; renderChips();
+}
+$('a-sym-add').onclick = addChip;
+$('a-sym-in').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addChip(); } };
+seg('a-template', v => document.querySelectorAll('#algo-form [data-for]').forEach(d => d.hidden = d.dataset.for !== v));
+seg('a-source', v => document.querySelectorAll('#algo-form [data-src]').forEach(d => d.hidden = d.dataset.src !== v));
+$('a-qmode').onchange = () => document.querySelectorAll('[data-q]').forEach(d => d.hidden = d.dataset.q !== $('a-qmode').value);
+$('a-tfilter').onchange = () => $('a-tfilter-box').hidden = !$('a-tfilter').checked;
+$('a-tf').onchange = () => {
+  const tf = $('a-tf').value;
+  $('a-tf-note').textContent = SECONDS.has(tf) ? `Second candles come from the free live recorder (prices read every ${REC?.poll_seconds ?? 4} s while NSE is open). History starts the day recording began${REC?.days_recorded ? ` — ${REC.days_recorded} day(s) recorded so far` : ''}; highs/lows between readings can be missed. Add this algo's symbols manually so they get recorded.` : HISTORY[tf] ? `Free data keeps ${TF[tf]} candles for the last ${HISTORY[tf]} days, so backtests on this timeframe cover at most that.` : 'Daily candles have many years of free history. Intraday square-off does not apply; trades are delivery (long only).';
+};
+document.querySelectorAll('.lv').forEach(lv => { const c = lv.querySelector('input[type=checkbox]'); if (c) { const f = () => lv.classList.toggle('off', !c.checked); c.onchange = f; } });
+document.querySelectorAll('[data-opt]').forEach(c => { const f = () => $(c.dataset.opt).disabled = !c.checked; c.onchange = f; });
+function setLevel(name, l) {
+  const lv = document.querySelector(`.lv[data-lv="${name}"]`); const c = lv.querySelector('input[type=checkbox]');
+  if (c) { c.checked = !!l.enabled; lv.classList.toggle('off', !l.enabled); }
+  lv.querySelector('select').value = l.unit; lv.querySelector('input[type=number]').value = l.value;
+}
+function getLevel(name) {
+  const lv = document.querySelector(`.lv[data-lv="${name}"]`); const c = lv.querySelector('input[type=checkbox]');
+  return {enabled: c ? c.checked : true, unit: lv.querySelector('select').value, value: Number(lv.querySelector('input[type=number]').value) || 0.0001};
+}
+function setOpt(id, v, dflt) { const c = document.querySelector(`[data-opt="${id}"]`); c.checked = v != null; $(id).disabled = v == null; $(id).value = v ?? dflt; }
+const DEFAULT_ALGO = {name: '', timeframe: '5m', direction: 'both', qty_mode: 'capital', quantity: 1, capital: 100000, allocation_pct: 100, leverage: 5,
+  symbol_source: 'manual', screener_id: null, symbols: ['RELIANCE'], time_filter: false, time_from: '09:30', time_to: '14:45',
+  take_profit: {enabled: true, unit: 'percent', value: 1}, stop_loss: {enabled: true, unit: 'percent', value: 0.5}, trailing_stop: {enabled: false, unit: 'percent', value: 0.5},
+  intraday: true, squareoff: '15:15', max_loss_day: null, max_profit_day: null, max_trades_day: null, reentry_block: null, pyramid: 0,
+  entry_slippage: {enabled: true, unit: 'points', value: 0.05}, exit_slippage: {enabled: true, unit: 'points', value: 0.05},
+  strategy: {template: 'macd_cross', ma_type: 'ema', fast: 9, slow: 21, macd_fast: 12, macd_slow: 26, macd_signal: 9, macd_zero_filter: false,
+    trend_filter: false, trend_type: 'sma', trend_period: 200, rsi_filter: false, rsi_period: 14, rsi_long_max: 70, rsi_short_min: 30,
+    long_entry: [], short_entry: [], long_exit: [], short_exit: [], exit_on_opposite: true,
+    st_period: 10, st_mult: 3, orb_minutes: 15, adx_filter: false, adx_period: 14, adx_min: 20, vwap_filter: false, supertrend_filter: false}};
+function openAlgo(a) {
+  a = structuredClone({...DEFAULT_ALGO, ...a, strategy: {...DEFAULT_ALGO.strategy, ...(a?.strategy || {})}});
+  $('algo-list-view').hidden = true; $('algo-form').hidden = false; $('a-msg').textContent = '';
+  $('algo-form-title').textContent = a.id ? `Edit Algo · ${a.name}` : 'Create New Algo';
+  $('a-id').value = a.id || ''; $('a-name').value = a.name;
+  const s = a.strategy;
+  setSeg('a-template', s.template); document.querySelectorAll('#algo-form [data-for]').forEach(d => d.hidden = d.dataset.for !== s.template);
+  $('a-ma-type').value = s.ma_type; $('a-fast').value = s.fast; $('a-slow').value = s.slow;
+  $('a-mf').value = s.macd_fast; $('a-ms').value = s.macd_slow; $('a-msig').value = s.macd_signal; $('a-mzero').checked = s.macd_zero_filter;
+  $('a-trend').checked = s.trend_filter; $('a-trend-type').value = s.trend_type; $('a-trend-n').value = s.trend_period;
+  $('a-st-n').value = s.st_period; $('a-st-m').value = s.st_mult; $('a-orb').value = s.orb_minutes;
+  $('a-adx').checked = s.adx_filter; $('a-adx-n').value = s.adx_period; $('a-adx-min').value = s.adx_min; $('a-vwapf').checked = s.vwap_filter; $('a-stf').checked = s.supertrend_filter;
+  $('a-rsi').checked = s.rsi_filter; $('a-rsi-n').value = s.rsi_period; $('a-rsi-max').value = s.rsi_long_max; $('a-opp').checked = s.exit_on_opposite;
+  document.querySelectorAll('#algo-form .rules').forEach(r => { const rows = r.querySelector('.rows'); rows.innerHTML = ''; (s[r.dataset.block] || []).forEach(c => addRule(rows, c)); });
+  if (!s.long_entry.length && !s.short_entry.length) {
+    addRule(document.querySelector('[data-block=long_entry] .rows'), {left: {kind: 'ema', period: 9}, op: 'crosses_above', right: {kind: 'ema', period: 21}});
+    addRule(document.querySelector('[data-block=short_entry] .rows'), {left: {kind: 'ema', period: 9}, op: 'crosses_below', right: {kind: 'ema', period: 21}});
+  }
+  setSeg('a-source', a.symbol_source); document.querySelectorAll('#algo-form [data-src]').forEach(d => d.hidden = d.dataset.src !== a.symbol_source);
+  $('a-screener').innerHTML = SCREENERS.map(x => `<option value="${x.id}">${esc(x.name)} (${x.symbols.length} symbols${x.conditions.length ? ', filtered' : ''})</option>`).join('');
+  if (a.screener_id) $('a-screener').value = a.screener_id;
+  chips = [...a.symbols]; renderChips();
+  $('a-tf').value = a.timeframe; $('a-tf').onchange();
+  $('a-dir').value = a.direction; $('a-qmode').value = a.qty_mode; $('a-qmode').onchange();
+  $('a-qty').value = a.quantity; $('a-cap').value = a.capital; $('a-alloc').value = a.allocation_pct; $('a-lev').value = String(a.leverage);
+  $('a-tfilter').checked = a.time_filter; $('a-tfilter').onchange(); $('a-from').value = a.time_from; $('a-to').value = a.time_to;
+  ['take_profit', 'stop_loss', 'trailing_stop', 'entry_slippage', 'exit_slippage'].forEach(k => setLevel(k, a[k]));
+  $('a-intraday').checked = a.intraday; $('a-sq').value = a.squareoff;
+  setOpt('a-maxloss', a.max_loss_day, 2000); setOpt('a-maxprofit', a.max_profit_day, 3000); setOpt('a-maxtrades', a.max_trades_day, 4); setOpt('a-reentry', a.reentry_block, 3);
+  $('a-pyr').value = String(a.pyramid);
+  showTab('algo'); $('a-name').focus();
+}
+function readAlgo() {
+  const num = id => Number($(id).value);
+  const opt = id => document.querySelector(`[data-opt="${id}"]`).checked ? num(id) : null;
+  const rules = b => readRules(document.querySelector(`#algo-form [data-block=${b}] .rows`));
+  return {id: $('a-id').value || null, name: $('a-name').value.trim(),
+    strategy: {template: $('a-template').dataset.value, ma_type: $('a-ma-type').value, fast: num('a-fast'), slow: num('a-slow'),
+      macd_fast: num('a-mf'), macd_slow: num('a-ms'), macd_signal: num('a-msig'), macd_zero_filter: $('a-mzero').checked,
+      trend_filter: $('a-trend').checked, trend_type: $('a-trend-type').value, trend_period: num('a-trend-n'),
+      rsi_filter: $('a-rsi').checked, rsi_period: num('a-rsi-n'), rsi_long_max: num('a-rsi-max'), rsi_short_min: 100 - num('a-rsi-max'),
+      st_period: num('a-st-n'), st_mult: num('a-st-m'), orb_minutes: num('a-orb'), adx_filter: $('a-adx').checked, adx_period: num('a-adx-n'),
+      adx_min: num('a-adx-min'), vwap_filter: $('a-vwapf').checked, supertrend_filter: $('a-stf').checked,
+      long_entry: rules('long_entry'), short_entry: rules('short_entry'), long_exit: rules('long_exit'), short_exit: rules('short_exit'), exit_on_opposite: $('a-opp').checked},
+    symbol_source: $('a-source').dataset.value, screener_id: $('a-screener').value || null, symbols: chips.length ? chips : ['RELIANCE'],
+    timeframe: $('a-tf').value, direction: $('a-dir').value, qty_mode: $('a-qmode').value, quantity: num('a-qty'), capital: num('a-cap'),
+    allocation_pct: num('a-alloc'), leverage: num('a-lev'), time_filter: $('a-tfilter').checked, time_from: $('a-from').value, time_to: $('a-to').value,
+    take_profit: getLevel('take_profit'), stop_loss: getLevel('stop_loss'), trailing_stop: getLevel('trailing_stop'),
+    intraday: $('a-intraday').checked, squareoff: $('a-sq').value, max_loss_day: opt('a-maxloss'), max_profit_day: opt('a-maxprofit'),
+    max_trades_day: opt('a-maxtrades'), reentry_block: opt('a-reentry'), pyramid: num('a-pyr'),
+    entry_slippage: getLevel('entry_slippage'), exit_slippage: getLevel('exit_slippage')};
+}
+function validateAlgo(a) {
+  if (a.name.length < 3) return 'Name must be 3-50 characters long';
+  const s = a.strategy;
+  if (s.template === 'ma_cross' && s.fast >= s.slow) return 'Fast period must be smaller than the slow period';
+  if (s.template === 'macd_cross' && s.macd_fast >= s.macd_slow) return 'MACD fast EMA must be smaller than the slow EMA';
+  if (s.template === 'custom' && !s.long_entry.length && !s.short_entry.length) return 'Add at least one entry condition';
+  if (s.template === 'custom' && a.direction === 'long' && !s.long_entry.length) return 'Direction is Long only but there is no long entry condition';
+  if (s.template === 'custom' && a.direction === 'short' && !s.short_entry.length) return 'Direction is Short only but there is no short entry condition';
+  if (a.symbol_source === 'screener' && !a.screener_id) return 'Choose a screener';
+  if (a.time_filter && a.time_from >= a.time_to) return 'Entry time filter: From must be before To';
+  return null;
+}
+async function saveAlgo(thenTest) {
+  const a = readAlgo(); const err = validateAlgo(a);
+  const msg = $('a-msg'); msg.className = 'msg' + (err ? ' err' : '');
+  if (err) { msg.textContent = err; return; }
+  try {
+    const saved = await api('/algos', {method: 'POST', body: a});
+    await loadAlgos(); toast('Algo saved');
+    $('algo-form').hidden = true; $('algo-list-view').hidden = false;
+    if (thenTest) { showTab('backtest'); showSetup(); $('b-algo').value = saved.id; algoPicked(); }
+  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+}
+$('algo-form').onsubmit = e => { e.preventDefault(); saveAlgo(false); };
+$('a-test').onclick = () => saveAlgo(true);
+$('algo-new').onclick = () => openAlgo({});
+$('algo-back').onclick = () => { $('algo-form').hidden = true; $('algo-list-view').hidden = false; };
+
+// ------------------------------------------------------------ SCREENER
+function renderScreenerPick() {
+  const keep = $('s-pick').value;
+  $('s-pick').innerHTML = SCREENERS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if (keep && SCREENERS.some(s => s.id === keep)) $('s-pick').value = keep;
+  $('watch-lists').innerHTML = SCREENERS.map(s => `<button data-id="${s.id}" title="${s.live ? 'Live from the trading dashboard' : 'Saved screener'}">${s.live ? '● ' : ''}${esc(s.name.replace('Dashboard: ', ''))}${s.live ? ` (${(DASH[s.id] || []).length})` : ''}</button>`).join('');
+  $('watch-lists').querySelectorAll('button').forEach(b => b.onclick = () => { $('s-pick').value = b.dataset.id; renderWatch(); });
+}
+async function loadScreeners() { SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); }
+async function loadRecorder() {
+  try {
+    REC = await api('/recorder'); const el = $('rec');
+    el.classList.toggle('on', REC.market_open && !!REC.last_poll);
+    el.textContent = REC.market_open ? `● Recording ${REC.symbols.length} symbols · ${REC.samples_today.toLocaleString('en-IN')} readings today` : `○ Recorder idle (market closed) · ${REC.days_recorded} day(s) of seconds data`;
+  } catch (e) { $('rec').textContent = ''; }
+}
+async function loadDashboard() {
+  try { const d = await api('/dashboard-lists'); DASH = d.lists; SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); } catch (e) { /* dashboard lists are optional */ }
+}
+const currentScreener = () => SCREENERS.find(s => s.id === $('s-pick').value);
+function openScreener(s) {
+  s = s || {name: '', symbols: META.universe, timeframe: '1d', conditions: []};
+  $('s-form').hidden = false; $('s-id').value = s.id || ''; $('s-name').value = s.name; $('s-tf').value = s.timeframe; $('s-syms').value = s.symbols.join(', ');
+  const rows = document.querySelector('[data-block=screen] .rows'); rows.innerHTML = '';
+  (s.conditions.length ? s.conditions : [{left: {kind: 'price'}, op: '>', right: {kind: 'ema', period: 20}}]).forEach(c => addRule(rows, c));
+  $('s-del').hidden = !s.id;
+}
+$('s-new').onclick = () => openScreener(null);
+$('s-edit').onclick = () => { const s = currentScreener(); if (s?.live) { openScreener({...s, id: null, name: s.name.replace('Dashboard: ', '') + ' copy'}); toast('Dashboard lists update themselves; this saves your own copy'); } else openScreener(s); };
+$('s-cancel').onclick = () => $('s-form').hidden = true;
+$('s-pick').onchange = () => { $('s-form').hidden = true; renderWatch(); runScreen(); };
+$('s-del').onclick = async () => { if (!confirm('Delete this screener?')) return; await api('/screeners/' + $('s-id').value, {method: 'DELETE'}); $('s-form').hidden = true; await loadScreeners(); };
+$('s-form').onsubmit = async e => {
+  e.preventDefault();
+  const body = {id: $('s-id').value || null, name: $('s-name').value.trim(), timeframe: $('s-tf').value,
+    symbols: [...new Set($('s-syms').value.toUpperCase().split(/[\s,]+/).map(x => x.replace(/\.NS$/, '')).filter(x => /^[A-Z0-9&-]{1,30}$/.test(x)))],
+    conditions: readRules(document.querySelector('[data-block=screen] .rows'))};
+  if (body.name.length < 2) return toast('Give the screener a name');
+  if (!body.symbols.length) return toast('Add at least one symbol');
+  try { const saved = await api('/screeners', {method: 'POST', body}); await loadScreeners(); $('s-pick').value = saved.id; $('s-form').hidden = true; toast('Screener saved'); runScreen(); }
+  catch (err) { toast(err.message); }
+};
+let sortKey = null, sortDir = -1;
+async function runScreen() {
+  const s = currentScreener(); if (!s) return;
+  const btn = $('s-run'); busy(btn, true, 'Scanning…'); $('s-count').textContent = `Scanning ${s.symbols.length} symbols…`;
+  try {
+    const res = await api('/screen', {method: 'POST', body: s});
+    SCREEN_ROWS = res.rows; renderScreen(); renderWatch();
+  } catch (e) { $('s-count').textContent = e.message; }
+  busy(btn, false);
+}
+function renderScreen() {
+  const s = currentScreener(); const filt = s?.conditions.length;
+  let rows = SCREEN_ROWS.filter(r => !r.error && (!$('s-only').checked || r.match));
+  const valueCols = [...new Set(rows.flatMap(r => Object.keys(r.values || {})))];
+  const cols = [['symbol', 'Symbol'], ...(filt ? [['match', 'Match']] : []), ['close', 'Close'], ['change_pct', 'Change %'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'], ['volume', 'Volume'], ['rel_volume', 'Rel vol'], ...valueCols.map(v => ['v:' + v, v])];
+  const val = (r, k) => k.startsWith('v:') ? r.values?.[k.slice(2)] : r[k];
+  if (sortKey) rows = [...rows].sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  const errors = SCREEN_ROWS.filter(r => r.error).length;
+  $('s-count').textContent = `Showing ${rows.length} of ${SCREEN_ROWS.length} results` + (filt ? ` · ${SCREEN_ROWS.filter(r => r.match).length} match the conditions` : '') + (errors ? ` · ${errors} without data` : '') +
+    (SCREEN_ROWS[0]?.time ? ` · as of ${when(SCREEN_ROWS.find(r => r.time)?.time, s.timeframe)}` : '');
+  $('s-table').innerHTML = `<thead><tr>${cols.map(([k, t]) => `<th data-k="${esc(k)}">${esc(t)}${sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>
+    <td><span class="sym-link" data-s="${esc(r.symbol)}">${esc(r.symbol)}</span> <span class="tag">NSE</span></td>${filt ? `<td>${r.match ? '<span class="match">✓</span>' : ''}</td>` : ''}
+    <td>${fmt(r.close)}</td><td class="${cls(r.change_pct)}">${fmt(r.change_pct)}%</td><td>${fmt(r.open)}</td><td>${fmt(r.high)}</td><td>${fmt(r.low)}</td>
+    <td>${fmt(r.volume, 0)}</td><td>${fmt(r.rel_volume)}</td>${valueCols.map(v => `<td>${fmt(r.values?.[v])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('s-table').querySelectorAll('th').forEach(th => th.onclick = () => { sortDir = sortKey === th.dataset.k ? -sortDir : -1; sortKey = th.dataset.k; renderScreen(); });
+  $('s-table').querySelectorAll('.sym-link').forEach(a => a.onclick = () => chartSymbol(a.dataset.s));
+}
+$('s-run').onclick = runScreen; $('s-only').onchange = renderScreen;
+function csv(name, header, rows) {
+  const q = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : (v ?? '');
+  const blob = new Blob([[header, ...rows].map(r => r.map(q).join(',')).join('\n')], {type: 'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+$('s-csv').onclick = () => csv('screener.csv', ['symbol', 'match', 'close', 'change_pct', 'open', 'high', 'low', 'volume', 'rel_volume'],
+  SCREEN_ROWS.filter(r => !r.error).map(r => [r.symbol, r.match, r.close, r.change_pct, r.open, r.high, r.low, r.volume, r.rel_volume]));
+
+// ------------------------------------------------------------ watchlist
+function renderWatch() {
+  const s = currentScreener(); const q = $('watch-search').value.trim().toUpperCase();
+  $('watch-lists').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.id === s?.id));
+  let syms = s ? s.symbols : META.universe;
+  if (q) syms = [...new Set([q.replace(/\.NS$/, ''), ...META.universe.filter(x => x.includes(q))])];
+  const byS = Object.fromEntries([...Object.values(DASH).flat().map(r => [r.symbol, r]), ...SCREEN_ROWS.filter(r => !r.error).map(r => [r.symbol, r])]);
+  $('watch-rows').innerHTML = syms.map(x => { const r = byS[x];
+    return `<div class="watch-row${x === $('c-symbol').value.toUpperCase() ? ' active' : ''}" data-s="${esc(x)}"><div><b>${esc(x)}</b><small>NSE</small></div>
+      <div style="text-align:right">${r && !r.error ? `${fmt(r.close)}<small class="${cls(r.change_pct)}">${fmt(r.change_pct)}%</small>` : ''}</div></div>`; }).join('');
+  $('watch-rows').querySelectorAll('.watch-row').forEach(d => d.onclick = () => chartSymbol(d.dataset.s));
+}
+$('watch-search').oninput = renderWatch;
+$('watch-search').onkeydown = e => { if (e.key === 'Enter') chartSymbol($('watch-search').value.trim().toUpperCase().replace(/\.NS$/, '')); };
+function chartSymbol(s) { if (!/^[A-Z0-9&-]{1,30}$/.test(s)) return toast('Use an NSE symbol such as TCS'); $('c-symbol').value = s; showTab('chart'); loadChart(); renderWatch(); }
+
+// ------------------------------------------------------------ CHART
+let CH = null, view = {from: 0, to: 0}, hover = null;
+const jsSma = (xs, n) => xs.map((_, i) => i < n - 1 ? null : xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+function jsEma(xs, n) { const out = []; let prev = null, seed = []; const k = 2 / (n + 1);
+  for (const x of xs) { if (x == null) { out.push(null); continue; } if (prev == null) { seed.push(x); if (seed.length === n) { prev = seed.reduce((a, b) => a + b, 0) / n; out.push(prev); } else out.push(null); } else { prev += k * (x - prev); out.push(prev); } } return out; }
+function jsRsi(c, n = 14) { const out = [null]; let g = 0, l = 0;
+  for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; out.push(i < n ? null : (l ? 100 - 100 / (1 + g / l) : 100)); } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out.push(l ? 100 - 100 / (1 + g / l) : 100); } } return out; }
+async function loadChart() {
+  const sym = $('c-symbol').value.trim().toUpperCase().replace(/\.NS$/, ''); $('c-symbol').value = sym;
+  const tf = $('c-tf').value; let days = Number($('c-days').value);
+  if (HISTORY[tf] && days > HISTORY[tf]) { days = HISTORY[tf]; }
+  $('c-info').innerHTML = '<span class="spinner"></span>Loading…';
+  try {
+    const algo = $('c-algo').value;
+    const extras = [...document.querySelectorAll('[data-extra]:checked')].map(x => x.dataset.extra).join(',');
+    CH = await api(`/chart?symbol=${encodeURIComponent(sym)}&timeframe=${tf}&days=${days}${algo ? '&algo_id=' + algo : ''}&extras=${extras}`);
+    const n = CH.bars.length; view = {from: Math.max(0, n - 160), to: n};
+    const last = CH.bars[n - 1], prev = CH.bars[n - 2] || last, ch = (last.c / prev.c - 1) * 100;
+    $('c-info').innerHTML = `<b>${esc(sym)}</b> · NSE · ${TF[tf]} · ${n} candles · last ${fmt(last.c)} <span class="${cls(ch)}">${fmt(ch)}%</span> · ${when(last.t, tf)} IST` +
+      (HISTORY[tf] && Number($('c-days').value) > HISTORY[tf] ? ` · free ${TF[tf]} data only covers ${HISTORY[tf]} days` : '') + ' · scroll to zoom, drag to pan';
+    renderChartTrades(); drawChart(); renderWatch();
+  } catch (e) { $('c-info').innerHTML = `<span class="down">${esc(e.message)}</span>`; CH = null; drawChart(); }
+}
+function renderChartTrades() {
+  const t = CH?.trades; if (!t) { $('c-trades').innerHTML = ''; return; }
+  const net = t.reduce((a, x) => a + x.net, 0), wins = t.filter(x => x.net > 0).length;
+  $('c-trades').innerHTML = `<div class="card" style="margin-top:10px"><div class="bar"><b>Algo trades on this chart</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
+    <div class="table-scroll" style="max-height:260px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Reason</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
+    ${t.slice().reverse().map(x => `<tr><td>${x.side}</td><td>${when(x.entry_time, CH.timeframe)}</td><td>${when(x.exit_time, CH.timeframe)}</td><td>${x.qty}</td><td>${fmt(x.entry)}</td><td>${fmt(x.exit)}</td><td>${esc(x.reason)}</td><td>${fmt(x.charges)}</td><td class="${cls(x.net)}">${money(x.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+const COLORS = ['#f59e0b', '#3b82f6', '#ec4899', '#10b981', '#8b5cf6', '#06b6d4'];
+function drawChart() {
+  const cv = $('c-canvas'); if (!cv || !cv.offsetWidth) return;
+  const dpr = devicePixelRatio || 1, W = cv.offsetWidth, H = cv.offsetHeight;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+  g.fillStyle = col('--panel'); g.fillRect(0, 0, W, H);
+  if (!CH || !CH.bars.length) { g.fillStyle = col('--muted'); g.font = '14px system-ui'; g.fillText('Enter an NSE symbol and press Load', 20, 30); return; }
+  const bars = CH.bars, closes = bars.map(b => b.c);
+  const over = {...CH.overlays, ...(CH.levels || {})};
+  if ($('ci-ema').checked) over[`EMA ${$('ci-ema-n').value}`] = jsEma(closes, Number($('ci-ema-n').value) || 20);
+  if ($('ci-sma').checked) over[`SMA ${$('ci-sma-n').value}`] = jsSma(closes, Number($('ci-sma-n').value) || 50);
+  if ($('ci-vwap').checked && CH.timeframe !== '1d') { let d = null, pv = 0, v = 0; over.VWAP = bars.map(b => { const day = new Date(b.t).toLocaleDateString('en-IN', IST); if (day !== d) { d = day; pv = 0; v = 0; } const tp = (b.h + b.l + b.c) / 3; pv += tp * b.v; v += b.v; return v ? pv / v : tp; }); }
+  const panes = [];
+  if ($('ci-macd').checked || CH.panes.MACD) { const m = CH.panes.MACD || (() => { const f = jsEma(closes, 12), s = jsEma(closes, 26), line = f.map((x, i) => x == null || s[i] == null ? null : x - s[i]), sig = jsEma(line, 9); return {macd: line, signal: sig, hist: line.map((x, i) => x == null || sig[i] == null ? null : x - sig[i])}; })(); panes.push(['MACD', m]); }
+  if ($('ci-rsi').checked || CH.panes.RSI) panes.push(['RSI', CH.panes.RSI || {rsi: jsRsi(closes)}]);
+  for (const [name, p] of Object.entries(CH.panes)) if (!['MACD', 'RSI'].includes(name)) panes.push([name, p]);
+  const padR = 70, padB = 22, paneH = 110, mainH = H - padB - panes.length * paneH, plotW = W - padR;
+  const {from, to} = view, vis = bars.slice(from, to), n = vis.length, step = plotW / n, bw = Math.max(1, step * 0.7);
+  let hi = Math.max(...vis.map(b => b.h)), lo = Math.min(...vis.map(b => b.l));
+  for (const s of Object.values(over)) for (let i = from; i < to; i++) if (s[i] != null) { hi = Math.max(hi, s[i]); lo = Math.min(lo, s[i]); }
+  const pad = (hi - lo) * 0.06 || 1; hi += pad; lo -= pad;
+  const volH = mainH * 0.18, y = p => 8 + (hi - p) / (hi - lo) * (mainH - 16 - volH), x = i => (i - from) * step + step / 2;
+  g.font = '11px system-ui'; g.strokeStyle = col('--line'); g.fillStyle = col('--muted'); g.lineWidth = 1;
+  for (let k = 0; k <= 5; k++) { const p = lo + (hi - lo) * k / 5, yy = y(p); g.beginPath(); g.moveTo(0, yy); g.lineTo(plotW, yy); g.stroke(); g.fillText(fmt(p), plotW + 6, yy + 4); }
+  const vmax = Math.max(...vis.map(b => b.v)) || 1;
+  vis.forEach((b, j) => { const i = from + j, up = b.c >= b.o; g.fillStyle = up ? 'rgba(22,163,74,.25)' : 'rgba(220,38,38,.25)'; const vh = b.v / vmax * volH; g.fillRect(x(i) - bw / 2, mainH - vh, bw, vh); });
+  vis.forEach((b, j) => { const i = from + j, up = b.c >= b.o; g.strokeStyle = g.fillStyle = up ? col('--up') : col('--down');
+    g.beginPath(); g.moveTo(x(i), y(b.h)); g.lineTo(x(i), y(b.l)); g.stroke(); g.fillRect(x(i) - bw / 2, y(Math.max(b.o, b.c)), bw, Math.max(1, Math.abs(y(b.o) - y(b.c)))); });
+  let ci = 0, legend = 10;
+  for (const [name, s] of Object.entries(over)) { const c = COLORS[ci++ % COLORS.length]; g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); let on = false;
+    const step = name in (CH.levels || {});  // day levels: flat segments, no joins between days
+    for (let i = from; i < to; i++) { if (s[i] == null) { on = false; continue; } if (step && on && s[i] !== s[i - 1]) on = false; on ? g.lineTo(x(i), y(s[i])) : g.moveTo(x(i), y(s[i])); on = true; } g.stroke();
+    g.fillStyle = c; g.fillText(name, legend, 14); legend += g.measureText(name).width + 14; }
+  const idx = new Map(bars.map((b, i) => [b.t, i]));
+  for (const m of CH.markers || []) { const i = idx.get(m.t); if (i == null || i < from || i >= to) continue;
+    const buy = (m.kind === 'entry') === (m.side === 'long'), yy = buy ? y(bars[i].l) + 12 : y(bars[i].h) - 12;
+    g.fillStyle = m.kind === 'entry' ? (buy ? col('--up') : col('--down')) : col('--muted'); g.beginPath();
+    if (buy) { g.moveTo(x(i), yy - 8); g.lineTo(x(i) - 5, yy); g.lineTo(x(i) + 5, yy); } else { g.moveTo(x(i), yy + 8); g.lineTo(x(i) - 5, yy); g.lineTo(x(i) + 5, yy); } g.fill(); }
+  panes.forEach(([name, p], k) => {
+    const top = mainH + k * paneH, keys = Object.keys(p); let ph = -Infinity, pl = Infinity;
+    keys.forEach(key => { for (let i = from; i < to; i++) if (p[key][i] != null) { ph = Math.max(ph, p[key][i]); pl = Math.min(pl, p[key][i]); } });
+    if (name === 'RSI') { ph = 100; pl = 0; } if (!isFinite(ph)) return; if (ph === pl) { ph += 1; pl -= 1; }
+    const yy = v => top + 6 + (ph - v) / (ph - pl) * (paneH - 12);
+    g.strokeStyle = col('--line'); g.beginPath(); g.moveTo(0, top); g.lineTo(W, top); g.stroke();
+    g.fillStyle = col('--muted'); g.fillText(name, 8, top + 14);
+    if (name === 'RSI') [30, 70].forEach(v => { g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, yy(v)); g.lineTo(plotW, yy(v)); g.stroke(); g.setLineDash([]); g.fillText(v, plotW + 6, yy(v) + 4); });
+    else { g.fillText(fmt(ph), plotW + 6, top + 14); g.fillText(fmt(pl), plotW + 6, top + paneH - 4); }
+    if (p.hist) for (let i = from; i < to; i++) { const v = p.hist[i]; if (v == null) continue; g.fillStyle = v >= 0 ? 'rgba(22,163,74,.5)' : 'rgba(220,38,38,.5)'; g.fillRect(x(i) - bw / 2, Math.min(yy(0), yy(v)), bw, Math.abs(yy(v) - yy(0))); }
+    keys.filter(key => key !== 'hist').forEach((key, j) => { g.strokeStyle = ['#3b82f6', '#f59e0b'][j] || '#888'; g.lineWidth = 1.3; g.beginPath(); let on = false;
+      for (let i = from; i < to; i++) { const v = p[key][i]; if (v == null) { on = false; continue; } on ? g.lineTo(x(i), yy(v)) : g.moveTo(x(i), yy(v)); on = true; } g.stroke(); });
+  });
+  g.fillStyle = col('--muted'); const every = Math.max(1, Math.ceil(90 / step));
+  for (let i = from; i < to; i += every) g.fillText(when(bars[i].t, CH.timeframe).replace(',', ''), x(i) - 20, H - 6);
+  if (hover != null && hover >= from && hover < to) { g.strokeStyle = col('--muted'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x(hover), 0); g.lineTo(x(hover), H - padB); g.stroke(); g.setLineDash([]); }
+}
+document.querySelectorAll('[data-extra]').forEach(x => x.onchange = loadChart);
+const cv = $('c-canvas'); let drag = null;
+cv.addEventListener('wheel', e => { if (!CH) return; e.preventDefault(); const n = CH.bars.length, span = view.to - view.from, ns = Math.min(n, Math.max(20, Math.round(span * (e.deltaY > 0 ? 1.15 : 0.87))));
+  view.from = Math.max(0, view.to - ns); view.to = Math.min(n, view.from + ns); drawChart(); }, {passive: false});
+cv.onmousedown = e => drag = {x: e.clientX, from: view.from, to: view.to};
+window.addEventListener('mouseup', () => drag = null);
+cv.onmousemove = e => { if (!CH) return; const r = cv.getBoundingClientRect(), span = view.to - view.from, step = (r.width - 70) / span;
+  if (drag) { const sh = Math.round((drag.x - e.clientX) / step), n = CH.bars.length; let f = Math.min(Math.max(0, drag.from + sh), n - span); view = {from: f, to: f + span}; }
+  hover = view.from + Math.floor((e.clientX - r.left) / step); const b = CH.bars[hover];
+  const tip = $('c-tip'); if (b) { tip.hidden = false; tip.innerHTML = `${when(b.t, CH.timeframe)} · O ${fmt(b.o)} H ${fmt(b.h)} L ${fmt(b.l)} C <b>${fmt(b.c)}</b> · Vol ${fmt(b.v, 0)}`; }
+  drawChart(); };
+cv.onmouseleave = () => { hover = null; $('c-tip').hidden = true; drawChart(); };
+window.addEventListener('resize', drawChart);
+$('c-load').onclick = loadChart; $('c-symbol').onkeydown = e => { if (e.key === 'Enter') loadChart(); };
+['c-tf', 'c-days', 'c-algo'].forEach(id => $(id).onchange = loadChart);
+['ci-ema', 'ci-sma', 'ci-macd', 'ci-rsi', 'ci-vwap', 'ci-ema-n', 'ci-sma-n'].forEach(id => $(id).addEventListener('input', drawChart));
+
+// ------------------------------------------------------------ BACKTEST
+const iso = d => d.toISOString().slice(0, 10);
+function setPeriod(days) { const to = new Date(), from = new Date(Date.now() - days * 86400000); $('b-from').value = iso(from); $('b-to').value = iso(to);
+  $('b-presets').querySelectorAll('button').forEach(b => b.classList.toggle('active', Number(b.dataset.d) === days)); periodNote(); }
+$('b-presets').querySelectorAll('button').forEach(b => b.onclick = () => setPeriod(Number(b.dataset.d)));
+['b-from', 'b-to'].forEach(id => $(id).onchange = () => { $('b-presets').querySelectorAll('button').forEach(b => b.classList.remove('active')); periodNote(); });
+function periodNote() {
+  const days = Math.round((new Date($('b-to').value) - new Date($('b-from').value)) / 86400000) + 1;
+  $('b-dur').textContent = days > 0 ? `Backtest duration: ${days} days` : 'To Date must be after From Date';
+  const a = ALGOS.find(x => x.id === $('b-algo').value), lim = a && HISTORY[a.timeframe];
+  $('b-limit').hidden = !(lim && days > lim);
+  if (lim) $('b-limit').textContent = `Free ${TF[a.timeframe]} data covers only the last ${lim} days; the test will run on that part. Use the 1 day timeframe for longer tests.`;
+}
+function algoPicked() {
+  const a = ALGOS.find(x => x.id === $('b-algo').value);
+  $('b-algo-sum').innerHTML = a ? `${esc(strategySummary(a))} · ${esc(symbolsSummary(a))} · ${TF[a.timeframe]} · ${esc(exitSummary(a))} · <a class="link" href="#algo" id="b-edit">Edit settings</a>` : '';
+  const e = $('b-edit'); if (e) e.onclick = ev => { ev.preventDefault(); openAlgo(a); };
+  periodNote();
+}
+$('b-algo').onchange = algoPicked;
+function showSetup() { $('b-setup').hidden = false; $('b-history').hidden = true; $('b-report').hidden = true; }
+$('b-start').onclick = async () => {
+  if (!$('b-algo').value) return toast('Create an algo first');
+  const btn = $('b-start'); busy(btn, true, 'Running backtest…'); $('b-msg').textContent = 'Downloading free NSE candles and simulating… this can take up to a minute for many symbols.'; $('b-msg').className = 'msg';
+  try {
+    const r = await api('/backtests', {method: 'POST', body: {algo_id: $('b-algo').value, start: $('b-from').value, end: $('b-to').value, name: $('b-name').value || null, note: $('b-note').value}});
+    $('b-msg').textContent = ''; showReport(r);
+  } catch (e) { $('b-msg').className = 'msg err'; $('b-msg').textContent = e.message; }
+  busy(btn, false);
+};
+async function showHistory() {
+  $('b-setup').hidden = true; $('b-report').hidden = true; $('b-history').hidden = false;
+  const list = await api('/backtests');
+  $('b-hist-list').innerHTML = list.length ? '' : '<p class="muted">No saved backtests yet.</p>';
+  $('b-history').querySelector('h2').textContent = `Saved Backtests · ${list.length} of 50 saved`;
+  for (const b of list) {
+    const row = document.createElement('div'); row.className = 'hist-row';
+    row.innerHTML = `<div class="grow"><h4>${esc(b.name)}</h4><div>${esc(b.note || '')}${b.note ? ' · ' : ''}${TF[b.timeframe]} · ${b.period[0]} → ${b.period[1]} · ${b.trades} trades · ${ago(b.saved)}</div></div>
+      <b class="${cls(b.total_pnl)}">${money(b.total_pnl)}</b><button class="icon-btn" data-a="ren" title="Edit name and description">✎</button><button class="icon-btn" data-a="del" title="Delete" style="color:var(--down)">🗑</button>`;
+    row.onclick = async e => {
+      const a = e.target.dataset.a; e.stopPropagation();
+      if (a === 'del') { if (confirm('Delete this backtest?')) { await api('/backtests/' + b.id, {method: 'DELETE'}); showHistory(); } return; }
+      if (a === 'ren') { const name = prompt('Backtest name', b.name); if (name == null) return; const note = prompt('Description (optional)', b.note || ''); await api('/backtests/' + b.id, {method: 'PATCH', body: {name: name || b.name, note: note ?? b.note}}); showHistory(); return; }
+      showReport(await api('/backtests/' + b.id));
+    };
+    $('b-hist-list').append(row);
+  }
+}
+$('b-hist-btn').onclick = showHistory; $('b-hist-back').onclick = showSetup; $('b-hist-new').onclick = showSetup;
+function showReport(r) {
+  $('b-setup').hidden = true; $('b-history').hidden = true; const el = $('b-report'); el.hidden = false;
+  const o = r.overall, a = r.algo;
+  const k = (label, v, c = '') => `<div class="kpi"><span>${label}</span><b class="${c}">${v}</b></div>`;
+  el.innerHTML = `<div class="bar"><button class="btn ghost sm" id="r-back">← Back to History</button><button class="btn ghost sm" id="r-new">Run New Backtest</button><span class="grow"></span>
+      <button class="btn ghost sm" id="r-csv-sym">⤓ Symbols CSV</button><button class="btn ghost sm" id="r-csv-tr">⤓ Trades CSV</button></div>
+    <h2 style="margin:4px 0">${esc(r.name)}</h2><div class="muted small">${esc(r.note || '')} ${r.note ? '·' : ''} ${esc(strategySummary(a))} · ${TF[r.timeframe]} · ${esc(exitSummary(a))} · ${r.period[0]} → ${r.period[1]} · saved ${new Date(r.saved).toLocaleString('en-IN')}</div>
+    <div class="card" style="margin-top:12px"><b>Overall Performance</b>
+      <div class="kpis">${k('Total P&L (net)', money(o.total_pnl), cls(o.total_pnl))}${k('Return', fmt(o.return_pct) + '%', cls(o.return_pct))}${k('Win Rate', fmt(o.win_rate, 1) + '%')}${k('Total Trades', o.trades)}
+      ${k('Sharpe Ratio', fmt(o.sharpe))}${k('Max Drawdown', fmt(o.max_drawdown_pct) + '%', 'down')}${k('Win Streak', o.win_streak, 'up')}${k('Lose Streak', o.lose_streak, 'down')}
+      ${k('Profit Factor', o.profit_factor == null ? '—' : fmt(o.profit_factor))}${k('Charges paid', fmt(o.charges))}${k('Gross P&L', money(o.gross_pnl), cls(o.gross_pnl))}${k('Avg P&L / day', money(o.avg_pnl_day), cls(o.avg_pnl_day))}
+      ${k('Avg win', money(o.avg_win), 'up')}${k('Avg loss', money(o.avg_loss), 'down')}${k('Long / Short', `${o.long_trades} / ${o.short_trades}`)}${k('Trading days', o.trading_days)}</div>
+      <div class="muted small">Capital ₹${fmt(o.capital ?? a.capital, 0)} (₹${fmt(a.capital, 0)} per symbol). ${esc(r.source)}</div>
+      ${r.notes.length ? `<div class="warn">${r.notes.map(esc).join('<br>')}</div>` : ''}
+      <canvas class="eq" id="r-eq"></canvas></div>
+    <div class="card table-card"><div class="bar"><b>Symbols</b><span class="muted">Showing ${r.symbols.length} symbols</span></div><div class="table-scroll" style="max-height:420px"><table id="r-sym"></table></div></div>
+    <div class="card table-card"><div class="bar"><b>Trades</b><span class="muted">${r.trades.length} trades (latest first)</span></div><div class="table-scroll" style="max-height:480px"><table>
+      <thead><tr><th>Symbol</th><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Reason</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead>
+      <tbody>${r.trades.slice().reverse().slice(0, 1500).map(t => `<tr><td><span class="sym-link" data-s="${esc(t.symbol)}">${esc(t.symbol)}</span></td><td>${t.side}</td><td>${when(t.entry_time, r.timeframe)}</td><td>${when(t.exit_time, r.timeframe)}</td><td>${t.qty}</td><td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td><td>${esc(t.reason)}</td><td class="${cls(t.gross)}">${money(t.gross)}</td><td>${fmt(t.charges)}</td><td class="${cls(t.net)}">${money(t.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  let sk = 'total_pnl', sd = -1;
+  const COLS = [['symbol', 'Symbol'], ['trades', 'Total Trades'], ['total_pnl', 'Total P&L'], ['return_pct', 'Perc %'], ['max_drawdown_pct', 'Max DD %'], ['win_streak', 'Win Streak'], ['lose_streak', 'Lose Streak'], ['win_rate', 'Win Rate %'], ['sharpe', 'Sharpe'], ['profit_factor', 'Profit Factor'], ['charges', 'Charges']];
+  const drawSym = () => { const rows = [...r.symbols].sort((x, y) => ((x[sk] ?? -1e18) > (y[sk] ?? -1e18) ? 1 : -1) * sd);
+    $('r-sym').innerHTML = `<thead><tr>${COLS.map(([c, t]) => `<th data-k="${c}">${t}${sk === c ? (sd > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${rows.map(s => s.error ? `<tr><td>${esc(s.symbol)}</td><td colspan="10" class="muted" style="text-align:left">${esc(s.error)}</td></tr>` :
+      `<tr><td><span class="sym-link" data-s="${esc(s.symbol)}">NSE:${esc(s.symbol)}</span></td><td>${s.trades}</td><td class="${cls(s.total_pnl)}">${money(s.total_pnl)}</td><td class="${cls(s.return_pct)}">${fmt(s.return_pct)}%</td><td class="down">${fmt(s.max_drawdown_pct)}</td><td>${s.win_streak}</td><td>${s.lose_streak}</td><td>${fmt(s.win_rate, 1)}%</td><td>${fmt(s.sharpe)}</td><td>${s.profit_factor == null ? '—' : fmt(s.profit_factor)}</td><td>${fmt(s.charges)}</td></tr>`).join('')}</tbody>`;
+    $('r-sym').querySelectorAll('th').forEach(th => th.onclick = () => { sd = sk === th.dataset.k ? -sd : -1; sk = th.dataset.k; drawSym(); });
+    el.querySelectorAll('.sym-link').forEach(x => x.onclick = () => { $('c-tf').value = r.timeframe; if (ALGOS.some(z => z.id === a.id)) $('c-algo').value = a.id; chartSymbol(x.dataset.s); }); };
+  drawSym();
+  $('r-back').onclick = showHistory; $('r-new').onclick = showSetup;
+  $('r-csv-sym').onclick = () => csv(`${r.name}-symbols.csv`, COLS.map(c => c[0]), r.symbols.map(s => COLS.map(c => s[c[0]] ?? s.error ?? '')));
+  $('r-csv-tr').onclick = () => csv(`${r.name}-trades.csv`, ['symbol', 'side', 'entry_time', 'exit_time', 'qty', 'entry', 'exit', 'reason', 'gross', 'charges', 'net'],
+    r.trades.map(t => [t.symbol, t.side, new Date(t.entry_time).toISOString(), new Date(t.exit_time).toISOString(), t.qty, t.entry, t.exit, t.reason, t.gross, t.charges, t.net]));
+  drawEquity($('r-eq'), r.curve, o.capital ?? a.capital);
+}
+function drawEquity(cv, curve, base) {
+  const dpr = devicePixelRatio || 1, W = cv.offsetWidth, H = cv.offsetHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); const css = getComputedStyle(document.documentElement);
+  const pts = [[curve[0]?.[0] ?? 0, base], ...curve]; if (pts.length < 2) { g.fillStyle = css.getPropertyValue('--muted'); g.fillText('No trades in this period', 10, 20); return; }
+  const vs = pts.map(p => p[1]), hi = Math.max(...vs), lo = Math.min(...vs), span = hi - lo || 1, pl = 70;
+  const x = i => pl + i / (pts.length - 1) * (W - pl - 10), y = v => 10 + (hi - v) / span * (H - 30);
+  g.font = '11px system-ui'; g.fillStyle = css.getPropertyValue('--muted');
+  [hi, base, lo].forEach(v => g.fillText(fmt(v, 0), 4, y(v) + 4));
+  g.strokeStyle = css.getPropertyValue('--line'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(pl, y(base)); g.lineTo(W, y(base)); g.stroke(); g.setLineDash([]);
+  const up = vs[vs.length - 1] >= base; g.strokeStyle = up ? css.getPropertyValue('--up') : css.getPropertyValue('--down'); g.lineWidth = 2; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(x(i), y(p[1])) : g.moveTo(x(i), y(p[1]))); g.stroke();
+  g.fillStyle = css.getPropertyValue('--muted'); g.fillText('Equity after each closed trade (net of charges)', pl, H - 6);
+}
+
+// ------------------------------------------------------------ init
+(async function init() {
+  META = await api('/meta');
+  $('sym-list').innerHTML = META.universe.map(s => `<option value="${s}">`).join('');
+  await loadScreeners(); try { DASH = (await api('/dashboard-lists')).lists; renderScreenerPick(); } catch (e) {} await loadAlgos(); setPeriod(30);
+  const tab = location.hash.slice(1); showTab(['desk', 'chart', 'algo', 'screener', 'backtest'].includes(tab) ? tab : (new URLSearchParams(location.search).get('symbol') ? 'chart' : 'desk'));
+  const want = new URLSearchParams(location.search).get('symbol');
+  if (want) { $('c-symbol').value = want.toUpperCase().replace(/\.NS$/, ''); if (!location.hash || location.hash === '#chart') showTab('chart'); }
+  if (!$('s-pick').value || !location.hash) $('s-pick').value = 'dash-all';
+  renderWatch(); loadChart(); runScreen(); loadDashboard(); setInterval(loadDashboard, 60000); loadRecorder(); setInterval(loadRecorder, 15000);
+})().catch(e => toast(e.message));

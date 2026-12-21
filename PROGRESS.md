@@ -1,23 +1,23 @@
 # Strategy Lab — PROGRESS
 
-Last updated: **2026-12-20 11:27 IST**.
+Last updated: **2026-12-21 03:08 IST**.
 
 **Goal: PAUSED / INCOMPLETE. Continue the existing implementation; do not restart or discard the worktree.**
 
-**Estimated overall completion: 78.4%** (planning estimate; partial scopes receive half credit).
-Strictly completed and verified effort: **68.2%**. Implementation coverage estimate: **79.1%**; verification coverage estimate: **79.0%**.
+**Estimated overall completion: 78.6%** (planning estimate; partial scopes receive half credit).
+Strictly completed and verified effort: **68.6%**. Implementation coverage estimate: **79.3%**; verification coverage estimate: **79.2%**.
 
 Tracked scope: **26 modules + 5 cross-cutting workstreams, 230 tasks/subtasks**.
 
 | Completed | In progress | Pending | Blocked |
 | ---: | ---: | ---: | ---: |
-| 170 | 43 | 3 | 14 |
+| 171 | 42 | 3 | 14 |
 
 ## Resume from this checkpoint
 
 Read this checkpoint first, then the task matrix and detailed handoff. Preserve the existing worktree and stored research data.
 
-- **Current task:** GOAL PAUSED at explicit user request (2026-12-19) in the middle of M15.02: derivatives_positioning factor = last settled funding rate at or before each decision (perpetual sources, max 24h old), frozen into perpetual factor reports and replayed from them; spot reports unchanged. Nothing committed or pushed; commit only after the goal is finished.
+- **Current task:** M03.04 momentum phase classification completed 2026-12-21; next: other partial rows (M03.06/.07/.08, M04.03).
 - **Implemented:** This session (all uncommitted): M12.05 conditional forward outcomes; Risk Management and Live Trading views (risk_tools.py) completing 26/26 modules; interactive charts (zoom/pan, EMA200/VWAP/Bollinger, higher-timeframe panel); overview heatmaps, snapshot market/symbol regimes, BTC/ETH conditions, market-wide momentum, funding/OI heatmaps; scanner volatility percentile, OI change, momentum/trend/liquidity/volatility and opportunity scores, configurable benchmark; global health chip, metric glossary tooltips, timezone formatter and persistence; accessibility fixes; multi_asset.py rotation/cross-sectional momentum, funding carry and order-flow imbalance engines with UI (TPL.05/.13-.16). In progress: factor funding (factor_model/factor_research/factor_api edited).
 - **Verified:** Factor unit tests 23 PASS after the funding edit. Last full regression 663 PASS/602.7s (before scanner/overview/multi-asset/factor changes). E2E PASS on real data: verify_navigation, verify_accessibility (104 checks), verify_chart_interaction, verify_timezone, verify_overview_categories, verify_overview_regime, verify_scanner_columns, verify_pairs_derivatives, verify_multi_asset. Factor funding NOT yet verified on real perpetual data; M15.02 row left partial.
 - **Still unverified:** Fresh full regression after the latest changes (a run was started at pause; result not recorded). 46 in-progress rows, 3 pending (ARCH.04, QA.09, QA.10), 14 blocked on live trading/credentials or unavailable historical book/listing data.
@@ -26,9 +26,9 @@ Read this checkpoint first, then the task matrix and detailed handoff. Preserve 
 
 ## Remaining workload estimate
 
-- **60 open tasks/subtasks**, including partial and data-blocked work.
-- **120.625 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
-- Rough planning range: **241–482 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
+- **59 open tasks/subtasks**, including partial and data-blocked work.
+- **119.625 remaining weighted effort points** out of 558. Weights reflect relative complexity, not file/line counts.
+- Rough planning range: **239–478 engineering-equivalent hours**, using the explicitly assumed 2–4 hours per remaining point. Confidence is low for advanced execution, data acquisition and production recovery.
 - This is **not an agent wall-clock ETA**. Model throughput, quota pauses, provider access, rework and acceptance failures can change it substantially. No finish time is promised.
 
 ## Tracking rules and update procedure
@@ -84,7 +84,7 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 | DATA | Market data infrastructure | 7 / 14 | 56% | 53% |
 | M01 | Market Overview | 7 / 8 | 94% | 94% |
 | M02 | Market Scanner | 6 / 8 | 94% | 89% |
-| M03 | Momentum Lab | 4 / 8 | 75% | 75% |
+| M03 | Momentum Lab | 5 / 8 | 81% | 81% |
 | M04 | Trend Lab | 2 / 5 | 70% | 70% |
 | M05 | Mean Reversion Lab | 4 / 5 | 90% | 90% |
 | M06 | Breakout Lab | 3 / 5 | 80% | 80% |
@@ -178,14 +178,14 @@ Current subtask evidence: All horizons 5m/15m/1h/4h (completed 1m bars) and 24h/
 
 Specification sections: 6. Evidence/source references: `app/quant/momentum.py; tests/test_quant_momentum_lab.py`.
 
-Current subtask evidence: app/quant/momentum.py momentum_events: causal bearish/bullish RSI divergence (new close extreme beyond the window [i-20,i-5] extreme with RSI >= 2 points weaker) and upside/downside exhaustion (RSI 75/25, >= 2 ATR from EMA20, decelerating/accelerating ROC10); Momentum Lab metrics + UI. 2 unit tests incl. prefix-causality PASS. tests/e2e/verify_momentum_events.py PASS on 1000 real BTCUSDT 1h bars via the event study versus same-sample unconditional net returns. Event counts are small (1-23); evidence validates definitions and pipeline only, not an edge.
+Current subtask evidence: app/quant/momentum.py momentum_events: causal bearish/bullish RSI divergence (new close extreme beyond the window [i-20,i-5] extreme with RSI >= 2 points weaker) and upside/downside exhaustion (RSI 75/25, >= 2 ATR from EMA20, decelerating/accelerating ROC10); Momentum Lab metrics + UI. 2 unit tests incl. prefix-causality PASS. tests/e2e/verify_momentum_events.py PASS on 1000 real BTCUSDT 1h bars via the event study versus same-sample unconditional net returns. Event counts are small (1-23); evidence validates definitions and pipeline only, not an edge.; app/quant/momentum.py momentum_phases (causal direction from |vol-adj momentum|>=0.5; precedence exhaustion>emerging(10-bar)>accelerating/decelerating(+-10% of |ROC10|)>sustained; missing->unavailable); phase flags in event-study metrics and Momentum UI; tests/test_quant_momentum_lab.py MomentumPhaseTests 17 PASS; affected consumers 139 PASS (2026-12-21). Browser e2e of new UI field not run.
 
 | ID | Task/subtask | Status | Implemented | Tested | Effort |
 | --- | --- | --- | --- | --- | ---: |
 | M03.01 | ROC; RSI; MACD/histogram; Stochastic RSI; TSI | completed | complete | verified | 2 |
 | M03.02 | Acceleration, volatility-adjusted momentum and risk-adjusted returns | completed | complete | verified | 2 |
 | M03.03 | Persistence and causal condition/forward-return event studies | completed | complete | verified | 2 |
-| M03.04 | Emerging/accelerating/sustained/decelerating/exhaustion classifications | in-progress | partial | partial | 2 |
+| M03.04 | Emerging/accelerating/sustained/decelerating/exhaustion classifications | completed | complete | verified | 2 |
 | M03.05 | Momentum divergence and validated exhaustion event definitions | completed | complete | verified | 2 |
 | M03.06 | Cross-sectional momentum, benchmark-relative strength and horizon rankings | in-progress | partial | partial | 2 |
 | M03.07 | Multi-timeframe alignment and regime-dependent continuation/reversal comparisons | in-progress | partial | partial | 2 |

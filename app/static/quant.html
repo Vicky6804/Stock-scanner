@@ -321,6 +321,9 @@
             <option value="risk_adjusted_return_20">Mean return / volatility (20)</option>
             <optgroup label="Event flags (1 = event; use operator gte, threshold 1)"><option value="bearish_rsi_divergence">Bearish RSI divergence</option><option value="bullish_rsi_divergence">Bullish RSI divergence</option>
             <option value="upside_exhaustion">Upside exhaustion</option><option value="downside_exhaustion">Downside exhaustion</option></optgroup>
+            <optgroup label="Momentum phase (1 = in phase; pair with direction in interpretation)"><option value="phase_emerging">Phase: emerging</option><option value="phase_accelerating">Phase: accelerating</option>
+            <option value="phase_sustained">Phase: sustained</option><option value="phase_decelerating">Phase: decelerating</option><option value="phase_exhaustion">Phase: exhaustion</option>
+            <option value="momentum_direction">Momentum direction (+1/-1/0)</option></optgroup>
           </select></label>
           <label>Comparison<select id="momentum-operator"><option value="gt">Greater than</option><option value="gte">At least</option><option value="lt">Less than</option><option value="lte">At most</option></select></label>
           <label>Threshold<input id="momentum-threshold" type="number" value="0" step="any" required></label>

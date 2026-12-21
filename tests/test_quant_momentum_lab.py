@@ -196,3 +196,51 @@ class MomentumEventTests(unittest.TestCase):
         ema=[c-rng.uniform(-3,3) for c in closes];atr=[1.0]*120;acc=[rng.uniform(-1,1) for _ in closes]
         full=momentum_events(closes,rsi,ema,atr,acc);prefix=momentum_events(closes[:80],rsi[:80],ema[:80],atr[:80],acc[:80])
         for k in full:self.assertEqual(full[k][:80],prefix[k])
+
+
+class MomentumPhaseTests(unittest.TestCase):
+    def phase(self, vam, roc, acc, up=0, down=0, prior_vam=1.0):
+        from app.quant.momentum import momentum_phases
+        n = 11
+        v = [prior_vam]*10+[vam]; r = [None]*10+[roc]; a = [None]*10+[acc]
+        u = [None]*10+[up]; d = [None]*10+[down]
+        direction, phase = momentum_phases(v, r, a, u, d)
+        return direction[10], phase[10]
+
+    def test_precedence_and_thresholds(self):
+        self.assertEqual(self.phase(1.0, 5, 1), (1, 'accelerating'))
+        self.assertEqual(self.phase(1.0, 5, -1), (1, 'decelerating'))
+        self.assertEqual(self.phase(1.0, 5, 0.4), (1, 'sustained'))      # below 10% of |ROC10|
+        self.assertEqual(self.phase(1.0, 5, 0.5), (1, 'accelerating'))   # boundary inclusive
+        self.assertEqual(self.phase(-1.0, -5, -1, prior_vam=-1), (-1, 'accelerating'))
+        self.assertEqual(self.phase(-1.0, -5, 1, prior_vam=-1), (-1, 'decelerating'))
+        self.assertEqual(self.phase(1.0, 5, 1, prior_vam=0.2), (1, 'emerging'))
+        self.assertEqual(self.phase(1.0, 5, 1, prior_vam=-1), (1, 'emerging'))
+        self.assertEqual(self.phase(1.0, 5, -1, up=1, prior_vam=0.2), (1, 'exhaustion'))
+        self.assertEqual(self.phase(1.0, 5, -1, down=1), (1, 'decelerating'))  # opposite-side flag ignored
+        self.assertEqual(self.phase(0.3, 5, 1), (0, 'none'))
+        self.assertEqual(self.phase(0.5, 5, 0), (1, 'sustained'))
+
+    def test_missing_inputs_are_unavailable(self):
+        self.assertEqual(self.phase(None, 5, 1), (None, None))
+        self.assertEqual(self.phase(1.0, 5, None), (None, None))
+        self.assertEqual(self.phase(1.0, 5, 1, up=None), (None, None))
+        self.assertEqual(self.phase(1.0, 5, 1, prior_vam=None), (None, None))
+        from app.quant.momentum import momentum_phases
+        self.assertEqual(momentum_phases([1.0], [5], [1], [0], [0]), ([None], [None]))  # no 10-bar history
+
+    def test_integrated_rows_are_causal_and_consistent(self):
+        rows = momentum_features(candles(120), '1m')
+        prefix = momentum_features(candles(80), '1m')
+        keys = ('momentum_direction','momentum_phase','phase_emerging','phase_accelerating','phase_sustained','phase_decelerating','phase_exhaustion')
+        for i in range(80):
+            self.assertEqual({k: rows[i][k] for k in keys}, {k: prefix[i][k] for k in keys})
+        for row in rows:
+            flags = [row[f'phase_{p}'] for p in ('emerging','accelerating','sustained','decelerating','exhaustion')]
+            if row['momentum_phase'] is None:
+                self.assertTrue(all(f is None for f in flags))
+            else:
+                self.assertEqual(sum(flags), 0 if row['momentum_phase'] == 'none' else 1)
+        self.assertTrue(any(r['momentum_phase'] not in (None,'none') for r in rows))
+        flat = momentum_features(candles(120, flat=True), '1m')
+        self.assertTrue(all(r['momentum_phase'] is None for r in flat))  # zero volatility -> unavailable

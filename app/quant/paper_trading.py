@@ -15,6 +15,7 @@ Integrity controls:
 from contextlib import closing
 import hashlib
 import json
+import logging
 from typing import Literal
 import uuid
 
@@ -280,7 +281,8 @@ def due_sessions(db,now):
         state=_backoff.get(sid)
         if state and state['next_attempt']>now:continue
         try:interval=StrategyDefinition.model_validate(get_version(strategy_id,version)['definition']).timeframe
-        except Exception:continue
+        except Exception:
+            logging.getLogger(__name__).warning('Paper session %s skipped: strategy %s v%s unreadable',sid,strategy_id,version,exc_info=True);continue
         if last is None or bucket_start(now,interval)>last:out.append(sid)
     return out
 

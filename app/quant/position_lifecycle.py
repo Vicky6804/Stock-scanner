@@ -4,7 +4,7 @@ from decimal import Decimal,ROUND_FLOOR,ROUND_CEILING
 import re
 
 from app.quant.execution_model import long_bracket,next_trailing_stop,validate_bar
-from app.quant.market_data import INTERVAL_MS,bucket_start
+from app.quant.market_data import INTERVAL_MS,bucket_start,follows
 from app.quant.portfolio_ledger import amount,text,timestamp,digest,decimal_math,precision,LedgerError,EPS,key
 
 POSITION_ENGINE='strategy-position-lifecycle/1'
@@ -13,7 +13,7 @@ POSITION_ENGINE='strategy-position-lifecycle/1'
 class PositionLifecycle:
     """One immutable strategy version per ledger/run until attributed portfolios exist."""
     def __init__(self,definition,strategy_hash,instruments):
-        if definition.product!='spot' or definition.direction!='long':raise LedgerError('This lifecycle currently requires unlevered spot long definitions')
+        if definition.product not in ('spot','nse') or definition.direction!='long':raise LedgerError('This lifecycle currently requires unlevered spot or NSE cash long definitions')
         if not isinstance(strategy_hash,str) or not re.fullmatch('[a-f0-9]{64}',strategy_hash):raise LedgerError('Saved strategy content hash is required')
         if definition.risk.stop_loss_pct>=100 or definition.risk.trailing_stop_pct is not None and definition.risk.trailing_stop_pct>=100:
             raise LedgerError('A positive exchange stop requires stop/trailing percentages below 100')
@@ -217,7 +217,7 @@ class PositionLifecycle:
             return
         self._time(bar.end_time)
         previous=self.bar_ends.get(symbol)
-        if previous is not None and previous!=bar.open_time:raise LedgerError('Lifecycle history is not contiguous')
+        if previous is not None and not follows(previous,bar.open_time,bar.end_time-bar.open_time):raise LedgerError('Lifecycle history is not contiguous')
         p=self._position(symbol)
         if p:
             if any(t['quantity'] and t['entry_time']>=bar.end_time for t in p['tranches'].values()):raise LedgerError('A next-bar entry cannot age inside the preceding candle')

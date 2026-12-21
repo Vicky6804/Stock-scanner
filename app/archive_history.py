@@ -1,4 +1,5 @@
 """Historical provider candles and point-in-time opening/closing rankings."""
+import logging
 import math
 import json
 from pathlib import Path
@@ -9,6 +10,8 @@ import requests
 import yfinance as yf
 import pandas as pd
 from app.scanner import _score_candidate
+
+logger = logging.getLogger(__name__)
 
 
 def rank_snapshot(market, observations, phase):
@@ -126,6 +129,7 @@ def load_stock(symbol, market, now):
     try:
         periods = ticker.get_history_metadata().get('tradingPeriods')
     except Exception:
+        logger.debug('Session schedule unavailable; using regular hours', exc_info=True)
         periods = None
     schedule = {}
     if isinstance(periods, pd.DataFrame):

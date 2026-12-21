@@ -7,7 +7,7 @@ from pydantic import Field
 
 from app.quant.api import quant_router,candles
 from app.quant.labs_api import _slots,RESEARCH_ENGINE_VERSION
-from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,bucket_start,encoded,utc_ms
+from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,bucket_start,encoded,expected_bars,use_calendar,utc_ms
 from app.quant.mean_reversion import add_mean_reversion
 from app.quant.regime import add_regimes
 from app.quant.research_features import research_features
@@ -38,6 +38,7 @@ def required_fields(definition):
 
 def strategy_observations(definition,datasets):
     """Shared causal feature preparation for rule replay and execution research."""
+    use_calendar(definition.product)  # replays must see the same session breaks as the original collection
     observations={};p=definition.parameters
     for frame,fields in required_fields(definition).items():
         bars=[Candle.model_validate(c) for c in datasets[frame]['bars']]
@@ -70,7 +71,7 @@ def preview_version(strategy_id:str,version:int,request:PreviewRequest):
     # Explicit frozen ends are checked against the provider clock by canonical
     # collection. A second local-clock check can wrongly reject an immediate
     # replay when the validated exchange clock is a few seconds ahead.
-    if query.start is not None and query.end is not None and (query.end-query.start+INTERVAL_MS[query.interval]-1)//INTERVAL_MS[query.interval]>1001:
+    if query.start is not None and query.end is not None and expected_bars(query.product,query.interval,query.start,query.end)>1001:
         raise HTTPException(422,'Rule preview exceeds 1000 primary bars')
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:

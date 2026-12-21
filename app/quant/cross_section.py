@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.quant.api import candles,quant_router
 from app.quant.event_study import forward_label
 from app.quant.labs_api import _slots
-from app.quant.market_data import adjacent,Candle,CandleQuery,INTERVAL_MS,encoded,utc_ms
+from app.quant.market_data import adjacent,expected_bars,Candle,CandleQuery,INTERVAL_MS,encoded,utc_ms
 
 ENGINE='cross-sectional-research/2'
 
@@ -154,7 +154,7 @@ def cross_lab(request:CrossRequest):
     try:
         try:start,end=request.dataset.bounds(utc_ms())
         except ValueError as error:raise HTTPException(422,str(error)) from None
-        if (end-start+INTERVAL_MS[request.dataset.interval]-1)//INTERVAL_MS[request.dataset.interval]>1001:
+        if expected_bars(request.dataset.product,request.dataset.interval,start,end)>1001:
             raise HTTPException(422,'Cross-sectional window exceeds 1000 bars')
         query=request.dataset.model_copy(update={'symbol':request.benchmark,'start':start,'end':end})
         datasets={};errors={}

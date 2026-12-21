@@ -16,6 +16,7 @@ traded value). Prices may be delayed and are split-adjusted only.
 """
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+import logging
 from threading import Lock
 from time import monotonic
 from zoneinfo import ZoneInfo
@@ -51,6 +52,7 @@ def trading_days():
             days = frozenset(stamp.to_pydatetime().astimezone(IST).date() for stamp in frame.index)
             _calendar.update(days=days, last=max(days) if days else None, expires=monotonic() + 6 * 3600)
         except Exception:
+            logging.getLogger(__name__).warning('NSE trading calendar unavailable; using weekdays', exc_info=True)
             _calendar.update(expires=monotonic() + 300)  # retry soon; fall back to weekdays meanwhile
         return _calendar['days'], _calendar['last']
 

@@ -7,7 +7,7 @@ from typing import Annotated,Literal
 
 from pydantic import BaseModel,ConfigDict,Field,model_serializer,model_validator
 
-from app.quant.market_data import Interval,Product,INTERVAL_MS
+from app.quant.market_data import Interval,Product,INTERVAL_MS,SECOND_INTERVALS,follows,next_open
 from app.quant.research_contract import ALL_METRICS
 from app.quant.research_features import ResearchParameters
 
@@ -153,8 +153,8 @@ class StrategyDefinition(StrictModel):
     @model_validator(mode='after')
     def contract(self):
         if len(set(self.symbols))!=len(self.symbols):raise ValueError('Universe symbols must be unique')
-        if self.product=='spot' and (self.direction!='long' or self.risk.max_leverage!=1 or self.risk.max_gross_exposure_pct>100):
-            raise ValueError('Spot strategy definitions require unlevered long exposure')
+        if self.product in ('spot','nse') and (self.direction!='long' or self.risk.max_leverage!=1 or self.risk.max_gross_exposure_pct>100):
+            raise ValueError('Spot and NSE cash strategy definitions require unlevered long exposure')
         if self.direction=='both' and self.short_entry is None:raise ValueError('Direction both requires a short_entry rule (entry/exit are the long side)')
         if self.direction!='both' and (self.short_entry is not None or self.short_exit is not None):
             raise ValueError('short_entry/short_exit are only valid with direction both')
@@ -176,6 +176,10 @@ class StrategyDefinition(StrictModel):
                 raise ValueError('Invalid reusable block name')
         for rule in list(self.blocks.values())+[r for r in [self.regime_filter,self.asset_selection,self.entry,self.confirmation,self.exit,self.invalidation_exit,self.short_entry,self.short_exit] if r is not None]:visit(rule)
         if len(frames)>3:raise ValueError('At most three decision/confirmation timeframes')
+        if self.product!='spot' and frames&set(SECOND_INTERVALS):raise ValueError('15s, 30s and 45s timeframes are available for Binance Spot only')
+        if self.product=='nse':
+            from app.quant.nse_data import SUPPORTED
+            if not frames<=set(SUPPORTED):raise ValueError('NSE strategies support '+', '.join(SUPPORTED)+' timeframes (Yahoo Finance data)')
         return self
 
 
@@ -208,8 +212,8 @@ class RuleEvaluator:
         count=2 if rule.operator in ('crossabove','crossbelow') else rule.periods+1 if rule.operator in ('rising','falling','rollingmax','rollingmin','percentile_gte') else 1
         window=rows[index-count+1:index+1] if index>=count-1 else []
         reason=None
-        if index<0 or decision_time-times[index]>=duration:reason='missing or stale completed observation'
-        elif len(window)!=count or any(b['end_time']-a['end_time']!=duration for a,b in zip(window,window[1:])):reason='insufficient contiguous rule history'
+        if index<0 or decision_time-times[index]>=duration and next_open(times[index],duration)+duration<=decision_time:reason='missing or stale completed observation'
+        elif len(window)!=count or any(not follows(a['end_time'],b['end_time']-duration,duration) for a,b in zip(window,window[1:])):reason='insufficient contiguous rule history'
         def value(row,key):
             raw=row.get(key)
             return float(raw) if isinstance(raw,(int,float,Decimal)) and not isinstance(raw,bool) and math.isfinite(float(raw)) else None

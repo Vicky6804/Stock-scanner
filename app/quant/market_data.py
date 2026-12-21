@@ -1,4 +1,5 @@
 """Canonical, decimal-preserving, reproducible Binance research datasets."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -15,8 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import requests
 
 Product = Literal['spot', 'perpetual', 'nse']
-Interval = Literal['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w']
-INTERVAL_MS = {**{f'{n}m': n * 60000 for n in (1, 3, 5, 15, 30)},
+Interval = Literal['15s', '30s', '45s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w']
+SECOND_INTERVALS = ('15s', '30s', '45s')  # Binance Spot only, aggregated from 1-second klines
+INTERVAL_MS = {**{f'{n}s': n * 1000 for n in (15, 30, 45)}, **{f'{n}m': n * 60000 for n in (1, 3, 5, 15, 30)},
                **{f'{n}h': n * 3600000 for n in (1, 2, 4, 6, 12)}, '1d': 86400000, '1w': 604800000}
 ROOTS = {'spot': ('https://api.binance.com', '/api/v3'), 'perpetual': ('https://fapi.binance.com', '/fapi/v1')}
 DB_PATH = Path(__file__).resolve().parents[2] / 'data' / 'quant.sqlite3'
@@ -35,17 +37,54 @@ def use_calendar(product):
 
 def adjacent(previous, candle):
     """True when ``candle`` directly follows ``previous`` with no missing trading period in between."""
-    if candle.open_time == previous.end_time:
-        return True
-    if SESSION_CALENDAR.get() != 'nse' or candle.open_time < previous.end_time:
-        return False
-    duration = candle.end_time - candle.open_time
+    return follows(previous.end_time, candle.open_time, candle.end_time - candle.open_time)
+
+
+def _interval_name(duration):
     interval = _DURATION_NAMES.get(duration) or next((k for k, v in INTERVAL_MS.items() if v == duration), None)
-    if interval is None:
+    if interval is not None:
+        _DURATION_NAMES[duration] = interval
+    return interval
+
+
+def follows(previous_end, open_time, duration):
+    """True when a candle opening at ``open_time`` is the next trading candle after ``previous_end``."""
+    if open_time == previous_end:
+        return True
+    if SESSION_CALENDAR.get() != 'nse' or open_time < previous_end:
         return False
-    _DURATION_NAMES[duration] = interval
+    return next_open(previous_end, duration) == open_time
+
+
+def expected_bars(product, interval, start, end):
+    """Candles a complete source returns in [start, end): every bucket for crypto, trading-session buckets for NSE."""
+    duration = INTERVAL_MS[interval]
+    clock = max(0, (end - start + duration - 1) // duration)
+    if product != 'nse':
+        return clock
     from app.quant.nse_data import in_session
-    return not any(in_session(t, interval) for t in range(previous.end_time, candle.open_time, duration))
+    return sum(in_session(t, interval) for t in range(bucket_start(start, interval), end, duration))
+
+
+def next_open(previous_end, duration):
+    """Open time of the first trading candle at or after ``previous_end``: itself for crypto, the next session bucket for NSE."""
+    interval = _interval_name(duration)
+    if SESSION_CALENDAR.get() != 'nse' or interval is None:
+        return previous_end
+    from app.quant.nse_data import in_session
+    for cursor in range(previous_end, previous_end + 40 * 86400000, duration):  # no market is closed for 40 days
+        if in_session(cursor, interval):
+            return cursor
+    return previous_end
+
+
+def advance(previous_end, bars, duration):
+    """End time of the ``bars``-th trading candle after ``previous_end`` (clock arithmetic for crypto)."""
+    if SESSION_CALENDAR.get() != 'nse':
+        return previous_end + bars * duration
+    for _ in range(bars):
+        previous_end = next_open(previous_end, duration) + duration
+    return previous_end
 
 
 def utc_ms():
@@ -117,6 +156,12 @@ class CandleQuery(BaseModel):
     closed_only: bool = True
     refresh: bool = False
 
+    @model_validator(mode='after')
+    def supported_interval(self):
+        if self.interval in SECOND_INTERVALS and self.product != 'spot':
+            raise ValueError('15s, 30s and 45s candles are available for Binance Spot only')
+        return self
+
     def bounds(self, now):
         end = self.end if self.end is not None else now
         if end > now + 1000:
@@ -134,7 +179,7 @@ class CandleQuery(BaseModel):
         start = self.start if self.start is not None else bucket_start(end, self.interval) - self.limit * INTERVAL_MS[self.interval]
         if start < 0 or start >= end or bucket_start(start, self.interval) != start:
             raise ValueError('Start must precede end and align to the UTC interval')
-        if (end - start + INTERVAL_MS[self.interval] - 1) // INTERVAL_MS[self.interval] > MAX_BARS + 1:
+        if expected_bars(self.product, self.interval, start, end) > MAX_BARS + 1:
             raise ValueError(f'Request exceeds {MAX_BARS} research bars; collect bounded windows')
         return start, end
 
@@ -212,7 +257,40 @@ class BinancePublic:
         return value
 
     def klines(self, symbol, interval, start, end):
+        if interval in SECOND_INTERVALS:
+            return self.second_klines(symbol, interval, start, end)
         return self.get('/klines', symbol=symbol, interval=interval, startTime=start, endTime=end - 1, limit=1000)
+
+    def second_klines(self, symbol, interval, start, end):
+        """15s/30s/45s candles built from Binance Spot 1-second klines, in Binance kline shape.
+
+        Binance omits seconds without trades, so a bucket combines the seconds that traded (its open is the
+        first traded price). A bucket with no trades at all is absent and reported missing, never padded.
+        Only whole buckets inside [start, end) are returned; the forming bucket is left out."""
+        if self.product != 'spot':
+            raise ProviderError('Sub-minute candles are available for Binance Spot only')
+        duration = INTERVAL_MS[interval]
+        start, last = bucket_start(start + duration - 1, interval), bucket_start(end, interval)
+        if last <= start:
+            return []
+        pages = range(start, last, 1000 * 1000)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            batches = list(pool.map(lambda t: self.get('/klines', symbol=symbol, interval='1s', startTime=t,
+                                                       endTime=min(t + 1000 * 1000, last) - 1, limit=1000), pages))
+        buckets = {}
+        for row in sorted((r for batch in batches for r in batch), key=lambda r: r[0] if isinstance(r, list) and r else 0):
+            if not isinstance(row, list) or len(row) < 11 or not isinstance(row[0], int) or not isinstance(row[8], int):
+                raise ProviderError('Invalid Binance 1-second candle response')
+            key = bucket_start(row[0], interval)
+            o, h, l, c, v, q, tb, tq = (Decimal(row[i]) for i in (1, 2, 3, 4, 5, 7, 9, 10))
+            b = buckets.get(key)
+            if b is None:
+                buckets[key] = [o, h, l, c, v, q, row[8], tb, tq]
+            else:
+                b[1], b[2], b[3] = max(b[1], h), min(b[2], l), c
+                b[4] += v; b[5] += q; b[6] += row[8]; b[7] += tb; b[8] += tq
+        return [[key, *(str(x) for x in b[:5]), key + duration - 1, str(b[5]), b[6], str(b[7]), str(b[8]), '0']
+                for key, b in sorted(buckets.items())]
 
 
 class CandleStore:
@@ -401,6 +479,6 @@ class ResearchData:
                                  missing_open_times=missing, duplicate_count=duplicates, conflicting_duplicates=len(conflict_times),
                                  rejected=rejected, recorded_revisions=revisions,
                                  incomplete_withheld=sum(not c.closed for c in stored) if query.closed_only else 0),
-                    methodology=('NSE cash equities from Yahoo Finance (may be delayed; split-adjusted). Regular 09:15-15:30 IST sessions only; daily candles labelled at 00:00 UTC of the IST trading date. No trade counts or taker volume. ' if query.product == 'nse' else '') + 'UTC native intervals; completed candles only by default; decimal strings; gaps are never padded.',
+                    methodology=('NSE cash equities from Yahoo Finance (may be delayed; split-adjusted). Regular 09:15-15:30 IST sessions only; daily candles labelled at 00:00 UTC of the IST trading date. No trade counts or taker volume. ' if query.product == 'nse' else '') + ('15s/30s/45s candles are aggregated from Binance Spot 1-second klines; seconds without trades are absent at the source. ' if query.interval in SECOND_INTERVALS else '') + 'UTC native intervals; completed candles only by default; decimal strings; gaps are never padded.',
                     limitations=['Current exchange availability is not a historical point-in-time universe.',
                                  'Source updates are recorded as revisions. Save this dataset export to retain its exact experiment inputs.'])

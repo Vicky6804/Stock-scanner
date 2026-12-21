@@ -3,7 +3,7 @@ from decimal import Decimal,ROUND_CEILING,ROUND_FLOOR
 
 from app.quant.event_broker import EventBroker,BROKER_ENGINE,identity
 from app.quant.execution_model import EntryOrder,TradingCosts,LiquidityBudget,validate_bar,adverse_price,EXECUTION_ENGINE
-from app.quant.market_data import INTERVAL_MS
+from app.quant.market_data import INTERVAL_MS,adjacent,use_calendar
 from app.quant.portfolio_ledger import SpotPortfolioLedger,LedgerError,amount,decimal_math,text,digest,precision,LEDGER_ENGINE
 from app.quant.position_lifecycle import PositionLifecycle,POSITION_ENGINE
 from app.quant.position_sizing import size_position
@@ -32,7 +32,7 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
     """
     definition=definition.model_copy(deep=True)
     symbols=sorted(definition.symbols);duration=INTERVAL_MS[definition.timeframe]
-    if definition.product!='spot' or definition.direction!='long':raise LedgerError('Historical runner currently supports unlevered spot long only')
+    if definition.product not in ('spot','nse') or definition.direction!='long':raise LedgerError('Historical runner currently supports unlevered spot or NSE cash long only')
     if not isinstance(costs,TradingCosts):raise LedgerError('Explicit costs are required')
     if set(bars)!=set(symbols) or set(evaluators)!=set(symbols):raise LedgerError('Every fixed-universe symbol requires bars and a causal rule evaluator')
     if set(instruments)!=set(symbols):raise LedgerError('Every fixed-universe symbol requires precision metadata')
@@ -42,7 +42,8 @@ def run_backtest(path,definition,strategy_hash,bars,evaluators,instruments,costs
     first=panel[symbols[0]]
     if not 2<=len(first)<=2000:raise LedgerError('Backtest requires 2 to 2000 aligned primary candles')
     times=[b.open_time for b in first]
-    if any(b-a!=duration for a,b in zip(times,times[1:])):raise LedgerError('Execution panel must be contiguous and ordered')
+    use_calendar(definition.product)  # NSE nights, weekends and holidays are session breaks, not data gaps
+    if any(b.open_time<=a.open_time or not adjacent(a,b) for a,b in zip(first,first[1:])):raise LedgerError('Execution panel must be contiguous and ordered')
     for symbol in symbols:
         if [b.open_time for b in panel[symbol]]!=times:raise LedgerError('Fixed-universe panel coverage differs across symbols')
         for bar in panel[symbol]:validate_bar(bar,definition.timeframe)

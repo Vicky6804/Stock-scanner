@@ -3,6 +3,8 @@
 // the NSE source provides, and marks crypto-only modules (order book, funding, order flow) as unavailable.
 const $ = id => document.getElementById(id);
 const NSE_INTERVALS = ['1m', '5m', '15m', '1d'];
+// 15s/30s/45s are built from Binance Spot 1-second klines; perpetuals and NSE have no sub-minute source.
+const MINUTE_INTERVALS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w'];
 const NSE = {
   'q-symbol': 'RELIANCE',
   'scan-symbols': 'RELIANCE,TCS,HDFCBANK,ICICIBANK,INFY',
@@ -33,7 +35,7 @@ function apply(product, user) {
     if (nse && (user || el.value === crypto[id])) el.value = value;
     if (!nse && el.value === value) el.value = crypto[id];
   }
-  setOptions($('q-interval'), nse ? NSE_INTERVALS : null, '15m');
+  setOptions($('q-interval'), nse ? NSE_INTERVALS : product === 'perpetual' ? MINUTE_INTERVALS : null, '15m');
   setOptions($('rot-interval'), nse ? ['1d'] : null, '1d');
   document.body.dataset.market = nse ? 'nse' : 'crypto';
   const note = $('q-market-note');

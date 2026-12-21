@@ -5,7 +5,7 @@ from pydantic import Field
 
 from app.quant.backtest_api import BacktestRequest,execute_frozen
 from app.quant.execution_model import validate_bar
-from app.quant.market_data import Candle,INTERVAL_MS,bucket_start
+from app.quant.market_data import Candle,INTERVAL_MS,bucket_start,follows,use_calendar
 from app.quant.performance import performance_report
 from app.quant.portfolio_ledger import LedgerError,digest
 from app.quant.strategy_preview import required_fields
@@ -24,13 +24,13 @@ class ChronologicalSplit(StrictModel):
 
 
 def split_manifest(definition,datasets,split):
-    frame=definition.timeframe;duration=INTERVAL_MS[frame];times=None
+    frame=definition.timeframe;duration=INTERVAL_MS[frame];times=None;use_calendar(definition.product)
     for symbol in definition.symbols:
         bars=[Candle.model_validate(b) for b in datasets[symbol][frame]['bars']]
         if len(bars)!=split.total():raise LedgerError('Complete primary panel must equal train + validation + holdout + two embargo gaps')
         for bar in bars:validate_bar(bar,frame)
         observed=[b.open_time for b in bars]
-        if any(b-a!=duration for a,b in zip(observed,observed[1:])):raise LedgerError('Validation primary panel must be contiguous')
+        if any(not follows(a+duration,b,duration) for a,b in zip(observed,observed[1:])):raise LedgerError('Validation primary panel must be contiguous')
         if times is not None and observed!=times:raise LedgerError('Validation symbols have different primary coverage')
         times=observed
     offset=0;partitions={}

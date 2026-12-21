@@ -5,6 +5,7 @@ import json
 from threading import RLock
 
 from app.quant.execution_model import entry_attempt,validate_bar,adverse_price,EntryOrder,TradingCosts,LiquidityBudget,EXECUTION_ENGINE
+from app.quant.market_data import advance,follows
 from app.quant.portfolio_ledger import amount,decimal_math,text,digest,precision,floor_step,LedgerError
 
 BROKER_ENGINE='spot-event-broker/3'
@@ -167,7 +168,7 @@ class EventBroker:
                 previous=self.completed[opened]
                 if previous['fingerprint']!=fingerprint:raise LedgerError('A completed execution bar cannot be revised; start a new run')
                 return json.loads(json.dumps(previous['result']))
-            if self.last_end is not None and opened!=self.last_end:raise LedgerError('Execution groups must be contiguous and strictly ordered')
+            if self.last_end is not None and not follows(self.last_end,opened,ended-opened):raise LedgerError('Execution groups must be contiguous and strictly ordered')
             before=self.ledger.snapshot(self.portfolio,opened)
             if self.lifecycle is not None:self.lifecycle.reconcile(before)
             missing_held={p['symbol'] for p in before['positions']}-set(bars)
@@ -248,7 +249,7 @@ class EventBroker:
                 if state['status']=='open' and spec.kind=='market' and pending['symbol'] not in bars:
                     self._cancel(order_id,ended,'Market IOC could not be priced; execution unavailable')
                     state=self.ledger.order(self.portfolio,order_id)
-                if state['status']=='open' and spec.kind=='limit' and ended>=spec.signal_end+spec.expiry_bars*(ended-opened):
+                if state['status']=='open' and spec.kind=='limit' and ended>=advance(spec.signal_end,spec.expiry_bars,ended-opened):
                     self._cancel(order_id,ended,'Limit lifetime exhausted at completed bar end')
                     state=self.ledger.order(self.portfolio,order_id)
                 if state['status']!='open':self.pending.pop(order_id,None)

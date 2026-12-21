@@ -2,6 +2,7 @@
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
+import logging
 import math
 from threading import Lock
 from time import monotonic
@@ -14,6 +15,7 @@ import yfinance as yf
 ZONE = ZoneInfo('Asia/Kolkata')
 ROOT = 'https://www.nseindia.in'
 router = APIRouter()
+logger = logging.getLogger(__name__)
 _lock = Lock()
 _cache = {}
 _history_cache = {}
@@ -169,8 +171,8 @@ def same_time_rvol(symbol, observed):
                 metrics = _same_time_stock_rvol(bars, periods, regular,
                                                last.start + timedelta(minutes=5), None)
                 result = (metrics['same_time_rvol'], metrics['same_time_sessions'])
-    except Exception:
-        pass  # Missing history is explicitly unavailable, never synthesized.
+    except Exception:  # Missing history is explicitly unavailable, never synthesized.
+        logger.debug('NSE same-time RVOL history unavailable', exc_info=True)
     if len(_history_cache) > 1024:
         _history_cache.clear()
     _history_cache[key] = (monotonic() + 60, result)
@@ -245,6 +247,7 @@ def load_snapshot(min_price=20, min_gain=3, min_turnover=10):
                                         price=number(raw['tradeInfo'].get('lastPrice')), as_of=raw.get('lastUpdateTime')), reason
                         return row, reason
                     except Exception:
+                        logger.debug('NSE quote unavailable', exc_info=True)
                         return None, 'quote_unavailable'
                 with ThreadPoolExecutor(max_workers=4) as pool:
                     for row, reason in pool.map(fetch, sorted(candidates)):

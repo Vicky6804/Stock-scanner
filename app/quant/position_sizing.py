@@ -9,7 +9,7 @@ from app.quant.portfolio_ledger import amount,precision,text,decimal_math,Ledger
 def size_position(definition,equity,available_cash,gross_available,entry_cap,stop,mark,filters,costs,annualized_vol_pct=None,atr=None):
     equity=amount(equity,True);cash=amount(available_cash);gross=amount(gross_available)
     cap,stop,mark=amount(entry_cap,True),amount(stop,True),amount(mark,True);f=precision(filters)
-    if definition.product!='spot' or definition.direction!='long':raise LedgerError('This sizing implementation currently requires unlevered spot long')
+    if definition.product not in ('spot','nse') or definition.direction!='long':raise LedgerError('This sizing implementation currently requires unlevered spot or NSE cash long')
     if cap%f['tick_size'] or stop%f['tick_size'] or stop>=cap:raise LedgerError('Stop and entry cap must be valid ordered exchange prices')
     if costs.slippage_bps!=definition.execution.slippage_bps_per_side:raise LedgerError('Sizing and execution slippage assumptions must agree')
     fee=definition.execution.fee_bps_per_side/10000

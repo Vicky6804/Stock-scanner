@@ -5,6 +5,7 @@ from contextlib import closing
 from decimal import Decimal
 import hashlib
 import json
+import logging
 import math
 from statistics import mean
 from threading import BoundedSemaphore, Lock
@@ -249,6 +250,7 @@ def collect_symbol(request, symbol, as_of, ticker, engine):
             if latest_oi and base and latest_oi['value'] and base['value']:
                 oi_change = 100*(latest_oi['value']/base['value']-1)
         except Exception:
+            logging.getLogger(__name__).debug('Open-interest change unavailable', exc_info=True)
             oi_change = None
     common = dict(price=price, quote_volume_24h=quote_volume, **returns,
                   spread_bps=finite(book.get('spread_bps')) if book else None,

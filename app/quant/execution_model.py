@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from decimal import Decimal,ROUND_CEILING,ROUND_FLOOR
 
-from app.quant.market_data import Candle,INTERVAL_MS,bucket_start
+from app.quant.market_data import Candle,INTERVAL_MS,advance,bucket_start,follows,next_open
 from app.quant.portfolio_ledger import amount,text,precision,decimal_math,timestamp,LedgerError,floor_step
 
 EXECUTION_ENGINE='ohlc-execution-model/1'
@@ -95,11 +95,11 @@ def entry_attempt(order,bar,budget,costs,filters,*,previous_bar_end,already_fill
         if value is not None and value%f['tick_size']:raise LedgerError('Order cap/limit violates tick size')
     if bar.open_time<order.signal_end:return result('inactive','Decision was not available at this bar open',bar)
     if previous_bar_end<order.signal_end or bar.open_time<previous_bar_end:raise LedgerError('Order path is out of order')
-    if bar.open_time!=previous_bar_end:return result('cancel','Missing candle in pending order path',bar)
+    if not follows(previous_bar_end,bar.open_time,INTERVAL_MS[order.interval]):return result('cancel','Missing candle in pending order path',bar)
     if filled==order.quantity:return result('complete','Order already fully filled',bar)
     duration=INTERVAL_MS[order.interval]
-    if order.kind=='market' and bar.open_time!=order.signal_end:return result('cancel','Market IOC can execute only at the first eligible open',bar)
-    if order.kind=='limit' and bar.open_time>=order.signal_end+order.expiry_bars*duration:return result('expired','Limit lifetime exhausted',bar)
+    if order.kind=='market' and bar.open_time!=next_open(order.signal_end,duration):return result('cancel','Market IOC can execute only at the first eligible open',bar)
+    if order.kind=='limit' and bar.open_time>=advance(order.signal_end,order.expiry_bars,duration):return result('expired','Limit lifetime exhausted',bar)
     price=adverse_price(bar.open,order.side,costs,f['tick_size']);phase='open';reference=bar.open
     if order.kind=='limit':
         marketable=price<=order.limit_price if order.side=='buy' else price>=order.limit_price
@@ -137,7 +137,7 @@ def long_bracket(bar,interval,stop,target,costs,tick,*,entry_time,entry_phase,pr
     if stop%tick or target is not None and target%tick:raise LedgerError('Invalid bracket precision')
     if entry_phase not in ('open','intrabar_assumed'):raise LedgerError('Unknown entry timing phase')
     if entry_time>=bar.end_time or previous_bar_end>bar.open_time:raise LedgerError('Position was not available for this candle path')
-    if previous_bar_end<bar.open_time:return result('unavailable','Missing price path; cannot reconstruct bracket execution',bar)
+    if not follows(previous_bar_end,bar.open_time,INTERVAL_MS[interval]):return result('unavailable','Missing price path; cannot reconstruct bracket execution',bar)
     same_intrabar=entry_time>bar.open_time
     if same_intrabar and (entry_phase!='intrabar_assumed' or entry_time!=bar.end_time-1):raise LedgerError('Unsupported within-bar entry timing')
     reason=reference=phase=None

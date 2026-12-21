@@ -7,6 +7,7 @@ from contextlib import closing
 from decimal import Decimal
 import json
 import re
+import sqlite3
 from typing import Literal
 
 from fastapi import HTTPException,Query
@@ -36,7 +37,7 @@ def load_result(kind,target):
             if row is None:raise HTTPException(404,'Backtest not found')
             return json.loads(row[0])
         try:row=db.execute("SELECT result FROM paper_ticks WHERE session=? ORDER BY end_time DESC LIMIT 1",(target,)).fetchone()
-        except Exception:row=None
+        except sqlite3.OperationalError:row=None  # paper_ticks not created yet
         if row is None:raise HTTPException(404,'Paper session has no ticks')
         tick=json.loads(row[0]);s=tick['summary']
         # Paper ticks store a summary; adapt it to the same evidence shape.

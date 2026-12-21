@@ -333,6 +333,7 @@ def scan_indian_stocks(limit: int = 5) -> List[ScanResult]:
                 )
             )
         except Exception:
+            logging.getLogger(__name__).debug("NSE candidate skipped: %s", sym, exc_info=True)
             continue
 
     if usable_symbols == 0:

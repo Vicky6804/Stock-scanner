@@ -15,7 +15,7 @@ from app.quant.api import quant_router,candles,service
 from app.quant.backtest_runner import run_backtest
 from app.quant.execution_model import TradingCosts,LiquidityBudget
 from app.quant.labs_api import _slots,RESEARCH_ENGINE_VERSION
-from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,bucket_start,utc_ms,encoded
+from app.quant.market_data import Candle,CandleQuery,INTERVAL_MS,bucket_start,expected_bars,utc_ms,encoded
 from app.quant.portfolio_ledger import LedgerError
 from app.quant.strategy_preview import required_fields,strategy_observations
 from app.quant.strategy_registry import get_version
@@ -127,14 +127,15 @@ def collect_strategy_datasets(definition,query):
 @quant_router.post('/strategies/{strategy_id}/versions/{version}/backtests')
 def create_backtest(strategy_id:str,version:int,request:BacktestRequest):
     stored=get_version(strategy_id,version);definition=StrategyDefinition.model_validate(stored['definition']);query=request.dataset
-    if definition.product!='spot' or definition.direction!='long':raise HTTPException(422,'This backtest engine requires unlevered spot long')
+    if definition.product not in ('spot','nse') or definition.direction!='long':raise HTTPException(422,'This backtest engine requires an unlevered long spot or NSE cash strategy')
+    if (definition.product=='nse')!=(request.quote_asset=='INR'):raise HTTPException(422,'NSE backtests are denominated in INR; crypto spot backtests are not')
     if set(request.instruments)!=set(definition.symbols):raise HTTPException(422,'Provide instrument and capacity assumptions for the complete saved universe')
     if query.product!=definition.product or query.interval!=definition.timeframe or query.symbol not in definition.symbols:
         raise HTTPException(422,'Dataset must match the saved strategy product, primary timeframe and universe')
     if query.end is None:
         start,end=query.bounds(utc_ms());end=bucket_start(end,query.interval)
         query=query.model_copy(update={'start':start,'end':end})
-    if query.start is not None and (query.end-query.start+INTERVAL_MS[query.interval]-1)//INTERVAL_MS[query.interval]>1001:
+    if query.start is not None and expected_bars(query.product,query.interval,query.start,query.end)>1001:
         raise HTTPException(422,'Backtest exceeds 1000 primary candles')
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:

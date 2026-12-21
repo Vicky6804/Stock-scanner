@@ -7,7 +7,7 @@ from fastapi import Query, WebSocket, WebSocketDisconnect
 import websockets
 
 from app.quant.api import quant_router, service
-from app.quant.market_data import Candle, CandleQuery, INTERVAL_MS, Interval, Product, ProviderError, utc_ms
+from app.quant.market_data import Candle, CandleQuery, INTERVAL_MS, Interval, Product, ProviderError, SECOND_INTERVALS, utc_ms
 
 STREAM_ROOTS = {'spot': 'wss://stream.binance.com:9443/ws/', 'perpetual': 'wss://fstream.binance.com/ws/'}
 _capacity = BoundedSemaphore(12)
@@ -34,6 +34,10 @@ def stream_candle(payload, symbol, interval):
 async def stream(websocket: WebSocket, product: Product = 'spot',
                  symbol: str = Query('BTCUSDT', pattern=r'^[A-Z0-9]{2,30}$'), interval: Interval = '1m'):
     await websocket.accept()
+    if interval in SECOND_INTERVALS or product == 'nse':
+        await websocket.send_json(dict(type='status', status='unavailable', message='Live stream supports Binance minute-or-longer candles only'))
+        await websocket.close(code=1003)
+        return
     if not _capacity.acquire(blocking=False):
         await websocket.send_json(dict(type='status', status='unavailable', message='Research stream capacity reached'))
         await websocket.close(code=1013)

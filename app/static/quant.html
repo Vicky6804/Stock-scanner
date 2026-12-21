@@ -56,7 +56,7 @@
     <form id="q-request" class="panel q-controls">
       <label>Market <select id="q-product"><option value="spot">Crypto · Binance Spot</option><option value="perpetual">Crypto · Binance USD-M perpetual</option><option value="nse">India · NSE stocks</option></select></label>
       <label>Symbol <input id="q-symbol" value="BTCUSDT" pattern="[A-Za-z0-9]{2,30}" maxlength="30" required autocomplete="off" spellcheck="false"></label>
-      <label>Native timeframe <select id="q-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>12h</option><option>1d</option><option>1w</option></select></label>
+      <label>Native timeframe <select id="q-interval"><option>15s</option><option>30s</option><option>45s</option><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>12h</option><option>1d</option><option>1w</option></select></label>
       <label>Completed bars <input id="q-limit" value="250" type="number" min="30" max="5000" step="1" required></label>
       <button id="q-load" type="submit">Load research data</button>
       <label class="q-checkbox"><input id="q-refresh" type="checkbox"> Revalidate source history</label>
@@ -161,7 +161,7 @@
           <label>Training candles<input id="validation-train" type="number" min="30" max="900" value="120" required></label><label>Tuning candles<input id="validation-tuning" type="number" min="20" max="900" value="40" required></label><label>Final holdout candles<input id="validation-test" type="number" min="20" max="900" value="40" required></label><label>Untraded embargo candles per boundary<input id="validation-embargo" type="number" min="0" max="100" value="0" required></label>
           <label>Sample end (UTC, optional)<input id="validation-end" type="datetime-local" step="60"></label><label>Initial cash per independent segment<input id="validation-cash" type="number" min="0.01" step="any" value="10000" required></label><label>Full spread assumption (bps)<input id="validation-spread" type="number" min="0" max="1000" step="any" value="10" required></label><label>Market-buy gap cap (bps)<input id="validation-gap" type="number" min="0" max="1000" step="any" value="100" required></label>
           <label>Prior data exposure<select id="validation-prior"><option value="unknown">Unknown / not certified unseen</option><option value="previously_inspected">Previously inspected</option><option value="not_inspected_declared">I declare I have not inspected it</option></select></label>
-        </div><p id="validation-count" class="muted panel-note"></p><button id="validation-metadata" type="button" disabled>Load current spot filters as assumptions</button>
+        </div><p id="validation-count" class="muted panel-note"></p><button id="validation-metadata" type="button" disabled>Load current exchange filters as assumptions</button>
         <label>Per-symbol filters and fixed per-side capacity (JSON)<textarea id="validation-instruments" rows="10" required>{}</textarea></label><p class="muted panel-note">Current filters are historical assumptions. Starter capacities are an explicit 1 base unit per side/candle, not historical liquidity. Review them before registration.</p>
         <label>Source and assumption description<input id="validation-assumptions" minlength="10" maxlength="200" value="Explicit fixed per-candle capacity and current exchange-filter research assumptions" required></label><div class="builder-actions"><button id="validation-create" type="submit" disabled>Register sealed study</button></div></form>
         <p id="validation-status" class="q-status muted" role="status">Register or load a study to begin.</p>
@@ -204,7 +204,7 @@
       <section class="panel table-panel"><h2>Compare stored experiments</h2><p class="muted panel-note">Select two to five experiments. Matching candle panels enable a controlled sample comparison; different samples remain labeled. Comparison does not select or deploy a strategy.</p><label>Experiments to compare (multiple selection)<select id="performance-compare-runs" multiple size="5"></select></label><button id="performance-compare" type="button">Compare experiments</button><p id="performance-compare-status" class="muted panel-note" role="status"></p><div id="performance-comparison" class="scroll" tabindex="0" role="region" aria-label="Stored experiment comparison"></div></section>
     </section>
     <section id="q-backtest-view" class="q-view" hidden>
-      <section class="panel table-panel"><h2>Saved-strategy portfolio backtest</h2><p class="muted panel-note">Run an immutable spot long strategy over a fixed universe. Decisions use completed candles; orders become eligible at the next open. A selected universe can introduce historical selection bias.</p>
+      <section class="panel table-panel"><h2>Saved-strategy portfolio backtest</h2><p class="muted panel-note">Run an immutable long strategy (Binance spot or NSE cash, INR) over a fixed universe. Decisions use completed candles; orders become eligible at the next open. A selected universe can introduce historical selection bias.</p>
         <div class="risk-form"><label>Saved strategy<select id="backtest-strategy"></select></label><label>Immutable version<select id="backtest-version"></select></label><button id="backtest-refresh" type="button">Refresh strategies</button><button id="backtest-select" type="button">Load strategy version</button></div>
         <p id="backtest-strategy-source" class="muted panel-note q-fingerprint">Choose a saved version from Strategy Builder.</p>
         <form id="backtest-form"><div class="risk-form">
@@ -214,7 +214,7 @@
           <label>Market-buy gap cap above cost-adjusted close (bps)<input id="backtest-gap" type="number" min="0" max="1000" step="any" value="100" required></label>
         </div>
         <h3>Exchange filters and execution capacity</h3><p class="muted panel-note">Historical books are unavailable. Declare per-symbol base quantity available on each side at every open. Current exchange filters can be loaded as an explicit assumption for this historical sample. A zero capacity produces no fill.</p>
-        <button id="backtest-metadata" type="button" disabled>Load current spot filters as assumptions</button><label>Per-symbol filters and fixed capacity (JSON)<textarea id="backtest-instruments" rows="12" required spellcheck="false" aria-describedby="backtest-assumption-note">{}</textarea></label>
+        <button id="backtest-metadata" type="button" disabled>Load current exchange filters as assumptions</button><label>Per-symbol filters and fixed capacity (JSON)<textarea id="backtest-instruments" rows="12" required spellcheck="false" aria-describedby="backtest-assumption-note">{}</textarea></label>
         <p id="backtest-assumption-note" class="muted panel-note">Loading filters starts each side at an assumed 1 base unit per candle. Edit capacities for the intended scenario; these values are not historical exchange liquidity.</p>
         <details class="q-methods"><summary>Optional central portfolio risk budget</summary>
           <label><input id="backtest-risk-enabled" type="checkbox"> Enforce a portfolio risk budget inside the ledger</label>
@@ -231,7 +231,7 @@
         </details>
         <label>Source and assumption description<input id="backtest-source" minlength="10" maxlength="200" value="Explicit fixed per-candle capacity and current exchange-filter research assumptions" required></label>
         <div class="builder-actions"><button id="backtest-run" type="submit" disabled>Run saved strategy</button><button id="backtest-export" type="button" disabled>Export exact experiment</button><button id="backtest-replay" type="button" disabled>Verify stored-data replay</button></div></form>
-        <p id="backtest-status" class="q-status muted" role="status">Load a saved spot long version to begin.</p>
+        <p id="backtest-status" class="q-status muted" role="status">Load a saved spot or NSE long version to begin.</p>
       </section>
       <section class="panel table-panel"><h2>Immutable experiment history</h2><div class="risk-form"><label>Completed experiment<select id="backtest-history"></select></label><button id="backtest-history-refresh" type="button">Refresh experiments</button><button id="backtest-history-load" type="button">Load experiment</button></div></section>
       <section id="backtest-result" hidden>

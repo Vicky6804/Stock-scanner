@@ -13,7 +13,7 @@ from app.quant.chronological_validation import (ChronologicalSplit,VALIDATION_EN
 from app.quant.event_broker import BROKER_ENGINE
 from app.quant.execution_model import EXECUTION_ENGINE
 from app.quant.labs_api import _slots
-from app.quant.market_data import encoded,utc_ms,bucket_start,INTERVAL_MS
+from app.quant.market_data import encoded,expected_bars,utc_ms,bucket_start,INTERVAL_MS
 from app.quant.performance import ANALYTICS_ENGINE
 from app.quant.portfolio_ledger import digest,LedgerError,LEDGER_ENGINE
 from app.quant.position_lifecycle import POSITION_ENGINE
@@ -80,13 +80,13 @@ def create_validation_study(request:CreateValidationStudy):
             return public_study(stored_study(db,request.study_id),events(db,request.study_id))
     candidate=get_version(request.strategy.strategy_id,request.strategy.version)
     definition=StrategyDefinition.model_validate(candidate['definition']);execution=request.execution;query=execution.dataset
-    if definition.product!='spot' or definition.direction!='long':raise HTTPException(422,'Chronological execution currently supports unlevered spot long')
+    if definition.product not in ('spot','nse') or definition.direction!='long':raise HTTPException(422,'Chronological execution currently supports unlevered spot or NSE cash long')
     if set(execution.instruments)!=set(definition.symbols):raise HTTPException(422,'Declare assumptions for every saved-universe symbol')
     if query.product!=definition.product or query.interval!=definition.timeframe or query.symbol not in definition.symbols:
         raise HTTPException(422,'Dataset must match the registered strategy universe/product/timeframe')
     if query.end is None:
         start,end=query.bounds(utc_ms());end=bucket_start(end,query.interval);query=query.model_copy(update={'start':start,'end':end})
-    if query.start is not None and (query.end-query.start+INTERVAL_MS[query.interval]-1)//INTERVAL_MS[query.interval]>1001:
+    if query.start is not None and expected_bars(query.product,query.interval,query.start,query.end)>1001:
         raise HTTPException(422,'Validation exceeds 1000 primary candles')
     if not _slots.acquire(blocking=False):raise HTTPException(429,'Two research studies are already running')
     try:

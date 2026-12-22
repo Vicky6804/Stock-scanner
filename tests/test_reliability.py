@@ -36,9 +36,14 @@ class ReliabilityTests(unittest.TestCase):
         start.assert_called_once()
 
     def test_empty_nse_download_is_failure(self):
-        with patch.object(scanner.yf, 'download', return_value=None):
+        from datetime import datetime
+        now = datetime(2026, 12, 22, 10, 0, tzinfo=scanner.IST)
+        quote = dict(symbol='TEST', price=100.0, change_pct=1.0, vwap=99.8, turnover_cr=50.0, volume=1e6,
+                     day_high=101.0, day_low=98.0, session_date=now.date())
+        with patch.object(scanner, '_nse_snapshot', return_value=([quote], now, True)), \
+             patch.object(scanner.yf, 'download', return_value=None):
             with self.assertRaises(ValueError):
-                scanner.scan_indian_stocks()
+                scanner.scan_indian_stocks(now=now, config=scanner.NseMomentumConfig())
 
     def test_gainers_sorted_and_bad_quotes_removed(self):
         response = {'quotes': [dict(symbol='B', regularMarketPrice=2, regularMarketChangePercent=4, regularMarketVolume=100), dict(symbol='A', regularMarketPrice=3, regularMarketChangePercent=10, regularMarketVolume=200), dict(symbol='BAD', regularMarketPrice=float('nan'), regularMarketChangePercent=100, regularMarketVolume=100)]}

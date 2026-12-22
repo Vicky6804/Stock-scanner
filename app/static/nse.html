@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NSE Algo Studio</title>
+<title>NSE Studio · Momentum Desk</title>
 <link rel="icon" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/nse.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">N</span> NSE Algo Studio</div>
+  <div class="brand"><img class="logo" src="/static/favicon.svg" alt=""> Momentum Desk <small>NSE Studio</small></div>
   <div id="rec" class="rec" title="Live recorder for 15/30/45-second candles"></div>
   <div class="top-note">Free Yahoo Finance data · research &amp; backtest only, no orders are sent</div>
+  <button id="p-chip" class="paper-chip" title="Open paper trading">Paper balance —</button>
   <div class="top-right">
     <a href="/" class="link">Trading dashboard</a>
     <a href="/lab" class="link">Strategy Lab</a>
@@ -25,15 +26,16 @@
     </div>
     <div class="watch-tabs" id="watch-lists"></div>
     <div id="watch-rows" class="watch-rows"></div>
-    <div class="watch-foot">● lists come live from the trading dashboard (scanner, gainers, session gainers, 60-day gainers). Click a symbol to chart it.</div>
+    <div class="watch-foot">● lists come live from the trading dashboard. Search covers every NSE-listed stock. Click a symbol to chart it; <b>B</b> / <b>S</b> opens a paper order.</div>
   </aside>
   <main class="main">
     <nav class="tabs" role="tablist">
-      <button data-tab="desk" class="active">🎯 Intraday Desk</button>
-      <button data-tab="chart">📈 Chart</button>
-      <button data-tab="algo">⟨/⟩ Algo</button>
-      <button data-tab="screener">🔍 Screener</button>
-      <button data-tab="backtest">↺ Backtest</button>
+      <button data-tab="desk" class="active">Intraday desk</button>
+      <button data-tab="chart">Chart</button>
+      <button data-tab="algo">Algos</button>
+      <button data-tab="screener">Screener</button>
+      <button data-tab="backtest">Backtest</button>
+      <button data-tab="paper">Paper trading</button>
     </nav>
 
     <!-- CHART -->
@@ -277,11 +279,45 @@
       </div>
       <div id="b-report" hidden></div>
     </section>
+    <section id="tab-paper" class="tab">
+      <div class="bar"><h2>Paper trading</h2><span class="muted small">Simulated orders at live NSE prices with real NSE charges. Nothing is sent to an exchange or broker.</span><span class="grow"></span>
+        <button id="p-new" class="btn primary">+ New order</button></div>
+      <div id="p-funds" class="kpis"></div>
+      <div class="card table-card"><div class="bar"><b>Positions</b><span class="grow"></span><span id="p-pos-note" class="muted small"></span>
+        <button id="p-exit-all" class="btn ghost sm">Exit all</button></div>
+        <div class="table-scroll" style="max-height:320px"><table id="p-positions"></table></div></div>
+      <div class="card table-card"><div class="bar"><b>Orders</b><span class="seg seg-mini" id="p-order-filter"><button data-f="all" class="active">All</button><button data-f="OPEN">Open</button><button data-f="COMPLETE">Executed</button><button data-f="CANCELLED">Cancelled</button></span></div>
+        <div class="table-scroll" style="max-height:320px"><table id="p-orders"></table></div></div>
+      <div class="card table-card"><div class="bar"><b>Trade book</b><span class="grow"></span><button id="p-csv" class="btn ghost sm">Export CSV</button></div>
+        <div class="table-scroll" style="max-height:320px"><table id="p-trades"></table></div></div>
+      <div class="card"><b>Account</b>
+        <div class="grid3"><label>Starting capital (₹)<input id="p-capital" type="number" min="1000" step="1000" value="100000"></label>
+          <label>&nbsp;<button id="p-reset" class="btn danger">Reset account</button></label></div>
+        <p class="muted small">Market orders fill at the live best ask (buy) or best bid (sell). Limit orders block cash and fill when the live price reaches them. Intraday (MIS) positions are squared off automatically from 15:20; Delivery (CNC) positions are kept. Short selling is not supported.</p></div>
+    </section>
   </main>
+</div>
+<div id="ticket" class="ticket-backdrop" hidden>
+  <form id="t-form" class="ticket" autocomplete="off">
+    <div class="ticket-head"><div><b id="t-sym">—</b> <span class="tag">NSE</span><div id="t-name" class="muted small"></div></div>
+      <div class="ticket-px"><b id="t-ltp">—</b><span id="t-chg"></span><div id="t-book" class="muted small"></div></div>
+      <button type="button" id="t-close" class="icon-btn" title="Close">✕</button></div>
+    <div class="seg ticket-side"><button type="button" data-side="BUY" class="active">Buy</button><button type="button" data-side="SELL">Sell</button></div>
+    <div class="grid2">
+      <label>Product<select id="t-product"><option value="MIS">Intraday (MIS)</option><option value="CNC">Delivery (CNC)</option></select></label>
+      <label>Order type<select id="t-type"><option value="MARKET">Market</option><option value="LIMIT">Limit</option></select></label>
+      <label>Quantity<input id="t-qty" type="number" min="1" step="1" value="1" required></label>
+      <label>Limit price (₹)<input id="t-price" type="number" min="0.05" step="0.05" disabled placeholder="Market"></label>
+    </div>
+    <div id="t-est" class="ticket-est"></div>
+    <div class="form-actions"><span id="t-msg" class="msg"></span><button type="submit" id="t-submit" class="btn primary big">Buy</button></div>
+    <p class="muted small">Paper order: simulated at live prices, never sent to the exchange.</p>
+  </form>
 </div>
 <datalist id="sym-list"></datalist>
 <div id="toast" class="toast" hidden></div>
 <script src="/static/nse.js" type="module"></script>
 <script src="/static/nse-desk.js" type="module"></script>
+<script src="/static/nse-paper.js" type="module"></script>
 </body>
 </html>

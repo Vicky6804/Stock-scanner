@@ -12,6 +12,7 @@ const SECONDS = new Set(['15s', '30s', '45s']);
 let REC = null;
 const HISTORY = {'1m': 7, '3m': 7, '5m': 59, '15m': 59, '1d': null};
 let META = {universe: []}, ALGOS = [], SCREENERS = [], SCREEN_ROWS = [], DASH = {};
+let ALL_NSE = [], WATCH_ALL = false, WATCH_DEFAULTED = false;  // every NSE-listed equity, for search and the "All NSE" list
 
 async function api(path, opts = {}) {
   const r = await fetch('/api/nse' + path, {headers: {'Content-Type': 'application/json'}, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined});
@@ -33,7 +34,7 @@ function showTab(name) {
   if (name === 'chart') drawChart();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-const theme = localStorage.getItem('nse.theme') || 'light';
+const theme = localStorage.getItem('nse.theme') || 'dark';
 document.documentElement.dataset.theme = theme;
 $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('nse.theme', t); drawChart(); };
 
@@ -280,8 +281,10 @@ function renderScreenerPick() {
   const keep = $('s-pick').value;
   $('s-pick').innerHTML = SCREENERS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   if (keep && SCREENERS.some(s => s.id === keep)) $('s-pick').value = keep;
-  $('watch-lists').innerHTML = SCREENERS.map(s => `<button data-id="${s.id}" title="${s.live ? 'Live from the trading dashboard' : 'Saved screener'}">${s.live ? '● ' : ''}${esc(s.name.replace('Dashboard: ', ''))}${s.live ? ` (${(DASH[s.id] || []).length})` : ''}</button>`).join('');
-  $('watch-lists').querySelectorAll('button').forEach(b => b.onclick = () => { $('s-pick').value = b.dataset.id; renderWatch(); });
+  if (!WATCH_DEFAULTED && SCREENERS.some(s => s.id === 'dash-scanner') && (DASH['dash-scanner'] || []).length) { $('s-pick').value = 'dash-scanner'; WATCH_DEFAULTED = true; }
+  $('watch-lists').innerHTML = SCREENERS.map(s => `<button data-id="${s.id}" title="${s.live ? 'Live from the trading dashboard' : 'Saved screener'}">${s.live ? '● ' : ''}${esc(s.name.replace('Dashboard: ', ''))}${s.live ? ` (${(DASH[s.id] || []).length})` : ''}</button>`).join('')
+    + `<button data-id="all-nse" title="Every NSE-listed equity">All NSE${ALL_NSE.length ? ` (${ALL_NSE.length.toLocaleString('en-IN')})` : ''}</button>`;
+  $('watch-lists').querySelectorAll('button').forEach(b => b.onclick = () => { WATCH_DEFAULTED = true; WATCH_ALL = b.dataset.id === 'all-nse'; if (!WATCH_ALL) $('s-pick').value = b.dataset.id; renderWatch(); });
 }
 async function loadScreeners() { SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); }
 async function loadRecorder() {
@@ -356,14 +359,27 @@ $('s-csv').onclick = () => csv('screener.csv', ['symbol', 'match', 'close', 'cha
 // ------------------------------------------------------------ watchlist
 function renderWatch() {
   const s = currentScreener(); const q = $('watch-search').value.trim().toUpperCase();
-  $('watch-lists').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.id === s?.id));
-  let syms = s ? s.symbols : META.universe;
-  if (q) syms = [...new Set([q.replace(/\.NS$/, ''), ...META.universe.filter(x => x.includes(q))])];
+  $('watch-lists').querySelectorAll('button').forEach(b => b.classList.toggle('active', WATCH_ALL ? b.dataset.id === 'all-nse' : b.dataset.id === s?.id));
+  const universe = ALL_NSE.length ? ALL_NSE.map(r => r.symbol) : META.universe;
+  let syms = WATCH_ALL ? universe : s ? s.symbols : META.universe;
+  if (q) {
+    const names = Object.fromEntries(ALL_NSE.map(r => [r.symbol, r.name.toUpperCase()]));
+    const starts = universe.filter(x => x.startsWith(q)), has = universe.filter(x => !x.startsWith(q) && (x.includes(q) || (q.length > 2 && names[x]?.includes(q))));
+    syms = [...new Set([...(universe.includes(q.replace(/\.NS$/, '')) || !ALL_NSE.length ? [q.replace(/\.NS$/, '')] : []), ...starts, ...has])];
+  }
+  const total = syms.length; syms = syms.slice(0, 250);
   const byS = Object.fromEntries([...Object.values(DASH).flat().map(r => [r.symbol, r]), ...SCREEN_ROWS.filter(r => !r.error).map(r => [r.symbol, r])]);
   $('watch-rows').innerHTML = syms.map(x => { const r = byS[x];
+    const px = r && !r.error ? (r.close ?? r.price) : null;
     return `<div class="watch-row${x === $('c-symbol').value.toUpperCase() ? ' active' : ''}" data-s="${esc(x)}"><div><b>${esc(x)}</b><small>NSE</small></div>
-      <div style="text-align:right">${r && !r.error ? `${fmt(r.close)}<small class="${cls(r.change_pct)}">${fmt(r.change_pct)}%</small>` : ''}</div></div>`; }).join('');
+      <div class="watch-px" style="text-align:right">${px != null ? `${fmt(px)}<small class="${cls(r.change_pct)}">${fmt(r.change_pct)}%</small>` : ''}</div>
+      <span class="trade-btns"><button type="button" class="tb-buy" data-side="BUY" title="Paper buy ${esc(x)}">B</button><button type="button" class="tb-sell" data-side="SELL" title="Paper sell ${esc(x)}">S</button></span></div>`; }).join('')
+    + (total > syms.length ? `<div class="watch-more">Showing 250 of ${total.toLocaleString('en-IN')} — type to search all NSE stocks</div>` : '');
   $('watch-rows').querySelectorAll('.watch-row').forEach(d => d.onclick = () => chartSymbol(d.dataset.s));
+  $('watch-rows').querySelectorAll('.trade-btns button').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    window.dispatchEvent(new CustomEvent('paper:order', {detail: {symbol: b.closest('.watch-row').dataset.s, side: b.dataset.side}}));
+  });
 }
 $('watch-search').oninput = renderWatch;
 $('watch-search').onkeydown = e => { if (e.key === 'Enter') chartSymbol($('watch-search').value.trim().toUpperCase().replace(/\.NS$/, '')); };
@@ -571,12 +587,13 @@ function drawEquity(cv, curve, base) {
 
 // ------------------------------------------------------------ init
 (async function init() {
+  fetch('/api/nse/paper/symbols').then(r => r.ok ? r.json() : null).then(d => { if (d?.symbols?.length) { ALL_NSE = d.symbols; renderScreenerPick(); renderWatch(); } }).catch(() => {});
   META = await api('/meta');
   $('sym-list').innerHTML = META.universe.map(s => `<option value="${s}">`).join('');
   await loadScreeners(); try { DASH = (await api('/dashboard-lists')).lists; renderScreenerPick(); } catch (e) {} await loadAlgos(); setPeriod(30);
-  const tab = location.hash.slice(1); showTab(['desk', 'chart', 'algo', 'screener', 'backtest'].includes(tab) ? tab : (new URLSearchParams(location.search).get('symbol') ? 'chart' : 'desk'));
+  const tab = location.hash.slice(1); showTab(['desk', 'chart', 'algo', 'screener', 'backtest', 'paper'].includes(tab) ? tab : (new URLSearchParams(location.search).get('symbol') ? 'chart' : 'desk'));
   const want = new URLSearchParams(location.search).get('symbol');
   if (want) { $('c-symbol').value = want.toUpperCase().replace(/\.NS$/, ''); if (!location.hash || location.hash === '#chart') showTab('chart'); }
-  if (!$('s-pick').value || !location.hash) $('s-pick').value = 'dash-all';
+  if (!$('s-pick').value || !location.hash) $('s-pick').value = (DASH['dash-scanner'] || []).length ? 'dash-scanner' : 'dash-all';
   renderWatch(); loadChart(); runScreen(); loadDashboard(); setInterval(loadDashboard, 60000); loadRecorder(); setInterval(loadRecorder, 15000);
 })().catch(e => toast(e.message));

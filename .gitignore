@@ -18,3 +18,5 @@ artifacts/
 data/nse_studio.json
 data/nse_studio.tmp
 data/nse_ticks.sqlite3*
+data/nse_paper.sqlite3*
+data/nse_symbols.json

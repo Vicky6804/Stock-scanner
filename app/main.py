@@ -23,6 +23,7 @@ from app.archive import archive_router, save_scan, history_loop
 from app.nse_session import router as nse_session_router
 from app.nse_algo import router as nse_algo_router
 from app.nse_desk import router as nse_desk_router
+from app.nse_paper import router as nse_paper_router
 from app.quant.api import quant_router
 from app.quant import stream as quant_stream  # Register read-only stream before including its router.
 from app.quant import scanner as quant_scanner
@@ -158,6 +159,7 @@ app.include_router(nse_session_router)
 app.include_router(quant_router)
 app.include_router(nse_algo_router)
 app.include_router(nse_desk_router)
+app.include_router(nse_paper_router)
 
 @app.get('/', response_class=HTMLResponse)
 def home():

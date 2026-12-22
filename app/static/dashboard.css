@@ -242,3 +242,6 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outlin
  .strategy-actions label { display: flex; gap: 8px; align-items: center; }
  .strategy-actions input[type=file] { max-width: 230px; }
  .strategy-equity { width: 100%; height: 180px; margin-top: 16px; }
+
+.nse-status { white-space: nowrap; line-height: 1.35; }
+.nse-detail { display: block; font-size: 11px; }

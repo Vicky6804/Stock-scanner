@@ -152,6 +152,59 @@ function signalCell(row) {
   return content;
 }
 
+function momentumDescription(nse) {
+  if (market !== "indian_stocks") return "Filtered candidates ranked by a momentum score. Daily stock RVOL may reflect a partial session.";
+  if (!nse?.config) return "Liquid NSE stocks ranked on time-of-day RVOL, VWAP, 5-minute EMA 9/20 and volume-confirmed breakouts.";
+  const c = nse.config;
+  return [
+    nse.session_state + " · NSE " + c.index + " snapshot " + dateTime(nse.snapshot_time) + ".",
+    nse.universe + " stocks → " + nse.liquid + " with ADTV ≥ ₹" + c.min_avg_value_cr + " Cr → " + nse.checked
+      + " checked on 5-minute bars → " + nse.qualifying + " qualify.",
+    "Rules: TOD-RVOL ≥ " + c.tod_rvol_min + "× vs median of " + c.baseline_sessions + " sessions; above VWAP; EMA"
+      + c.ema_fast + " > EMA" + c.ema_slow + "; breakout of opening-range or 30-min high with ≥ " + c.breakout_volume_mult
+      + "× slot volume; excludes day change > " + c.max_day_change_pct + "% or > " + c.max_vwap_extension_pct
+      + "% above VWAP; spread ≤ " + c.max_spread_pct + "% when live.",
+    nse.message,
+    nse.note,
+  ].filter(Boolean).join(" ");
+}
+
+function statusCell(text, good, detail, title) {
+  const content = document.createElement("div");
+  content.className = "nse-status";
+  content.append(textNode(text, good ? "positive" : "muted"));
+  if (detail) content.append(textNode(detail, "muted nse-detail"));
+  if (title) content.title = title;
+  return content;
+}
+
+function breakoutCell(row) {
+  const b = row.breakout;
+  if (!b) return statusCell("None", false, "", row.breakout_status);
+  const kind = b.kind.replace("Opening-range high", "ORH").replace(/(\d+)-min high/, "$1m high");
+  const volume = b.volume_ratio == null ? "vol n/a" : number(b.volume_ratio) + "× vol";
+  return statusCell(kind + " · " + b.bar_time, b.confirmed, (b.confirmed ? "" : "weak ") + volume + " · ₹" + number(b.level), row.breakout_status);
+}
+
+const conditionShortNames = [["TOD-RVOL", "RVOL"], ["VWAP", "VWAP"], ["EMA", "EMA"], ["Breakout", "BRK"]];
+
+function conditionCell(row) {
+  const met = row.conditions ?? [];
+  const all = [...met, ...(row.missing ?? [])];
+  const content = document.createElement("div");
+  content.className = "nse-status";
+  const tags = document.createElement("span");
+  for (const [key, label] of conditionShortNames) {
+    const name = all.find(item => item.includes(key));
+    if (!name) continue;
+    tags.append(textNode((met.includes(name) ? "✓" : "✗") + label + " ", met.includes(name) ? "positive" : "muted"));
+  }
+  content.append(tags, textNode(met.length + "/" + all.length + " · spread " + (row.spread_status ?? "n/a"), "muted nse-detail"));
+  content.title = [...met.map(name => "✓ " + name), ...(row.missing ?? []).map(name => "✗ " + name),
+    "Avg daily value ₹" + number(row.avg_value_cr) + " Cr", "TOD-RVOL as of " + (row.rvol_as_of ?? "–") + " vs " + (row.rvol_sessions ?? "–") + " sessions"].join("\n");
+  return content;
+}
+
 function table(container, label, columns, rows, rowValues) {
   const element = document.createElement("table");
   element.setAttribute("aria-label", label);
@@ -187,6 +240,7 @@ function renderDaily(kind) {
   const rows = filtered(rawRows);
   container.replaceChildren();
   meta.textContent = gainers ? "Top 10" : "Top 5";
+  if (!gainers) byId("momentum-description").textContent = momentumDescription(data?.indian_stocks_meta);
 
   if (expired) {
     meta.textContent = "Expired";
@@ -219,6 +273,24 @@ function renderDaily(kind) {
       number(row.turnover),
       textNode(dateTime(row.as_of), "muted"),
     ]);
+    return;
+  }
+
+  if (market === "indian_stocks") {
+    meta.textContent = "Top " + rows.length;
+    table(container, "NSE intraday momentum shortlist",
+      ["Symbol", "Price", "Change", "TOD-RVOL", "VWAP", "EMA 9/20", "Breakout", "Turnover ₹Cr", "Score", "Conditions"], rows, row => [
+        symbolButton(row, false),
+        priceText(row.price, currency),
+        changeCell(row.change_pct),
+        textNode(number(row.tod_rvol) + "×", row.tod_rvol >= (data?.indian_stocks_meta?.config?.tod_rvol_min ?? 1.5) ? "positive" : "muted"),
+        statusCell(row.vwap_status === "Above VWAP" ? "Above" : "Below", row.vwap_status === "Above VWAP", "₹" + number(row.vwap) + " · " + percentText(row.vwap_gap_pct)),
+        statusCell(row.ema_fast > row.ema_slow ? "9 > 20" : "9 ≤ 20", row.ema_fast > row.ema_slow, number(row.ema_fast) + " / " + number(row.ema_slow), row.ema_status),
+        breakoutCell(row),
+        number(row.turnover),
+        textNode(number(row.score), "score"),
+        conditionCell(row),
+      ]);
     return;
   }
 

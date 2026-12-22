@@ -28,24 +28,30 @@ function render(state) {
   $('p-chip').className = 'paper-chip';
   const card = (label, value, sub, tone = '') => `<div class="kpi"><span>${label}</span><b class="${tone}">${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   $('p-funds').innerHTML = [
-    card('Available balance', inr(f.available), f.blocked ? `${inr(f.blocked)} blocked for open orders` : 'Cash you can use now'),
+    card('Available balance', inr(f.available), [f.margin_used ? `${inr(f.margin_used)} intraday margin in use` : '', f.blocked ? `${inr(f.blocked)} blocked for open orders` : ''].filter(Boolean).join(' · ') || 'Cash you can use now'),
+    card("Today's P&L", signed(f.today_pnl), `${f.today_entries} entr${f.today_entries === 1 ? 'y' : 'ies'} today · after charges`, cls(f.today_pnl)),
     card('Total equity', inr(f.equity), `Started with ${inr(f.starting_capital)}`),
     card('Net P&L', signed(f.net_pnl), `${f.return_pct > 0 ? '+' : ''}${fmt(f.return_pct)}% after charges`, cls(f.net_pnl)),
     card('Realized P&L', signed(f.realized_pnl), 'Closed trades, before charges', cls(f.realized_pnl)),
     card('Unrealized P&L', signed(f.unrealized_pnl), `${state.positions.length} open position(s)`, cls(f.unrealized_pnl)),
-    card('Invested', inr(f.invested), `Market value ${inr(f.market_value)}`),
+    card('Exposure', inr(f.exposure), `Intraday ${state.settings.mis_leverage}x · margin + delivery ${inr(f.invested)}`),
     card('Charges paid', inr(f.charges), `${f.trades} trade(s)`),
   ].join('');
   $('p-pos-note').textContent = (state.market_open ? 'Market open · live prices' : 'Market closed · last prices') + ' · updated ' + time(state.as_of);
-  $('p-positions').innerHTML = state.positions.length ? `<thead><tr><th>Symbol</th><th>Product</th><th>Qty</th><th>Avg price</th><th>LTP</th><th>Day %</th><th>Invested</th><th>Value</th><th>P&amp;L</th><th>P&amp;L %</th><th></th></tr></thead><tbody>${
-    state.positions.map(p => `<tr><td><b>${esc(p.symbol)}</b></td><td>${p.product}</td><td>${p.qty}</td><td>${fmt(p.avg_price)}</td><td>${fmt(p.ltp)}</td>
-      <td class="${cls(p.day_change_pct)}">${p.day_change_pct == null ? '—' : fmt(p.day_change_pct) + '%'}</td><td>${fmt(p.invested)}</td><td>${fmt(p.value)}</td>
-      <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}">${fmt(p.pnl_pct)}%</td>
-      <td><button class="btn sm ghost" data-act="add" data-s="${esc(p.symbol)}" data-p="${p.product}">Add</button> <button class="btn sm danger" data-act="exit" data-s="${esc(p.symbol)}" data-p="${p.product}" data-q="${p.qty}">Exit</button></td></tr>`).join('')}</tbody>`
+  $('p-positions').innerHTML = state.positions.length ? `<thead><tr><th>Symbol</th><th>Side</th><th>Product</th><th>Qty</th><th>Avg price</th><th>LTP</th><th>Day %</th><th>Value</th><th>Margin</th><th>P&amp;L</th><th>P&amp;L %</th><th></th></tr></thead><tbody>${
+    state.positions.map(p => `<tr><td><b>${esc(p.symbol)}</b></td><td><span class="${p.side === 'SHORT' ? 'side-short' : 'side-long'}">${p.side}</span></td><td>${p.product}</td><td>${Math.abs(p.qty)}</td><td>${fmt(p.avg_price)}</td><td>${fmt(p.ltp)}</td>
+      <td class="${cls(p.day_change_pct)}">${p.day_change_pct == null ? '—' : fmt(p.day_change_pct) + '%'}</td><td>${fmt(p.value)}</td><td>${p.product === 'MIS' ? fmt(p.margin) : '—'}</td>
+      <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}" title="${p.pnl_on_margin_pct == null ? '' : 'On margin: ' + fmt(p.pnl_on_margin_pct) + '%'}">${fmt(p.pnl_pct)}%</td>
+      <td><button class="btn sm ghost" data-act="add" data-s="${esc(p.symbol)}" data-p="${p.product}" data-side="${p.qty > 0 ? 'BUY' : 'SELL'}">Add</button> <button class="btn sm danger" data-act="exit" data-s="${esc(p.symbol)}" data-p="${p.product}" data-q="${Math.abs(p.qty)}" data-side="${p.qty > 0 ? 'SELL' : 'BUY'}">Exit</button></td></tr>`).join('')}</tbody>`
     : '<tbody><tr><td class="muted">No open positions. Use B on any watchlist stock or “+ New order”.</td></tr></tbody>';
   $('p-positions').querySelectorAll('button[data-act]').forEach(b => b.onclick = () =>
-    openTicket(b.dataset.s, b.dataset.act === 'exit' ? 'SELL' : 'BUY', {product: b.dataset.p, qty: b.dataset.act === 'exit' ? Number(b.dataset.q) : null}));
+    openTicket(b.dataset.s, b.dataset.side, {product: b.dataset.p, qty: b.dataset.act === 'exit' ? Number(b.dataset.q) : null}));
   $('p-exit-all').hidden = !state.positions.length;
+  const c = state.settings;
+  $('p-rules').innerHTML = [`Intraday ${c.mis_leverage}x leverage`, c.allow_short ? 'intraday shorts on' : 'shorts off', `square-off ${c.square_off}`,
+    c.fill_at === 'ltp' ? 'fills at last price' : 'fills at bid/ask', c.slippage.enabled ? `slippage ${c.slippage.value}${c.slippage.unit === 'percent' ? '%' : ' pts'}` : '',
+    state.charges_text, c.max_loss_day ? `max loss ₹${fmt(c.max_loss_day, 0)}/day` : '', c.max_trades_day ? `max ${c.max_trades_day} trades/day` : '',
+    c.trading_enabled ? '' : '<b class="down">TRADING OFF</b>'].filter(Boolean).join(' · ');
   renderOrders();
   $('p-trades').innerHTML = state.trades.length ? `<thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Product</th><th>Qty</th><th>Price</th><th>Value</th><th>Charges</th><th>Realized</th><th>Order #</th></tr></thead><tbody>${
     state.trades.map(t => `<tr><td>${time(t.time)}</td><td><b>${esc(t.symbol)}</b></td><td class="${t.side === 'BUY' ? 'up' : 'down'}">${t.side}</td><td>${t.product}</td><td>${t.qty}</td>
@@ -90,11 +96,13 @@ async function openTicket(symbol, side = 'BUY', preset = {}) {
     TICKET.quote = q;
     $('t-name').textContent = q.name + ' · ' + q.source + (q.fresh ? '' : ' · market closed or quote stale');
     $('t-ltp').textContent = inr(q.ltp); $('t-chg').textContent = q.change_pct == null ? '' : (q.change_pct > 0 ? '+' : '') + fmt(q.change_pct) + '%'; $('t-chg').className = cls(q.change_pct);
-    $('t-book').textContent = q.bid || q.ask ? `Bid ${fmt(q.bid)} · Ask ${fmt(q.ask)}` : 'Order book unavailable';
+    $('t-book').textContent = (q.bid || q.ask ? `Bid ${fmt(q.bid)} · Ask ${fmt(q.ask)}` : 'Order book unavailable') + ` · tick ₹${tickSize(q.ltp)}`;
     if (!q.fresh) { $('t-type').value = 'LIMIT'; $('t-price').disabled = false; $('t-price').value = q.ltp.toFixed(2); }
     estimate();
   } catch (e) { $('t-name').textContent = e.message; }
 }
+// NSE tick by price band (mirrors app/nse_ticks.py); the server makes the final check
+const tickSize = p => p < 250 ? '0.01' : p < 1000 ? '0.05' : p < 5000 ? '0.10' : p < 10000 ? '0.50' : p < 20000 ? '1.00' : '5.00';
 const closeTicket = () => { $('ticket').hidden = true; TICKET.symbol = null; };
 let estTimer = null;
 function estimate() { clearTimeout(estTimer); estTimer = setTimeout(runEstimate, 150); }
@@ -106,14 +114,18 @@ async function runEstimate() {
   const b = body(); if (!TICKET.symbol || !TICKET.quote || !(b.qty > 0) || (b.order_type === 'LIMIT' && !b.limit_price)) { $('t-est').innerHTML = ''; return; }
   try {
     const e = await api('/estimate', {method: 'POST', body: b});
-    const buy = b.side === 'BUY';
-    const short = buy ? e.balance_after < 0 : b.qty > e.sellable;
+    const buy = b.side === 'BUY', mis = b.product === 'MIS';
+    const what = e.closes && e.opens ? `Closes ${e.closes}, then opens a ${buy ? 'long' : 'short'} of ${e.opens}` : e.closes ? `Closes ${e.closes} of your ${e.position > 0 ? 'long' : 'short'} position` : buy ? `Opens a long of ${e.opens}` : `Opens a short of ${e.opens}`;
+    const warn = e.short_blocked ? (b.product === 'CNC' ? 'Delivery (CNC) cannot be sold short; you can sell ' + fmt(e.sellable, 0) + '. Use Intraday (MIS) to short.' : 'Short selling is switched off on the admin page.')
+      : e.balance_after < 0 ? 'Not enough balance for this order.' : '';
     $('t-est').innerHTML = `<span>${b.order_type === 'MARKET' ? 'Expected price (' + (buy ? 'ask' : 'bid') + ')' : 'Limit price'}</span><b>${inr(e.price)}</b>
-      <span>Order value</span><b>${inr(e.value)}</b><span>Charges (NSE ${b.product === 'MIS' ? 'intraday' : 'delivery'})</span><b>${inr(e.charges)}</b>
-      <span>${buy ? 'Total debit' : 'Net credit'}</span><b>${inr(e.total)}</b>
+      <span>Order value</span><b>${inr(e.value)}</b><span>Effect</span><b>${esc(what)}</b>
+      ${e.opens ? `<span>${mis ? `Margin (${e.leverage}x intraday)` : 'Paid in full (delivery)'}</span><b>${inr(e.margin)}</b>` : ''}
+      <span title="${esc(e.charges_text)}">Charges (${mis ? 'intraday' : 'delivery'})</span><b>${inr(e.charges)}</b>
+      <span>Needed now</span><b>${inr(e.need)}</b>
       <span>Available balance</span><b>${inr(e.available)}</b><span>Balance after order</span><b class="${e.balance_after < 0 ? 'down' : ''}">${inr(e.balance_after)}</b>
-      ${buy ? `<span>Max quantity you can buy</span><b>${fmt(e.max_buy_qty, 0)}</b>` : `<span>You can sell</span><b>${fmt(e.sellable, 0)}</b>`}
-      ${short ? `<div class="warn-row">${buy ? 'Not enough balance for this order.' : 'You do not hold this many shares (short selling is not supported).'}</div>` : ''}`;
+      <span>Max quantity ${mis ? 'at ' + e.leverage + 'x' : 'you can buy'}</span><b>${fmt(e.max_buy_qty, 0)}</b>
+      ${warn ? `<div class="warn-row">${esc(warn)}</div>` : ''}`;
   } catch (e) { $('t-est').innerHTML = `<div class="warn-row">${esc(e.message)}</div>`; }
 }
 document.querySelectorAll('.ticket-side button').forEach(b => b.onclick = () => setSide(b.dataset.side));
@@ -141,16 +153,10 @@ $('p-chip').onclick = showPaperTab;
 $('p-exit-all').onclick = async () => {
   if (!STATE?.positions.length || !confirm(`Exit all ${STATE.positions.length} position(s) at market?`)) return;
   for (const p of STATE.positions) {
-    try { await api('/orders', {method: 'POST', body: {symbol: p.symbol, side: 'SELL', qty: p.qty, order_type: 'MARKET', product: p.product}}); }
+    try { await api('/orders', {method: 'POST', body: {symbol: p.symbol, side: p.qty > 0 ? 'SELL' : 'BUY', qty: Math.abs(p.qty), order_type: 'MARKET', product: p.product}}); }
     catch (err) { toast(`${p.symbol}: ${err.message}`); }
   }
   refresh();
-};
-$('p-reset').onclick = async () => {
-  const capital = Number($('p-capital').value);
-  if (!(capital >= 1000)) return toast('Starting capital must be at least ₹1,000');
-  if (!confirm(`Reset the paper account to ₹${fmt(capital)}? All orders, trades and positions are deleted.`)) return;
-  try { render(await api('/reset', {method: 'POST', body: {capital}})); toast('Paper account reset'); } catch (e) { toast(e.message); }
 };
 $('p-csv').onclick = () => {
   const rows = [['time', 'symbol', 'side', 'product', 'qty', 'price', 'value', 'charges', 'realized', 'order_id'],

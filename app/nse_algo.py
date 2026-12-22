@@ -27,6 +27,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app import nse_recorder
+from app.nse_charges import PARTS, ChargesConfig, charges as charge_parts, describe as describe_charges
+from app.nse_ticks import round_tick, tick_size
 from app.quant.india_costs import order_charges
 from app.quant.nse_data import LARGE_CAPS, SUPPORTED, YahooNSE, in_session
 
@@ -128,6 +130,7 @@ class Algo(BaseModel):
     pyramid: int = Field(0, ge=0, le=10)                         # extra same-side entries allowed
     entry_slippage: Level = Level(enabled=True, unit='points', value=0.05)
     exit_slippage: Level = Level(enabled=True, unit='points', value=0.05)
+    charges: ChargesConfig = ChargesConfig()
 
 
 class Screener(BaseModel):
@@ -535,8 +538,42 @@ def label(o):
             'mfi': f'MFI {o.period}', 'obv': 'OBV', 'atr': f'ATR {o.period}'}[o.kind]
 
 
-def strategy_signals(bars, s: StrategyConfig, interval):
-    """Returns long_entry, short_entry, long_exit, short_exit lists and overlay/indicator series for charts."""
+OP_TEXT = {'>': 'is above', '<': 'is below', 'crosses_above': 'crossed above', 'crosses_below': 'crossed below'}
+
+
+def rules_text(conditions):
+    return ' and '.join(f"{label(c.left)} {OP_TEXT[c.op]} {label(c.right)}"
+                        for c in (x if isinstance(x, Condition) else Condition(**x) for x in conditions))
+
+
+def signal_texts(s: StrategyConfig):
+    """Plain-English reason for each raw entry signal, and the filters that also had to pass."""
+    if s.template == 'ma_cross':
+        m = s.ma_type.upper(); long_, short_ = (f'{m} {s.fast} crossed {d} {m} {s.slow}' for d in ('above', 'below'))
+    elif s.template == 'macd_cross':
+        long_, short_ = (f'MACD {s.macd_fast},{s.macd_slow} crossed {d} its {s.macd_signal} signal line' for d in ('above', 'below'))
+    elif s.template == 'supertrend':
+        long_, short_ = (f'Supertrend {s.st_period},{s.st_mult:g} flipped {d}' for d in ('up', 'down'))
+    elif s.template == 'vwap_orb':
+        long_ = f'Close broke above the {s.orb_minutes}-min opening-range high, above VWAP'
+        short_ = f'Close broke below the {s.orb_minutes}-min opening-range low, below VWAP'
+    else:
+        long_, short_ = rules_text(s.long_entry) or 'no long rule', rules_text(s.short_entry) or 'no short rule'
+    lf, sf = [], []
+    if s.template == 'macd_cross' and s.macd_zero_filter: lf.append('MACD > 0'); sf.append('MACD < 0')
+    if s.trend_filter: t = f'{s.trend_type.upper()} {s.trend_period}'; lf.append(f'close above {t}'); sf.append(f'close below {t}')
+    if s.adx_filter: lf.append(f'ADX {s.adx_period} >= {s.adx_min:g}, +DI > -DI'); sf.append(f'ADX {s.adx_period} >= {s.adx_min:g}, -DI > +DI')
+    if s.vwap_filter: lf.append('above VWAP'); sf.append('below VWAP')
+    if s.supertrend_filter: lf.append('Supertrend up'); sf.append('Supertrend down')
+    if s.rsi_filter: lf.append(f'RSI {s.rsi_period} < {s.rsi_long_max:g}'); sf.append(f'RSI {s.rsi_period} > {s.rsi_short_min:g}')
+    return dict(long=long_, short=short_, long_filters=lf, short_filters=sf,
+                long_exit=rules_text(s.long_exit) if s.template == 'custom' else '',
+                short_exit=rules_text(s.short_exit) if s.template == 'custom' else '')
+
+
+def strategy_signals(bars, s: StrategyConfig, interval, info=None):
+    """Returns long_entry, short_entry, long_exit, short_exit lists and overlay/indicator series for charts.
+    Pass a dict as info to also get which bars exit because of an exit rule (rule_lx/rule_sx) vs the opposite signal (opp_lx/opp_sx)."""
     n = len(bars); c = [b['c'] for b in bars]; memo = {}
     overlays, panes = {}, {}
     if s.template == 'ma_cross':
@@ -601,6 +638,9 @@ def strategy_signals(bars, s: StrategyConfig, interval):
         sx = evaluate(bars, s.short_exit, interval, memo) if s.short_exit else [False] * n
     else:
         lx, sx = [False] * n, [False] * n
+    if info is not None:
+        info.update(rule_lx=lx[:], rule_sx=sx[:], opp_lx=dn[:] if s.exit_on_opposite else [False] * n,
+                    opp_sx=up[:] if s.exit_on_opposite else [False] * n)
     if s.exit_on_opposite:
         lx = [a or b for a, b in zip(lx, dn)]; sx = [a or b for a, b in zip(sx, up)]
     return le, se, lx, sx, overlays, panes
@@ -620,25 +660,38 @@ def _dist(level: Level, price):
 
 
 def _tick(x):
-    return round(round(x / 0.05) * 0.05, 2)
+    return round_tick(x) if x > 0 else 0.0
 
 
-def _charges(side, qty, price, product):
-    return float(order_charges(side, qty, Decimal(str(price)), product)['total'])
+def _charges(side, qty, price, product, cfg: ChargesConfig = ChargesConfig()):
+    """Charges on one order as floats by component (brokerage, stt, ... and total)."""
+    return {k: float(v) for k, v in charge_parts(side, qty, price, product, cfg).items()}
 
 
-def run_symbol(algo: Algo, bars, interval):
+def _px(x):
+    return f'{x:,.2f}'
+
+
+def _lvl(level: Level):
+    return f'{level.value:g}%' if level.unit == 'percent' else f'{level.value:g} pts'
+
+
+def run_symbol(algo: Algo, bars, interval, start_ms=None):
+    """Simulate the algo on one symbol. Signals are read at a candle's close and filled at the next candle's open.
+    start_ms: no new position is opened before this time (earlier candles only warm up the indicators).
+    Every trade carries reason (short category), exit_detail (which setting fired, its level and price) and entry_detail."""
     n = len(bars)
-    le, se, lx, sx, overlays, panes = strategy_signals(bars, algo.strategy, interval)
+    info = {}
+    le, se, lx, sx, overlays, panes = strategy_signals(bars, algo.strategy, interval, info)
+    why = signal_texts(algo.strategy)
     daily = interval == '1d'
     intraday = algo.intraday and not daily
     product = 'intraday' if intraday else 'delivery'
-    allow_long = algo.direction in ('long', 'both'); allow_short = algo.direction in ('short', 'both') and not (daily and not algo.intraday)
-    if daily:
-        allow_short = False  # cash-equity shorts cannot be carried overnight
+    allow_long = algo.direction in ('long', 'both')
+    allow_short = algo.direction in ('short', 'both') and intraday   # cash-equity shorts cannot be carried overnight
     t_from, t_to, sq = _hm(algo.time_from), _hm(algo.time_to), _hm(algo.squareoff)
     lots, trades, pending = [], [], None
-    realized = 0.0; day = None; day_pnl = 0.0; day_trades = 0; halted = False; last_exit_bar = -10 ** 9
+    realized = 0.0; day = None; day_pnl = 0.0; day_trades = 0; halted = None; last_exit_bar = -10 ** 9
     curve = []
 
     def slip(price, buy, level):
@@ -646,38 +699,50 @@ def run_symbol(algo: Algo, bars, interval):
         d = _dist(level, price)
         return _tick(price + d if buy else price - d)
 
-    def close(lot, raw, i, reason, slipped=True):
+    def close(lot, raw, i, reason, detail, slipped=True):
         nonlocal realized, day_pnl, last_exit_bar
         s = 1 if lot['side'] == 'long' else -1
         price = slip(raw, s < 0, algo.exit_slippage) if slipped else _tick(raw)
-        ch = _charges('sell' if s > 0 else 'buy', lot['qty'], price, product)
+        if slipped and algo.exit_slippage.enabled and price != _tick(raw):
+            detail += f' · filled {_px(price)} after {_lvl(algo.exit_slippage)} exit slippage'
+        elif abs(price - raw) > 1e-9:
+            detail += f' · filled {_px(price)} (NSE ₹{tick_size(price)} tick)'
+        exit_parts = _charges('sell' if s > 0 else 'buy', lot['qty'], price, product, algo.charges)
+        ch = exit_parts['total']
         gross = s * lot['qty'] * (price - lot['entry'])
         net = gross - ch - lot['charges']
+        parts = {k: round(lot['parts'][k] + exit_parts[k], 2) for k in PARTS}
         realized += net; day_pnl += net; last_exit_bar = i
         trades.append(dict(side=lot['side'], entry_time=lot['t'], exit_time=bars[i]['t'], entry=lot['entry'], exit=price,
                            qty=lot['qty'], gross=round(gross, 2), charges=round(ch + lot['charges'], 2), net=round(net, 2),
-                           reason=reason, bars=i - lot['i']))
+                           charges_parts=parts, reason=reason, exit_detail=detail, entry_detail=lot['why'], bars=i - lot['i']))
+
+    def open_pnl(price):
+        return sum((1 if x['side'] == 'long' else -1) * x['qty'] * (price - x['entry']) - x['charges'] for x in lots)
 
     for i, b in enumerate(bars):
         when = _ist(b['t']); minute = when.hour * 60 + when.minute
         if when.date() != day:
             if lots and intraday:  # data ended early the previous session
-                for lot in lots: close(lot, bars[i - 1]['c'], i - 1, 'session end', False)
+                for lot in lots: close(lot, bars[i - 1]['c'], i - 1, 'session end',
+                                       f"Data for {_ist(bars[i - 1]['t']):%d %b} ended before the {algo.squareoff} square-off; closed at the last close {_px(bars[i - 1]['c'])}", False)
                 lots = []
-            day, day_pnl, day_trades, halted = when.date(), 0.0, 0, False
+            day, day_pnl, day_trades, halted = when.date(), 0.0, 0, None
             if intraday: pending = None
         # 1. square-off
         if intraday and lots and minute >= sq:
-            for lot in lots: close(lot, b['o'], i, 'square-off')
+            late = f' (the first {TIMEFRAMES[interval]} candle at or after {algo.squareoff})' if minute > sq else ''
+            for lot in lots: close(lot, b['o'], i, 'square-off', f'Intraday square-off at {algo.squareoff} IST: closed at the {when:%H:%M} candle open {_px(b["o"])}{late}')
             lots = []; pending = None
         # 2. pending orders at the open
         if pending:
-            kind, side = pending; pending = None
+            kind, side, text = pending; pending = None
             if kind == 'exit':
-                for lot in [x for x in lots if x['side'] == side]: close(lot, b['o'], i, 'signal exit')
+                for lot in [x for x in lots if x['side'] == side]: close(lot, b['o'], i, text[0], f'{text[1]} at the previous candle close; exited at this open {_px(b["o"])}')
                 lots = [x for x in lots if x['side'] != side]
             elif kind == 'reverse':
-                for lot in lots: close(lot, b['o'], i, 'opposite signal')
+                for lot in lots: close(lot, b['o'], i, 'opposite signal',
+                                       f'Reversed: {side} entry signal ({why[side]}) at the previous close; exited at this open {_px(b["o"])}')
                 lots = []; kind = 'entry'
             if kind == 'entry' and not halted and not (intraday and minute >= sq):
                 buy = side == 'long'
@@ -685,55 +750,79 @@ def run_symbol(algo: Algo, bars, interval):
                 qty = algo.quantity if algo.qty_mode == 'shares' else int(
                     algo.capital * algo.allocation_pct / 100 * (algo.leverage if intraday else 1) / price / (1 + algo.pyramid))
                 if qty >= 1:
-                    ch = _charges('buy' if buy else 'sell', qty, price, product)
-                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, best=price)); day_trades += 1
-        # 3. protective exits on this candle's range
+                    parts = _charges('buy' if buy else 'sell', qty, price, product, algo.charges); ch = parts['total']
+                    filters = why[f'{side}_filters']
+                    sizing = (f'{qty} shares (fixed)' if algo.qty_mode == 'shares' else
+                              f"{qty} shares = {algo.allocation_pct:g}% of ₹{algo.capital:,.0f}{f' x {algo.leverage:g} leverage' if intraday and algo.leverage != 1 else ''}"
+                              f"{f' / {1 + algo.pyramid} pyramid slots' if algo.pyramid else ''}")
+                    text = (f"{'Add-on ' if lots else ''}{side} entry: {why[side]}{' · filters: ' + ', '.join(filters) if filters else ''}"
+                            f" · filled {_px(price)} (open {_px(b['o'])}) · {sizing}")
+                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, parts=parts, best=price, why=text)); day_trades += 1
+        # 3. protective exits on this candle's range (stop is assumed to fill before target when both are inside one candle)
         for lot in list(lots):
             s = 1 if lot['side'] == 'long' else -1
-            stops = []
-            if algo.stop_loss.enabled: stops.append(lot['entry'] - s * _dist(algo.stop_loss, lot['entry']))
-            if algo.trailing_stop.enabled: stops.append(lot['best'] - s * _dist(algo.trailing_stop, lot['best']))
+            fixed = lot['entry'] - s * _dist(algo.stop_loss, lot['entry']) if algo.stop_loss.enabled else None
+            trail = lot['best'] - s * _dist(algo.trailing_stop, lot['best']) if algo.trailing_stop.enabled else None
+            stops = [x for x in (fixed, trail) if x is not None]
             stop = (max(stops) if s > 0 else min(stops)) if stops else None
             target = lot['entry'] + s * _dist(algo.take_profit, lot['entry']) if algo.take_profit.enabled else None
             hit_stop = stop is not None and (b['l'] <= stop if s > 0 else b['h'] >= stop)
             hit_tgt = target is not None and (b['h'] >= target if s > 0 else b['l'] <= target)
             if hit_stop:
                 gap = (b['o'] < stop) if s > 0 else (b['o'] > stop)
-                trail = algo.trailing_stop.enabled and (not algo.stop_loss.enabled or stop != lot['entry'] - s * _dist(algo.stop_loss, lot['entry']))
-                close(lot, b['o'] if gap else stop, i, 'trailing stop' if trail else 'stop loss'); lots.remove(lot)
+                by_trail = trail is not None and (fixed is None or (trail > fixed if s > 0 else trail < fixed))
+                if by_trail:
+                    reason, text = 'trailing stop', (f"Trailing stop {_lvl(algo.trailing_stop)} from the best price {_px(lot['best'])} "
+                                                     f"since entry = {_px(stop)}")
+                else:
+                    reason, text = 'stop loss', f"Stop loss {_lvl(algo.stop_loss)} from entry {_px(lot['entry'])} = {_px(stop)}"
+                text += f" · candle opened past it at {_px(b['o'])}, filled at the open" if gap else ' · hit inside this candle'
+                if hit_tgt: text += f" (target {_px(target)} was also inside this candle; the stop is assumed first)"
+                close(lot, b['o'] if gap else stop, i, reason, text); lots.remove(lot)
             elif hit_tgt:
                 gap = (b['o'] > target) if s > 0 else (b['o'] < target)
-                close(lot, b['o'] if gap else target, i, 'take profit', slipped=gap); lots.remove(lot)
+                text = f"Take profit {_lvl(algo.take_profit)} from entry {_px(lot['entry'])} = {_px(target)}"
+                text += f" · candle opened past it at {_px(b['o'])}, filled at the open" if gap else ' · limit filled inside this candle'
+                close(lot, b['o'] if gap else target, i, 'take profit', text, slipped=gap); lots.remove(lot)
             else:
                 lot['best'] = max(lot['best'], b['h']) if s > 0 else min(lot['best'], b['l'])
-        # daily limits
-        if algo.max_loss_day and day_pnl <= -algo.max_loss_day: halted = True
-        if algo.max_profit_day and day_pnl >= algo.max_profit_day: halted = True
-        if algo.max_trades_day and day_trades >= algo.max_trades_day: halted = True
-        if halted and lots and (algo.max_loss_day and day_pnl <= -algo.max_loss_day or algo.max_profit_day and day_pnl >= algo.max_profit_day):
-            for lot in lots: close(lot, b['c'], i, 'daily limit', True)
+        # daily limits: realized P&L today plus the open position marked at this close
+        live = day_pnl + open_pnl(b['c']) if lots else day_pnl
+        if algo.max_loss_day and live <= -algo.max_loss_day and halted != 'loss':
+            halted = 'loss'
+            for lot in lots: close(lot, b['c'], i, 'max loss per day',
+                                   f'Max loss per day ₹{algo.max_loss_day:,.0f} reached (day P&L ₹{live:,.0f} at the {when:%H:%M} close); closed at {_px(b["c"])}, no more trades today')
             lots = []
+        elif algo.max_profit_day and live >= algo.max_profit_day and halted != 'profit':
+            halted = 'profit'
+            for lot in lots: close(lot, b['c'], i, 'max profit per day',
+                                   f'Max profit per day ₹{algo.max_profit_day:,.0f} reached (day P&L ₹{live:,.0f} at the {when:%H:%M} close); closed at {_px(b["c"])}, no more trades today')
+            lots = []
+        if algo.max_trades_day and day_trades >= algo.max_trades_day and not halted: halted = 'trades'
         # 4. signals at the close -> next open
         if i < n - 1:
             nxt = _ist(bars[i + 1]['t']); nmin = nxt.hour * 60 + nxt.minute
             same_day = nxt.date() == when.date()
             side_now = lots[0]['side'] if lots else None
-            if side_now == 'long' and lx[i]: pending = ('exit', 'long')
-            if side_now == 'short' and sx[i]: pending = ('exit', 'short')
+            for sd, rule, opp in (('long', info['rule_lx'], info['opp_lx']), ('short', info['rule_sx'], info['opp_sx'])):
+                if side_now == sd and (rule[i] or opp[i]):
+                    other = 'short' if sd == 'long' else 'long'
+                    pending = ('exit', sd, ('exit rule', f"{sd.title()} exit rule: {why[sd + '_exit']}") if rule[i] else
+                               ('opposite signal', f'Opposite {other} signal: {why[other]}'))
             want = 'long' if le[i] and allow_long else 'short' if se[i] and allow_short else None
             in_window = daily or not algo.time_filter or t_from <= nmin <= t_to
-            can_open = (want and not halted and in_window and (daily or not intraday or (same_day and nmin < sq))
+            can_open = (want and not halted and in_window and (start_ms is None or bars[i + 1]['t'] >= start_ms)
+                        and (daily or not intraday or (same_day and nmin < sq))
                         and (algo.reentry_block is None or i + 1 - last_exit_bar > algo.reentry_block)
                         and not (algo.max_trades_day and day_trades >= algo.max_trades_day))
             if can_open:
                 if side_now is None or (pending and pending[0] == 'exit' and pending[1] == side_now and side_now != want):
-                    pending = ('reverse', want) if side_now and side_now != want else ('entry', want)
+                    pending = ('reverse', want, None) if side_now and side_now != want else ('entry', want, None)
                 elif side_now == want and len(lots) <= algo.pyramid:
-                    pending = pending or ('entry', want)
-        open_pnl = sum((1 if x['side'] == 'long' else -1) * x['qty'] * (b['c'] - x['entry']) - x['charges'] for x in lots)
-        curve.append([b['t'], round(algo.capital + realized + open_pnl, 2)])
+                    pending = pending or ('entry', want, None)
+        curve.append([b['t'], round(algo.capital + realized + open_pnl(b['c']), 2)])
     for lot in lots:
-        close(lot, bars[-1]['c'], n - 1, 'end of test', False)
+        close(lot, bars[-1]['c'], n - 1, 'end of test', f"Still open when the test period ended; valued at the last close {_px(bars[-1]['c'])}", False)
     if curve: curve[-1][1] = round(algo.capital + realized, 2)
     markers = [dict(t=x['entry_time'], side=x['side'], kind='entry', price=x['entry']) for x in trades] + \
               [dict(t=x['exit_time'], side=x['side'], kind='exit', price=x['exit'], reason=x['reason']) for x in trades]
@@ -867,7 +956,7 @@ def backtest(req: BacktestRun):
             return dict(symbol=sym, error=f'only {len(bars)} candles available')
         first = next((i for i, b in enumerate(bars) if b['t'] >= start_ms), None)
         if first is None: return dict(symbol=sym, error='no candles in the chosen period')
-        trades, curve, overlays, panes, markers = run_symbol(algo, bars, tf)
+        trades, curve, overlays, panes, markers = run_symbol(algo, bars, tf, start_ms)
         trades = [t for t in trades if t['entry_time'] >= start_ms]
         curve = curve[first:]
         base = curve[0][1] if curve else algo.capital
@@ -904,7 +993,9 @@ def backtest(req: BacktestRun):
                   period=[req.start.isoformat(), req.end.isoformat()], timeframe=tf, overall=overall, notes=notes,
                   symbols=[dict(symbol=r['symbol'], **({'error': r['error']} if 'error' in r else r['metrics'])) for r in results],
                   trades=all_trades[-2000:], curve=curve,
-                  source='Yahoo Finance (free). Charges: Zerodha-style brokerage, STT, exchange, SEBI, GST, stamp duty.')
+                  charges_breakdown={k: round(sum(t['charges_parts'][k] for t in all_trades), 2) for k in PARTS},
+                  charges_used=describe_charges(algo.charges),
+                  source='Data: Yahoo Finance (free). Charges: ' + describe_charges(algo.charges) + '.')
     if req.save:
         with _lock:
             d = _load(); d['backtests'].insert(0, report); d['backtests'] = d['backtests'][:50]; _save(d)
@@ -953,6 +1044,26 @@ CHART_EXTRAS = {
 @router.on_event('startup')
 def _start_recorder():
     nse_recorder.start()
+
+
+class ChargesPreview(BaseModel):
+    charges: ChargesConfig = ChargesConfig()
+    value: float = Field(100000, gt=0, le=1e9)
+    price: float = Field(500, gt=0, le=1e6)
+
+
+@router.post('/charges/preview')
+def charges_preview(req: ChargesPreview):
+    """Buy + sell at the same price for an intraday and a delivery round trip, by component."""
+    from app.nse_charges import PART_NAMES
+    qty = max(1, int(req.value // req.price))
+    out = dict(value=round(qty * req.price, 2), price=req.price, qty=qty, parts=list(PARTS), names=PART_NAMES,
+               description=describe_charges(req.charges))
+    for product, label in (('intraday', 'Intraday (MIS)'), ('delivery', 'Delivery (CNC)')):
+        b, s_ = charge_parts('buy', qty, req.price, product, req.charges), charge_parts('sell', qty, req.price, product, req.charges)
+        parts = {k: float(b[k] + s_[k]) for k in PARTS}; total = float(b['total'] + s_['total'])
+        out[product] = dict(label=label, parts=parts, total=total, pct=total / (qty * req.price) * 100)
+    return out
 
 
 @router.get('/recorder')

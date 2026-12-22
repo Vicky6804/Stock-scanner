@@ -1,3 +1,4 @@
+import { attachZoom } from "./chart-zoom.js";
 const byId = id => document.getElementById(id);
 const colors = {
   grid: "#303640",
@@ -222,6 +223,7 @@ async function loadChart(refresh = false) {
     const pinnedTimes = previous ? selection.map(index => previous.points[index].time) : [];
     const cursorTime = previous && pointIndex !== previous.points.length - 1
       ? previous.points[pointIndex].time : null;
+    if (!previous) zoom.reset();   // a new symbol or range starts fully zoomed out; refreshes keep the zoom
     activeChart = body;
     loadedQuery = query;
     const moved = body.points.findIndex(point => point.time === cursorTime);
@@ -373,9 +375,10 @@ function drawAxes(width, height, left, right, top, bottom, low, high, y) {
     context.fillText(axisValue(price), right + 6, at);
   }
   const bars = points();
-  const labelCount = Math.min(bars.length, width < 400 ? 2 : width < 570 ? 3 : 6);
+  const [from, to] = zoom.view();
+  const labelCount = Math.min(to - from, width < 400 ? 2 : width < 570 ? 3 : 6);
   for (let tick = 0; tick < labelCount; tick++) {
-    const index = labelCount === 1 ? 0 : Math.round(tick * (bars.length - 1) / (labelCount - 1));
+    const index = from + (labelCount === 1 ? 0 : Math.round(tick * (to - 1 - from) / (labelCount - 1)));
     const label = formatAxisDate.format(new Date(bars[index].time));
     const labelWidth = context.measureText(label).width;
     const x = Math.max(left, Math.min(right - labelWidth, geometry.x(index) - labelWidth / 2));
@@ -557,7 +560,9 @@ function drawChart() {
   }
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, width, height);
-  const bars = points();
+  const all = points();
+  const [from, to] = zoom.view();
+  const bars = all.slice(from, to);
   const levels = chartLevels();
   const candles = byId("chart-style").value === "candles";
   const volume = Math.max(0, ...bars.map(point => point.volume ?? 0));
@@ -572,8 +577,8 @@ function drawChart() {
   const top = 12;
   const volumeBottom = height - 26;
   const priceBottom = volume ? volumeBottom - height * .16 : volumeBottom;
-  const x = index => bars.length > 1
-    ? left + (right - left) * index / (bars.length - 1)
+  const x = index => bars.length > 1     // index into all points; only [from, to) is on screen
+    ? left + (right - left) * (index - from) / (bars.length - 1)
     : (left + right) / 2;
   const y = price => priceBottom - (price - low) * (priceBottom - top) / (high - low);
   geometry = { x, left, right };
@@ -583,18 +588,22 @@ function drawChart() {
     bars.forEach((point, index) => {
       const barHeight = (point.volume ?? 0) / volume * (volumeBottom - priceBottom - 4);
       context.fillStyle = point.close >= point.open ? "rgba(81, 210, 174, .32)" : "rgba(255, 130, 149, .32)";
-      context.fillRect(x(index) - volumeWidth / 2, volumeBottom - barHeight, volumeWidth, barHeight);
+      context.fillRect(x(index + from) - volumeWidth / 2, volumeBottom - barHeight, volumeWidth, barHeight);
     });
   }
-  drawSeries(bars, x, y, priceBottom, activeChart.change < 0 ? colors.falling : colors.rising, candles);
+  drawSeries(bars, index => x(index + from), y, priceBottom, activeChart.change < 0 ? colors.falling : colors.rising, candles);
   drawLevels(levels, y, left, right);
+  context.save();
+  context.beginPath(); context.rect(left - 6, 0, right - left + 12, height); context.clip();  // markers outside the zoom stay hidden
   drawMarkers(x, y, top, volumeBottom, left, right);
+  context.restore();
 }
 
 function pointAt(event) {
   if (!geometry) return pointIndex;
   const pos = event.clientX - canvas.getBoundingClientRect().left;
-  return Math.round((pos - geometry.left) * (points().length - 1) / (geometry.right - geometry.left));
+  const [from, to] = zoom.view();
+  return from + Math.round((pos - geometry.left) * (to - from - 1) / (geometry.right - geometry.left));
 }
 
 for (const button of rangeButtons) {
@@ -620,6 +629,13 @@ for (const input of [startInput, endInput]) {
 intervalInput.addEventListener("change", () => loadChart());
 byId("chart-style").addEventListener("change", drawChart);
 byId("chart-levels-toggle").addEventListener("change", drawChart);
+const zoom = attachZoom(canvas, {
+  total: () => points().length,
+  plotBounds: () => geometry ?? { left: 8, right: canvas.getBoundingClientRect().width - 65 },
+  redraw: drawChart,
+  host: plot,
+  onDoubleClick: resetComparison,   // the double-click's two clicks would otherwise pin points
+});
 new ResizeObserver(drawChart).observe(plot);
 canvas.addEventListener("pointermove", event => {
   if (event.pointerType !== "touch") choosePoint(pointAt(event));

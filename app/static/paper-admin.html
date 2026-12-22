@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Trading Admin · Momentum Desk</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/nse.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('nse.theme') || 'dark';</script>
+</head>
+<body class="admin">
+<header class="top">
+  <div class="brand"><img class="logo" src="/static/favicon.svg" alt=""> Momentum Desk <small>Paper trading admin</small></div>
+  <div class="top-note">Every rule the paper-trading account follows. Changes apply to new orders immediately.</div>
+  <div class="top-right">
+    <a href="/nse#paper" class="link">← Back to paper trading</a>
+    <button id="theme" class="icon-btn" title="Light / dark">◐</button>
+  </div>
+</header>
+<main class="admin-main">
+  <div id="a-status" class="kpis"></div>
+
+  <form id="settings" autocomplete="off" novalidate>
+    <section class="card">
+      <div class="bar"><b>Trading</b><span class="grow"></span><label class="switch"><input type="checkbox" id="s-trading"> <span>Paper trading on</span></label></div>
+      <p class="hint">Turn off to reject every new order (a kill switch). Open orders and positions are kept; auto square-off still runs.</p>
+    </section>
+
+    <section class="card">
+      <b>Leverage and products</b>
+      <div class="grid3">
+        <label>Intraday (MIS) leverage
+          <select id="s-lev"><option value="1">1x (no leverage)</option><option value="2">2x</option><option value="3">3x</option><option value="4">4x</option><option value="5">5x (Zerodha / Dhan MIS)</option><option value="custom">Custom…</option></select>
+          <input id="s-lev-custom" type="number" min="1" max="20" step="any" hidden placeholder="e.g. 6.5">
+        </label>
+        <label>Intraday square-off time (IST)<input id="s-sq" type="time" min="09:15" max="15:29" step="60"></label>
+        <label class="chk"><input type="checkbox" id="s-short"> Allow intraday short selling</label>
+      </div>
+      <p class="hint" id="s-lev-hint"></p>
+      <p class="hint">At the square-off time every intraday position is closed at market and no new intraday positions are accepted. Delivery (CNC) is always fully paid (1x) and long only. Positions already open keep the margin they were opened with.</p>
+    </section>
+
+    <section class="card">
+      <b>Order fills</b>
+      <div class="grid3">
+        <label>Market orders fill at
+          <select id="s-fill"><option value="bid_ask">Best ask (buy) / best bid (sell) — realistic</option><option value="ltp">Last traded price</option></select></label>
+        <label class="chk"><input type="checkbox" id="s-slip-on"> Add slippage to market fills</label>
+        <label>Slippage<span class="row"><input id="s-slip" type="number" min="0" step="any"><select id="s-slip-unit" style="width:auto"><option value="percent">%</option><option value="points">₹ points</option></select></span></label>
+      </div>
+      <p class="hint">Limit orders always fill at the market price once it reaches the limit (or better). Fills are rounded to the NSE tick for the share price.</p>
+    </section>
+
+    <section class="card">
+      <b>Charges</b>
+      <p class="hint">Deducted on every paper fill. The same setting is available per algo for backtests.</p>
+      <div id="s-charges" class="charges"></div>
+    </section>
+
+    <section class="card">
+      <b>Risk limits</b>
+      <div class="grid3">
+        <label><span><input type="checkbox" data-opt="s-maxloss"> Max loss per day (₹)</span><input id="s-maxloss" type="number" min="1" step="any"></label>
+        <label><span><input type="checkbox" data-opt="s-maxtrades"> Max trades per day</span><input id="s-maxtrades" type="number" min="1" step="1"></label>
+        <label><span><input type="checkbox" data-opt="s-maxvalue"> Max order value (₹)</span><input id="s-maxvalue" type="number" min="1" step="any"></label>
+        <label class="chk span3"><input type="checkbox" id="s-exitloss"> When the max loss is hit, also square off open intraday positions</label>
+      </div>
+      <p class="hint">Day P&amp;L = today's closed trades after charges + open intraday P&amp;L. Once a daily limit is reached, only exits are accepted until the next day. A trade is an order that opens or adds to a position.</p>
+    </section>
+
+    <div class="form-actions sticky"><span id="s-msg" class="msg"></span>
+      <button type="button" id="s-defaults" class="btn ghost">Restore defaults</button>
+      <button type="submit" class="btn primary">Save settings</button></div>
+  </form>
+
+  <section class="card danger-zone">
+    <b>Account</b>
+    <div class="grid3"><label>Starting capital (₹)<input id="r-capital" type="number" min="1000" step="1000" value="100000"></label>
+      <label>&nbsp;<button id="r-reset" type="button" class="btn danger">Reset account</button></label></div>
+    <p class="hint">Deletes every paper order, trade and position and starts again with this capital. The settings above are kept.</p>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="/static/paper-admin.js"></script>
+</body>
+</html>

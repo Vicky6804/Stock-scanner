@@ -1,9 +1,10 @@
 """NSE paper trading: a simulated cash account with an order management system (OMS).
 
 No real orders are ever sent. Market orders fill at the live NSE best ask (buy) or best bid (sell);
-limit orders block cash, wait in the order book and fill when the live price reaches the limit.
-Every fill pays the NSE charges from app.quant.india_costs. Money is stored in integer paise.
-Long only: a sell can only reduce a position you hold.
+limit orders block margin, wait in the order book and fill when the live price reaches the limit.
+Intraday (MIS) positions block value / leverage as margin and may be short; delivery (CNC) is fully paid and long only.
+Every fill pays the configured charges (app.nse_charges). Money is stored in integer paise.
+Every rule (leverage, shorts, square-off time, charges, fills, risk limits) is a PaperSettings field set on the admin page.
 """
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.quant.india_costs import order_charges
+from app.nse_charges import ChargesConfig, charges as charge_parts, describe as describe_charges
+from app.nse_ticks import on_tick, round_tick, tick_size
 
 IST = ZoneInfo('Asia/Kolkata')
 DATA = Path(__file__).resolve().parent.parent / 'data'
@@ -35,7 +37,6 @@ SYMBOLS_CACHE = DATA / 'nse_symbols.json'
 SYMBOLS_URL = 'https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv'
 DEFAULT_CAPITAL = 100_000.0
 QUOTE_FRESH_SECONDS = 180
-SQUARE_OFF = (15, 20)
 SYMBOL = re.compile(r'^[A-Z0-9&-]{1,20}$')
 
 router = APIRouter(prefix='/api/nse/paper')
@@ -52,9 +53,53 @@ def rupees(value: int) -> float:
     return round(value / 100, 2)
 
 
-def charges_paise(side: str, qty: int, price_paise: int, product: str) -> int:
-    parts = order_charges(side, qty, Decimal(price_paise) / 100, 'intraday' if product == 'MIS' else 'delivery')
+def charges_paise(side: str, qty: int, price_paise: int, product: str, cfg: Optional[ChargesConfig] = None) -> int:
+    parts = charge_parts(side, qty, Decimal(price_paise) / 100, 'intraday' if product == 'MIS' else 'delivery', cfg or ChargesConfig())
     return paise(parts['total'])
+
+
+# ---------------------------------------------------------------- settings (the admin page)
+class FillSlippage(BaseModel):
+    enabled: bool = False
+    unit: Literal['points', 'percent'] = 'percent'
+    value: float = Field(0.02, ge=0, le=100)
+
+
+class PaperSettings(BaseModel):
+    trading_enabled: bool = True                     # off = every new order is rejected (kill switch)
+    mis_leverage: float = Field(5, ge=1, le=20)      # intraday exposure per ₹ of margin; delivery is always 1x
+    allow_short: bool = True                         # intraday (MIS) short selling
+    square_off: str = Field('15:20', pattern=r'^(09|1[0-5]):[0-5]\d$')   # MIS auto square-off and new-MIS cut-off
+    fill_at: Literal['bid_ask', 'ltp'] = 'bid_ask'   # market orders: best ask/bid, or the last traded price
+    slippage: FillSlippage = FillSlippage()          # extra cost on market fills
+    charges: ChargesConfig = ChargesConfig()
+    max_loss_day: Optional[float] = Field(None, gt=0)       # ₹; realized net + open P&L today
+    exit_on_max_loss: bool = True                    # square off intraday positions when the max loss is hit
+    max_trades_day: Optional[int] = Field(None, ge=1, le=1000)   # entries (orders that open or add to a position)
+    max_order_value: Optional[float] = Field(None, gt=0)    # ₹ per order
+
+
+def get_settings(db) -> PaperSettings:
+    row = db.execute('SELECT value FROM settings WHERE id = 1').fetchone()
+    if not row:
+        return PaperSettings()
+    try:
+        return PaperSettings(**json.loads(row['value']))
+    except Exception:
+        logger.warning('Invalid paper settings; using defaults', exc_info=True)
+        return PaperSettings()
+
+
+def save_settings(cfg: PaperSettings, db_path: Optional[Path] = None) -> PaperSettings:
+    with _lock, closing(connect(db_path)) as db:
+        db.execute('INSERT OR REPLACE INTO settings (id, value) VALUES (1, ?)', (cfg.model_dump_json(),))
+        db.commit()
+    return cfg
+
+
+def _hm(text):
+    h, m = text.split(':')
+    return int(h), int(m)
 
 
 # ---------------------------------------------------------------- storage
@@ -70,7 +115,11 @@ CREATE TABLE IF NOT EXISTS trades (id INTEGER PRIMARY KEY AUTOINCREMENT, order_i
     charges INTEGER NOT NULL, realized INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS positions (symbol TEXT NOT NULL, product TEXT NOT NULL, qty INTEGER NOT NULL,
     cost INTEGER NOT NULL, opened TEXT NOT NULL, PRIMARY KEY (symbol, product));
+CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);
 """
+# positions.qty and .cost are signed (negative = short); margin is the cash blocked for an intraday position.
+MIGRATIONS = (('positions', 'margin', 'INTEGER NOT NULL DEFAULT 0'), ('trades', 'opening', 'INTEGER NOT NULL DEFAULT 0'),
+              ('orders', 'system', 'INTEGER NOT NULL DEFAULT 0'))
 
 
 def connect(path: Optional[Path] = None):
@@ -79,10 +128,13 @@ def connect(path: Optional[Path] = None):
     db = sqlite3.connect(path, timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    for table, column, kind in MIGRATIONS:
+        if column not in {r['name'] for r in db.execute(f'PRAGMA table_info({table})')}:
+            db.execute(f'ALTER TABLE {table} ADD COLUMN {column} {kind}')
     if db.execute('SELECT 1 FROM account').fetchone() is None:
         start = paise(DEFAULT_CAPITAL)
         db.execute('INSERT INTO account VALUES (1, ?, ?, ?)', (start, start, now_ist().isoformat()))
-        db.commit()
+    db.commit()
     return db
 
 
@@ -197,56 +249,127 @@ def market_open(now: datetime) -> bool:
     return now.weekday() < 5 and (9, 15) <= (now.hour, now.minute) < (15, 30)
 
 
-def fill_price(side: str, quote) -> float:
-    """Marketable price: buy at the best ask, sell at the best bid, else the last price."""
-    return (quote['ask'] if side == 'BUY' else quote['bid']) or quote['ltp']
+def fill_price(side: str, quote, cfg: Optional[PaperSettings] = None) -> float:
+    """Marketable price: buy at the best ask, sell at the best bid (or the last price), plus any configured slippage."""
+    cfg = cfg or PaperSettings()
+    base = ((quote['ask'] if side == 'BUY' else quote['bid']) if cfg.fill_at == 'bid_ask' else None) or quote['ltp']
+    if cfg.slippage.enabled and cfg.slippage.value:
+        d = cfg.slippage.value if cfg.slippage.unit == 'points' else base * cfg.slippage.value / 100
+        base = base + d if side == 'BUY' else max(0.01, base - d)
+    return round_tick(base)
 
 
 # ---------------------------------------------------------------- engine
+def _blocked(db) -> int:
+    return db.execute("SELECT COALESCE(SUM(blocked), 0) FROM orders WHERE status = 'OPEN'").fetchone()[0]
+
+
+def _margin_used(db) -> int:
+    return db.execute('SELECT COALESCE(SUM(margin), 0) FROM positions').fetchone()[0]
+
+
 def _available(db) -> int:
-    cash = db.execute('SELECT cash FROM account').fetchone()['cash']
-    blocked = db.execute("SELECT COALESCE(SUM(blocked), 0) FROM orders WHERE status = 'OPEN'").fetchone()[0]
-    return cash - blocked
+    """Cash not tied up: cash - margin held by intraday positions - margin/cash blocked by open orders."""
+    return db.execute('SELECT cash FROM account').fetchone()['cash'] - _margin_used(db) - _blocked(db)
+
+
+def _position(db, symbol, product):
+    return db.execute('SELECT * FROM positions WHERE symbol = ? AND product = ?', (symbol, product)).fetchone()
+
+
+def _pending(db, symbol, product, side) -> int:
+    return db.execute("SELECT COALESCE(SUM(qty), 0) FROM orders WHERE status = 'OPEN' AND side = ? AND symbol = ? AND product = ?",
+                      (side, symbol, product)).fetchone()[0]
 
 
 def _held(db, symbol, product) -> int:
-    row = db.execute('SELECT qty FROM positions WHERE symbol = ? AND product = ?', (symbol, product)).fetchone()
-    pending = db.execute("SELECT COALESCE(SUM(qty), 0) FROM orders WHERE status = 'OPEN' AND side = 'SELL' "
-                         "AND symbol = ? AND product = ?", (symbol, product)).fetchone()[0]
-    return (row['qty'] if row else 0) - pending
+    """Delivery shares you can still sell (held minus open sell orders)."""
+    row = _position(db, symbol, product)
+    return (row['qty'] if row and row['qty'] > 0 else 0) - _pending(db, symbol, product, 'SELL')
 
 
-def execute(db, order_id: int, price: int, when: datetime, note: str = ''):
-    """Fill an order completely at `price` (paise): move cash, update the position, record the trade."""
+def _split(db, symbol, product, side, qty):
+    """(closing, opening): how much of an order reduces the current position and how much opens new exposure,
+    counting open orders on the same side as if they had filled."""
+    row = _position(db, symbol, product)
+    pos = (row['qty'] if row else 0) + _pending(db, symbol, product, 'BUY') - _pending(db, symbol, product, 'SELL')
+    signed = qty if side == 'BUY' else -qty
+    closing = min(qty, abs(pos)) if pos and (pos > 0) != (signed > 0) else 0
+    return closing, qty - closing
+
+
+def _margin(value: int, cfg: PaperSettings) -> int:
+    """Intraday margin in paise for an exposure of `value` paise: value / leverage, rounded up."""
+    return -(-value * 100 // round(cfg.mis_leverage * 100))
+
+
+def _need(product, side, qty_open, qty_total, price, cfg: PaperSettings) -> int:
+    """Paise required to place an order: margin (MIS) or full value (CNC buy) for the opening part, plus charges."""
+    fee = charges_paise(side.lower(), qty_total, price, product, cfg.charges)
+    if product == 'MIS':
+        return _margin(qty_open * price, cfg) + fee
+    return (qty_open * price if side == 'BUY' else 0) + fee
+
+
+def execute(db, order_id: int, price: int, when: datetime, note: str = '', cfg: Optional[PaperSettings] = None):
+    """Fill an order completely at `price` (paise): move cash and margin, update the position, record the trade."""
+    cfg = cfg or get_settings(db)
     order = db.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
     qty, side, product, symbol = order['qty'], order['side'], order['product'], order['symbol']
-    fee = charges_paise(side.lower(), qty, price, product)
-    value = qty * price
-    position = db.execute('SELECT * FROM positions WHERE symbol = ? AND product = ?', (symbol, product)).fetchone()
+    fee = charges_paise(side.lower(), qty, price, product, cfg.charges)
+    d = qty if side == 'BUY' else -qty
+    row = _position(db, symbol, product)
+    q, cost, margin = (row['qty'], row['cost'], row['margin']) if row else (0, 0, 0)
     realized = 0
-    if side == 'BUY':
-        db.execute('UPDATE account SET cash = cash - ?', (value + fee,))
-        if position:
-            db.execute('UPDATE positions SET qty = qty + ?, cost = cost + ? WHERE symbol = ? AND product = ?',
-                       (qty, value, symbol, product))
+    closing = min(qty, abs(q)) if q and (q > 0) != (d > 0) else 0
+    opening = qty - closing
+    if product == 'CNC' and (d < 0 and closing < qty):
+        raise ValueError('Delivery sell exceeds the shares held')
+    if closing:
+        avg_cost = cost * closing // abs(q) if q > 0 else -((-cost) * closing // abs(q))   # signed cost of the closed part
+        realized = (price * closing - avg_cost) if q > 0 else (-avg_cost - price * closing)
+        released = margin * closing // abs(q)
+        cash_back = (price * closing if product == 'CNC' else realized)   # CNC: sale value; MIS: P&L only
+        q, cost, margin = q + (closing if d > 0 else -closing), cost - avg_cost, margin - released
+        db.execute('UPDATE account SET cash = cash + ?', (cash_back,))
+    if opening:
+        signed = opening if d > 0 else -opening
+        if product == 'MIS':
+            margin += _margin(opening * price, cfg)
         else:
-            db.execute('INSERT INTO positions VALUES (?, ?, ?, ?, ?)', (symbol, product, qty, value, when.isoformat()))
-    else:
-        if not position or position['qty'] < qty:
-            raise ValueError('Sell quantity exceeds the position')
-        cost_out = round(position['cost'] * qty / position['qty'])
-        realized = value - cost_out
-        db.execute('UPDATE account SET cash = cash + ?', (value - fee,))
-        if position['qty'] == qty:
-            db.execute('DELETE FROM positions WHERE symbol = ? AND product = ?', (symbol, product))
-        else:
-            db.execute('UPDATE positions SET qty = qty - ?, cost = cost - ? WHERE symbol = ? AND product = ?',
-                       (qty, cost_out, symbol, product))
+            db.execute('UPDATE account SET cash = cash - ?', (opening * price,))
+        q, cost = q + signed, cost + signed * price
+    db.execute('UPDATE account SET cash = cash - ?', (fee,))
+    if q == 0:
+        db.execute('DELETE FROM positions WHERE symbol = ? AND product = ?', (symbol, product))
+    elif row and (row['qty'] > 0) == (q > 0):
+        db.execute('UPDATE positions SET qty = ?, cost = ?, margin = ? WHERE symbol = ? AND product = ?',
+                   (q, cost, margin, symbol, product))
+    else:   # new position, or the order flipped it from long to short (or back)
+        db.execute('INSERT OR REPLACE INTO positions (symbol, product, qty, cost, opened, margin) VALUES (?, ?, ?, ?, ?, ?)',
+                   (symbol, product, q, cost, when.isoformat(), margin))
     db.execute("UPDATE orders SET status = 'COMPLETE', fill_price = ?, charges = ?, blocked = 0, updated = ?, "
                "note = CASE WHEN ? = '' THEN note ELSE ? END WHERE id = ?",
                (price, fee, when.isoformat(), note, note, order_id))
-    db.execute('INSERT INTO trades (order_id, time, symbol, side, qty, price, product, charges, realized) '
-               'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (order_id, when.isoformat(), symbol, side, qty, price, product, fee, realized))
+    db.execute('INSERT INTO trades (order_id, time, symbol, side, qty, price, product, charges, realized, opening) '
+               'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+               (order_id, when.isoformat(), symbol, side, qty, price, product, fee, realized, 1 if opening else 0))
+
+
+def day_stats(db, now: datetime, quotes=None) -> dict:
+    """Today's realized P&L net of charges, open P&L (from the quotes given or cached) and entries made."""
+    today = now.date().isoformat()
+    realized, fees, entries = db.execute(
+        "SELECT COALESCE(SUM(t.realized), 0), COALESCE(SUM(t.charges), 0), COALESCE(SUM(CASE WHEN t.opening = 1 AND o.system = 0 THEN 1 ELSE 0 END), 0) "
+        "FROM trades t JOIN orders o ON o.id = t.order_id WHERE substr(t.time, 1, 10) = ?", (today,)).fetchone()
+    unrealized = 0
+    for p in db.execute('SELECT * FROM positions'):
+        if p['product'] != 'MIS' and p['opened'][:10] != today:   # delivery bought earlier is not today's trading
+            continue
+        quote = (quotes or {}).get(p['symbol']) or (_quote_cache.get(p['symbol']) or (0, None))[1]
+        if quote:
+            unrealized += p['qty'] * paise(quote['ltp']) - p['cost']
+    return dict(realized=realized, charges=fees, unrealized=unrealized, pnl=realized - fees + unrealized, entries=entries)
 
 
 class OrderRequest(BaseModel):
@@ -262,40 +385,57 @@ def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, d
     now = now or now_ist()
     symbol = req.symbol.upper().removesuffix('.NS')
     quote = quote or get_quote(symbol)
+    with closing(connect(db_path)) as db:
+        cfg = get_settings(db)
+    if not cfg.trading_enabled:
+        raise HTTPException(409, 'Paper trading is switched off on the admin page.')
     if req.order_type == 'LIMIT':
         if req.limit_price is None:
             raise HTTPException(422, 'Enter a limit price')
         limit = paise(req.limit_price)
-        if limit % 5:
-            raise HTTPException(422, 'Limit price must be a multiple of ₹0.05 (NSE tick size)')
+        if not on_tick(req.limit_price):
+            raise HTTPException(422, f'Limit price must be a multiple of ₹{tick_size(req.limit_price)} '
+                                     f'(the NSE tick for a ₹{req.limit_price:,.2f} share)')
     else:
         if not quote['fresh']:
             raise HTTPException(409, 'Market is closed or the live quote is stale. Place a LIMIT order instead; '
                                      'it waits in the order book and fills when the price reaches it.')
         limit = None
-    if req.product == 'MIS' and req.side == 'BUY' and (now.hour, now.minute) >= SQUARE_OFF and market_open(now):
-        raise HTTPException(409, 'Intraday (MIS) buying stops at 15:20. Use Delivery (CNC).')
+    reference = limit if limit is not None else paise(fill_price(req.side, quote, cfg))
+    if cfg.max_order_value and req.qty * reference > paise(cfg.max_order_value):
+        raise HTTPException(409, f'Order value ₹{rupees(req.qty * reference):,.2f} is above the ₹{cfg.max_order_value:,.0f} '
+                                 'max order value set on the admin page.')
     with _lock, closing(connect(db_path)) as db:
+        closing_qty, opening_qty = _split(db, symbol, req.product, req.side, req.qty)
+        if opening_qty:
+            cutoff = _hm(cfg.square_off)
+            if req.product == 'MIS' and (now.hour, now.minute) >= cutoff and market_open(now):
+                raise HTTPException(409, f'New intraday (MIS) positions stop at {cfg.square_off}, the square-off time. Use Delivery (CNC).')
+            if req.side == 'SELL' and req.product == 'CNC':
+                raise HTTPException(409, f'You can sell at most {max(_held(db, symbol, "CNC"), 0)} {symbol} (CNC). '
+                                         'Delivery cannot be sold short; use Intraday (MIS).')
+            if req.side == 'SELL' and not cfg.allow_short:
+                raise HTTPException(409, f'You can sell at most {closing_qty} {symbol} ({req.product}). '
+                                         'Short selling is switched off on the admin page.')
+            stats = day_stats(db, now, {symbol: quote})
+            if cfg.max_loss_day and stats['pnl'] <= -paise(cfg.max_loss_day):
+                raise HTTPException(409, f"Max loss per day reached (today ₹{rupees(stats['pnl']):,.2f}); only exits are allowed until tomorrow.")
+            if cfg.max_trades_day and stats['entries'] >= cfg.max_trades_day:
+                raise HTTPException(409, f'Max {cfg.max_trades_day} trades per day reached; only exits are allowed until tomorrow.')
+        need = _need(req.product, req.side, opening_qty, req.qty, reference, cfg)
+        available = _available(db)
+        if need > available:
+            raise HTTPException(409, f'Insufficient balance: need ₹{rupees(need):,.2f}'
+                                     f"{f' ({cfg.mis_leverage:g}x intraday margin)' if req.product == 'MIS' and opening_qty else ''}"
+                                     f', available ₹{rupees(available):,.2f}')
         placed = now.isoformat()
-        if req.side == 'SELL':
-            held = _held(db, symbol, req.product)
-            if req.qty > held:
-                raise HTTPException(409, f'You can sell at most {max(held, 0)} {symbol} ({req.product}). '
-                                         'Short selling is not supported in paper trading.')
-            blocked = 0
-        else:
-            reference = limit if limit is not None else paise(fill_price('BUY', quote))
-            need = req.qty * reference + charges_paise('buy', req.qty, reference, req.product)
-            available = _available(db)
-            if need > available:
-                raise HTTPException(409, f'Insufficient balance: need ₹{rupees(need):,.2f}, available ₹{rupees(available):,.2f}')
-            blocked = need if limit is not None else 0
+        blocked = need if limit is not None else 0
         cursor = db.execute('INSERT INTO orders (placed, symbol, side, qty, order_type, product, limit_price, blocked, status, updated) '
                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)",
                             (placed, symbol, req.side, req.qty, req.order_type, req.product, limit, blocked, placed))
         order_id = cursor.lastrowid
         if limit is None:
-            execute(db, order_id, paise(fill_price(req.side, quote)), now)
+            execute(db, order_id, reference, now, cfg=cfg)
         db.commit()
     if limit is not None:
         match_open_orders(now=now, quotes={symbol: quote}, db_path=db_path)
@@ -304,30 +444,36 @@ def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, d
 
 
 def estimate(req: OrderRequest, quote=None, db_path: Optional[Path] = None):
-    """What the order would cost or return right now, and the balance afterwards."""
+    """What the order would cost or return right now, the margin it needs and the balance afterwards."""
     symbol = req.symbol.upper().removesuffix('.NS')
     quote = quote or get_quote(symbol)
-    if req.order_type == 'LIMIT' and req.limit_price:
-        price = paise(req.limit_price)
-    else:
-        price = paise(fill_price(req.side, quote))
-    fee = charges_paise(req.side.lower(), req.qty, price, req.product)
-    value = req.qty * price
     with closing(connect(db_path)) as db:
+        cfg = get_settings(db)
+        price = paise(req.limit_price) if req.order_type == 'LIMIT' and req.limit_price else paise(fill_price(req.side, quote, cfg))
+        closing_qty, opening_qty = _split(db, symbol, req.product, req.side, req.qty)
         available = _available(db)
         sellable = max(_held(db, symbol, req.product), 0)
-    after = available - value - fee if req.side == 'BUY' else available + value - fee
+        row = _position(db, symbol, req.product)
+    fee = charges_paise(req.side.lower(), req.qty, price, req.product, cfg.charges)
+    value = req.qty * price
+    need = _need(req.product, req.side, opening_qty, req.qty, price, cfg)
+    lev = cfg.mis_leverage if req.product == 'MIS' else 1
+    per_share = -(-price * 100 // round(lev * 100)) + max(1, fee // max(req.qty, 1))
+    short_blocked = req.side == 'SELL' and opening_qty and (req.product == 'CNC' or not cfg.allow_short)
     return dict(symbol=symbol, price=rupees(price), value=rupees(value), charges=rupees(fee),
+                margin=rupees(need - fee), leverage=lev, need=rupees(need),
                 total=rupees(value + fee if req.side == 'BUY' else value - fee), available=rupees(available),
-                balance_after=rupees(after), sellable=sellable, quote=quote,
-                max_buy_qty=max(0, available // (price + max(1, fee // max(req.qty, 1)))) if price else 0)
+                balance_after=rupees(available - need), sellable=sellable, position=row['qty'] if row else 0,
+                closes=closing_qty, opens=opening_qty, opens_short=bool(req.side == 'SELL' and opening_qty and not short_blocked),
+                short_blocked=bool(short_blocked), quote=quote, charges_text=describe_charges(cfg.charges),
+                max_buy_qty=max(0, available // per_share) if price else 0)
 
 
-def limit_fill(order, quote):
+def limit_fill(order, quote, cfg: Optional[PaperSettings] = None):
     """Fill price in paise if a fresh quote makes the limit order marketable, else None."""
     if not quote.get('fresh'):
         return None
-    market = paise(fill_price(order['side'], quote))
+    market = paise(fill_price(order['side'], quote, cfg))
     limit = order['limit_price']
     if order['side'] == 'BUY' and market <= limit:
         return market
@@ -336,43 +482,82 @@ def limit_fill(order, quote):
     return None
 
 
+def session_close(placed: datetime) -> datetime:
+    """A DAY order is valid until the close (15:30) of the session it was placed for: placed before 15:30 on a
+    weekday -> that day's close; placed after the close or on a weekend (after-market order) -> the next weekday's close."""
+    day = placed.astimezone(IST)
+    if day.weekday() < 5 and (day.hour, day.minute) < (15, 30):
+        return day.replace(hour=15, minute=30, second=0, microsecond=0)
+    day = (day + timedelta(days=1)).replace(hour=15, minute=30, second=0, microsecond=0)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day
+
+
+def _square_off(db, position, quote, now, note, cfg):
+    """Close one intraday position at market (sell a long, buy back a short); cancel its open exit orders first."""
+    side = 'SELL' if position['qty'] > 0 else 'BUY'
+    for o in db.execute("SELECT id FROM orders WHERE status = 'OPEN' AND symbol = ? AND product = ?",
+                        (position['symbol'], position['product'])).fetchall():
+        db.execute("UPDATE orders SET status = 'CANCELLED', blocked = 0, updated = ?, note = 'Cancelled for square-off' WHERE id = ?",
+                   (now.isoformat(), o['id']))
+    cursor = db.execute('INSERT INTO orders (placed, symbol, side, qty, order_type, product, status, updated, note, system) '
+                        "VALUES (?, ?, ?, ?, 'MARKET', ?, 'OPEN', ?, ?, 1)",
+                        (now.isoformat(), position['symbol'], side, abs(position['qty']), position['product'], now.isoformat(), note))
+    execute(db, cursor.lastrowid, paise(fill_price(side, quote, cfg)), now, cfg=cfg)
+
+
 def match_open_orders(now: Optional[datetime] = None, quotes=None, db_path: Optional[Path] = None):
-    """Fill marketable limit orders; square off intraday positions from 15:20. Returns fills made."""
+    """Expire stale orders, fill marketable limit orders, enforce the max daily loss and square off intraday
+    positions from the square-off time. Returns fills made."""
     now = now or now_ist()
     fills = 0
     with _lock, closing(connect(db_path)) as db:
-        orders = [dict(r) for r in db.execute("SELECT * FROM orders WHERE status = 'OPEN' ORDER BY id")]
-        after_cutoff = (now.hour, now.minute) >= SQUARE_OFF
+        cfg = get_settings(db)
+        after_cutoff = (now.hour, now.minute) >= _hm(cfg.square_off)
         today = now.date().isoformat()
-        # Intraday positions close from 15:20, and any carried past their own day close at the next check.
-        mis = [dict(r) for r in db.execute("SELECT * FROM positions WHERE product = 'MIS'")
-               if after_cutoff or r['opened'][:10] < today]
-        symbols = {o['symbol'] for o in orders} | {p['symbol'] for p in mis}
+        # DAY validity: an order not filled by its session's close is cancelled and its blocked cash released.
+        orders = []
+        for o in [dict(r) for r in db.execute("SELECT * FROM orders WHERE status = 'OPEN' ORDER BY id")]:
+            close_at = session_close(datetime.fromisoformat(o['placed']))
+            if now >= close_at:
+                db.execute("UPDATE orders SET status = 'CANCELLED', blocked = 0, updated = ?, note = ? WHERE id = ?",
+                           (now.isoformat(), f"Expired: DAY order not filled by the {close_at:%d %b} 15:30 close", o['id']))
+            elif o['product'] == 'MIS' and after_cutoff and close_at.date() == now.date() and _split(db, o['symbol'], 'MIS', o['side'], o['qty'])[1]:
+                db.execute("UPDATE orders SET status = 'CANCELLED', blocked = 0, updated = ?, note = ? WHERE id = ?",
+                           (now.isoformat(), f'Cancelled: new intraday (MIS) positions stop at {cfg.square_off}', o['id']))
+            else:
+                orders.append(o)
+        open_mis = lambda: [dict(r) for r in db.execute("SELECT * FROM positions WHERE product = 'MIS'")
+                            if after_cutoff or r['opened'][:10] < today]
         quotes = quotes if quotes is not None else {}
-        for symbol in symbols - set(quotes):
+        want = {o['symbol'] for o in orders} | {p['symbol'] for p in open_mis()}
+        if cfg.max_loss_day and cfg.exit_on_max_loss:
+            want |= {r['symbol'] for r in db.execute("SELECT symbol FROM positions WHERE product = 'MIS'")}
+        for symbol in want - set(quotes):
             try:
                 quotes[symbol] = get_quote(symbol)
             except HTTPException:
                 continue
         for order in orders:
             quote = quotes.get(order['symbol'])
-            price = limit_fill(order, quote) if quote else None
+            price = limit_fill(order, quote, cfg) if quote else None
             if price is not None:
-                execute(db, order['id'], price, now)
+                execute(db, order['id'], price, now, cfg=cfg)
                 fills += 1
-        for position in mis:
+        if cfg.max_loss_day and cfg.exit_on_max_loss and market_open(now):
+            stats = day_stats(db, now, quotes)
+            if stats['pnl'] <= -paise(cfg.max_loss_day):
+                for position in [dict(r) for r in db.execute("SELECT * FROM positions WHERE product = 'MIS'")]:
+                    if position['symbol'] in quotes:
+                        _square_off(db, position, quotes[position['symbol']], now,
+                                    f'Max loss per day ₹{cfg.max_loss_day:,.0f} reached', cfg)
+                        fills += 1
+        for position in open_mis():   # read after the fills above, so nothing bought now survives the square-off
             quote = quotes.get(position['symbol'])
-            if not quote:
-                continue
-            for open_sell in db.execute("SELECT id FROM orders WHERE status = 'OPEN' AND side = 'SELL' AND symbol = ? "
-                                        "AND product = 'MIS'", (position['symbol'],)).fetchall():
-                db.execute("UPDATE orders SET status = 'CANCELLED', updated = ?, note = 'Cancelled for square-off' "
-                           'WHERE id = ?', (now.isoformat(), open_sell['id']))
-            cursor = db.execute('INSERT INTO orders (placed, symbol, side, qty, order_type, product, status, updated, note) '
-                                "VALUES (?, ?, 'SELL', ?, 'MARKET', 'MIS', 'OPEN', ?, 'Auto square-off 15:20')",
-                                (now.isoformat(), position['symbol'], position['qty'], now.isoformat()))
-            execute(db, cursor.lastrowid, paise(fill_price('SELL', quote)), now)
-            fills += 1
+            if quote:
+                _square_off(db, position, quote, now, f'Auto square-off {cfg.square_off}', cfg)
+                fills += 1
         db.commit()
     return fills
 
@@ -398,55 +583,67 @@ def cancel_order(order_id: int, db_path: Optional[Path] = None):
 
 
 def snapshot(quotes=None, db_path: Optional[Path] = None):
-    """Funds, positions with live P&L, order book and trade book."""
+    """Funds, positions with live P&L, order book, trade book and the settings in force."""
     with closing(connect(db_path)) as db:
+        cfg = get_settings(db)
         account = dict(db.execute('SELECT * FROM account').fetchone())
         positions = [dict(r) for r in db.execute('SELECT * FROM positions ORDER BY opened')]
         orders = [dict(r) for r in db.execute('SELECT * FROM orders ORDER BY id DESC LIMIT 300')]
         trades = [dict(r) for r in db.execute('SELECT * FROM trades ORDER BY id DESC LIMIT 300')]
         totals = db.execute('SELECT COALESCE(SUM(realized), 0), COALESCE(SUM(charges), 0), COUNT(*) FROM trades').fetchone()
-        blocked = db.execute("SELECT COALESCE(SUM(blocked), 0) FROM orders WHERE status = 'OPEN'").fetchone()[0]
-    quotes = quotes if quotes is not None else {}
-    for p in positions:
-        if p['symbol'] not in quotes:
-            try:
-                quotes[p['symbol']] = get_quote(p['symbol'])
-            except HTTPException:
-                pass
-    invested = market_value = unrealized = 0
+        blocked, margin_used = _blocked(db), _margin_used(db)
+        quotes = quotes if quotes is not None else {}
+        for p in positions:
+            if p['symbol'] not in quotes:
+                try:
+                    quotes[p['symbol']] = get_quote(p['symbol'])
+                except HTTPException:
+                    pass
+        today = day_stats(db, now_ist(), quotes)
+    delivery_value = exposure = unrealized = invested = 0
     rows = []
     for p in positions:
         quote = quotes.get(p['symbol'])
-        ltp = paise(quote['ltp']) if quote else round(p['cost'] / p['qty'])
-        value = p['qty'] * ltp
-        pnl = value - p['cost']
-        invested += p['cost']
-        market_value += value
+        avg = p['cost'] / p['qty']
+        ltp = paise(quote['ltp']) if quote else round(avg)
+        pnl = p['qty'] * ltp - p['cost']
         unrealized += pnl
-        rows.append(dict(symbol=p['symbol'], product=p['product'], qty=p['qty'], avg_price=round(p['cost'] / p['qty'] / 100, 2),
-                         ltp=rupees(ltp), invested=rupees(p['cost']), value=rupees(value), pnl=rupees(pnl),
-                         pnl_pct=round(pnl / p['cost'] * 100, 2) if p['cost'] else 0.0,
+        exposure += abs(p['qty']) * ltp
+        if p['product'] == 'CNC':
+            delivery_value += p['qty'] * ltp
+            invested += p['cost']
+        else:
+            invested += p['margin']
+        rows.append(dict(symbol=p['symbol'], product=p['product'], qty=p['qty'], side='SHORT' if p['qty'] < 0 else 'LONG',
+                         avg_price=round(avg / 100, 2), ltp=rupees(ltp), invested=rupees(abs(p['cost'])),
+                         margin=rupees(p['margin']), value=rupees(abs(p['qty']) * ltp), pnl=rupees(pnl),
+                         pnl_pct=round(pnl / abs(p['cost']) * 100, 2) if p['cost'] else 0.0,
+                         pnl_on_margin_pct=round(pnl / p['margin'] * 100, 2) if p['margin'] else None,
                          day_change_pct=quote.get('change_pct') if quote else None, opened=p['opened'],
                          quote_source=quote['source'] if quote else 'No quote (cost shown)'))
     realized, charges, trade_count = totals
-    equity = account['cash'] + market_value
-    money = lambda v: rupees(v)
+    mis_pnl = sum(p['qty'] * (paise(quotes[p['symbol']]['ltp']) if p['symbol'] in quotes else round(p['cost'] / p['qty'])) - p['cost']
+                  for p in positions if p['product'] == 'MIS')
+    equity = account['cash'] + delivery_value + mis_pnl
     return dict(
-        funds=dict(starting_capital=money(account['starting_cash']), cash=money(account['cash']), blocked=money(blocked),
-                   available=money(account['cash'] - blocked), invested=money(invested), market_value=money(market_value),
-                   unrealized_pnl=money(unrealized), realized_pnl=money(realized), charges=money(charges),
-                   net_pnl=money(equity - account['starting_cash']), equity=money(equity),
+        funds=dict(starting_capital=rupees(account['starting_cash']), cash=rupees(account['cash']), blocked=rupees(blocked),
+                   margin_used=rupees(margin_used), available=rupees(account['cash'] - blocked - margin_used),
+                   invested=rupees(invested), market_value=rupees(delivery_value), exposure=rupees(exposure),
+                   unrealized_pnl=rupees(unrealized), realized_pnl=rupees(realized), charges=rupees(charges),
+                   net_pnl=rupees(equity - account['starting_cash']), equity=rupees(equity),
                    return_pct=round((equity / account['starting_cash'] - 1) * 100, 2), trades=trade_count,
-                   since=account['created']),
+                   since=account['created'], today_pnl=rupees(today['pnl']), today_entries=today['entries']),
         positions=rows,
         orders=[order_view(o) for o in orders],
         trades=[dict(t, price=rupees(t['price']), charges=rupees(t['charges']), realized=rupees(t['realized']),
                      value=rupees(t['qty'] * t['price'])) for t in trades],
+        settings=cfg.model_dump(), charges_text=describe_charges(cfg.charges),
         market_open=market_open(now_ist()), as_of=now_ist().isoformat(),
-        note='Paper trading only: simulated fills at live NSE bid/ask, real NSE charges, no orders are sent.')
+        note='Paper trading only: simulated fills at live NSE prices with the configured charges; no orders are sent.')
 
 
 def reset_account(capital: float, db_path: Optional[Path] = None):
+    """Delete orders, trades and positions and start again with `capital`. Settings are kept."""
     with _lock, closing(connect(db_path)) as db:
         for table in ('orders', 'trades', 'positions', 'account'):
             db.execute(f'DELETE FROM {table}')
@@ -462,7 +659,7 @@ def _loop():
         time.sleep(10)
         try:
             now = now_ist()
-            if market_open(now) or (15, 20) <= (now.hour, now.minute) < (16, 0):
+            if market_open(now) or (15, 30) <= (now.hour, now.minute) < (16, 0):
                 match_open_orders(now)
         except Exception:
             logger.warning('Paper order matching failed', exc_info=True)
@@ -513,6 +710,18 @@ def api_estimate(req: OrderRequest):
 @router.delete('/orders/{order_id}')
 def api_cancel(order_id: int):
     cancel_order(order_id)
+    return snapshot()
+
+
+@router.get('/settings')
+def api_get_settings():
+    with closing(connect()) as db:
+        return dict(settings=get_settings(db).model_dump(), defaults=PaperSettings().model_dump())
+
+
+@router.put('/settings')
+def api_put_settings(cfg: PaperSettings):
+    save_settings(cfg)
     return snapshot()
 
 

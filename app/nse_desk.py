@@ -26,6 +26,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.nse_ticks import tick_size
 from app.quant.india_costs import order_charges
 from app.quant.nse_data import LARGE_CAPS
 
@@ -174,9 +175,9 @@ def find_setups(sym, s, bias):
     if g <= -1.5 and c < s['open'] and c < v and rv >= 2:
         out.append(_setup(sym, s, 'Gap and go', 'short', c, min(s['open'], v), f'Gapped down {abs(g):.1f}% and holding below the open and VWAP.', base('short') + 5))
     if c >= s['high'] * 0.997 and c > v and rv >= 2 and not any(x and x['setup'] == 'ORB breakout' for x in out):
-        out.append(_setup(sym, s, 'Near day high', 'long', s['high'] + 0.05, max(v, s['swing_low']), f'Pressing the day high {s["high"]:.2f}; buy only on a break above it.', base('long')))
+        out.append(_setup(sym, s, 'Near day high', 'long', s['high'] + float(tick_size(s['high'])), max(v, s['swing_low']), f'Pressing the day high {s["high"]:.2f}; buy only on a break above it.', base('long')))
     if c <= s['low'] * 1.003 and c < v and rv >= 2 and not any(x and x['setup'] == 'ORB breakdown' for x in out):
-        out.append(_setup(sym, s, 'Near day low', 'short', s['low'] - 0.05, min(v, s['swing_high']), f'Pressing the day low {s["low"]:.2f}; short only on a break below it.', base('short')))
+        out.append(_setup(sym, s, 'Near day low', 'short', s['low'] - float(tick_size(s['low'])), min(v, s['swing_high']), f'Pressing the day low {s["low"]:.2f}; short only on a break below it.', base('short')))
     return [x for x in out if x]
 
 

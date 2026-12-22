@@ -136,3 +136,147 @@ class EngineTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SettingsAndExitReasonTests(unittest.TestCase):
+    """Each algo setting changes the simulation, and each trade says which setting closed it."""
+    algo = EngineTests.algo
+    up = [99, 99, 101, 101, 101, 101, 101, 101]
+
+    def test_stop_loss_detail_names_level_and_price(self):
+        b = bars(self.up); b[4]['l'] = 98
+        t = run_symbol(self.algo(stop_loss=Level(enabled=True, unit='percent', value=1)), b, '5m')[0][0]
+        self.assertEqual(t['reason'], 'stop loss'); self.assertEqual(t['exit'], 99.99)   # under ₹250 the tick is ₹0.01
+        self.assertIn('Stop loss 1% from entry 101.00 = 99.99', t['exit_detail'])
+        self.assertIn('crossed above 100', t['entry_detail'])
+
+    def test_fill_rounds_to_the_price_band_tick(self):
+        up = [x * 3 for x in self.up]                       # ~₹300: ₹0.05 tick
+        b = bars(up); b[4]['l'] = 294
+        rule = [Condition(left=Operand(kind='price'), op='crosses_above', right=Operand(kind='number', value=300))]
+        t = run_symbol(self.algo(strategy=StrategyConfig(template='custom', long_entry=rule),
+                                 stop_loss=Level(enabled=True, unit='percent', value=1)), b, '5m')[0][0]
+        self.assertEqual(t['exit'], 299.95)                 # 303 x 0.99 = 299.97 -> nearest ₹0.05
+        self.assertIn('filled 299.95 (NSE ₹0.05 tick)', t['exit_detail'])
+
+    def test_stop_and_target_in_same_candle_is_explained(self):
+        b = bars(self.up); b[3]['h'] = 110; b[3]['l'] = 90
+        t = run_symbol(self.algo(take_profit=Level(enabled=True, unit='points', value=2),
+                                 stop_loss=Level(enabled=True, unit='points', value=2)), b, '5m')[0][0]
+        self.assertIn('stop is assumed first', t['exit_detail'])
+
+    def test_gap_through_stop_fills_at_open(self):
+        b = bars(self.up); b[4].update(o=95, l=94.5, h=95.2, c=95)
+        t = run_symbol(self.algo(stop_loss=Level(enabled=True, unit='points', value=1)), b, '5m')[0][0]
+        self.assertEqual(t['exit'], 95.0); self.assertIn('opened past it at 95.00', t['exit_detail'])
+
+    def test_trailing_stop_uses_best_price(self):
+        closes = [99, 99, 101, 104, 106, 106, 106]
+        b = bars(closes); b[5]['l'] = 104
+        t = run_symbol(self.algo(trailing_stop=Level(enabled=True, unit='points', value=1.5),
+                                 stop_loss=Level(enabled=True, unit='points', value=3)), b, '5m')[0][0]
+        self.assertEqual(t['reason'], 'trailing stop'); self.assertEqual(t['exit'], 104.6)   # best high 106.1 - 1.5
+        self.assertIn('best price 106.10', t['exit_detail'])
+
+    def test_take_profit_detail(self):
+        t = run_symbol(self.algo(take_profit=Level(enabled=True, unit='percent', value=1)), bars([99, 99, 101, 101, 103, 103]), '5m')[0][0]
+        self.assertEqual(t['reason'], 'take profit'); self.assertIn('Take profit 1% from entry 101.00 = 102.01', t['exit_detail'])
+
+    def test_exit_rule_vs_opposite_signal(self):
+        exit_rule = [Condition(left=Operand(kind='price'), op='<', right=Operand(kind='number', value=100.5))]
+        s = StrategyConfig(template='custom', exit_on_opposite=False, long_exit=exit_rule,
+                           long_entry=[Condition(left=Operand(kind='price'), op='crosses_above', right=Operand(kind='number', value=100))])
+        t = run_symbol(self.algo(strategy=s), bars([99, 99, 101, 101, 100, 100, 100]), '5m')[0][0]
+        self.assertEqual(t['reason'], 'exit rule'); self.assertIn('Long exit rule: Close is below 100.5', t['exit_detail'])
+        s2 = StrategyConfig(template='custom',
+                            long_entry=s.long_entry, short_entry=[Condition(left=Operand(kind='price'), op='crosses_below', right=Operand(kind='number', value=100))])
+        t2 = run_symbol(self.algo(strategy=s2), bars([99, 99, 101, 101, 99, 99, 99]), '5m')[0][0]
+        self.assertEqual(t2['reason'], 'opposite signal'); self.assertIn('Opposite short signal: Close crossed below 100', t2['exit_detail'])
+
+    def test_square_off_detail_and_session_end(self):
+        late = bars([99, 99, 101, 102, 102, 102], start=datetime(2026, 12, 1, 14, 55, tzinfo=IST))
+        t = run_symbol(self.algo(squareoff='15:15'), late, '5m')[0][0]
+        self.assertIn('square-off at 15:15', t['exit_detail'])
+
+    def test_max_loss_per_day_counts_open_position(self):
+        b = bars([99, 99, 101, 101, 96, 96, 101, 99, 101])
+        t = run_symbol(self.algo(quantity=10, max_loss_day=40), b, '5m')[0]
+        self.assertEqual(t[0]['reason'], 'max loss per day')          # open loss ~ -50 at the 96 close, nothing closed yet
+        self.assertEqual(len(t), 1)                                    # no more trades that day
+
+    def test_time_filter_reentry_block_and_pyramid(self):
+        b = bars([99, 99, 101, 101, 101, 101])                         # entry candle opens 09:30
+        self.assertEqual(run_symbol(self.algo(time_filter=True, time_from='09:45', time_to='14:45'), b, '5m')[0], [])
+        self.assertEqual(len(run_symbol(self.algo(time_filter=True, time_from='09:30', time_to='14:45'), b, '5m')[0]), 1)
+        wave = [99, 99, 101, 99, 101, 99, 101, 99, 101, 99]
+        s = StrategyConfig(template='custom', exit_on_opposite=False,
+                           long_entry=[Condition(left=Operand(kind='price'), op='crosses_above', right=Operand(kind='number', value=100))],
+                           long_exit=[Condition(left=Operand(kind='price'), op='crosses_below', right=Operand(kind='number', value=100))])
+        free = run_symbol(self.algo(strategy=s), bars(wave), '5m')[0]
+        blocked = run_symbol(self.algo(strategy=s, reentry_block=3), bars(wave), '5m')[0]
+        self.assertGreater(len(free), len(blocked))
+        climb = [99, 99, 101, 100, 102, 101, 103, 103, 103]
+        s3 = StrategyConfig(template='custom', exit_on_opposite=False,
+                            long_entry=[Condition(left=Operand(kind='price'), op='>', right=Operand(kind='number', value=100))])
+        self.assertEqual(len(run_symbol(self.algo(strategy=s3, pyramid=2), bars(climb), '5m')[0]), 3)
+        self.assertEqual(len(run_symbol(self.algo(strategy=s3, pyramid=0), bars(climb), '5m')[0]), 1)
+
+    def test_capital_sizing_slippage_and_no_overnight_shorts(self):
+        b = bars([99, 99, 101, 101, 101])
+        t = run_symbol(self.algo(qty_mode='capital', capital=10100, allocation_pct=50, leverage=5,
+                                 entry_slippage=Level(enabled=True, unit='points', value=0.5)), b, '5m')[0][0]
+        self.assertEqual(t['entry'], 101.5); self.assertEqual(t['qty'], int(10100 * 0.5 * 5 / 101.5))
+        self.assertIn('50% of ₹10,100 x 5 leverage', t['entry_detail'])
+        s = StrategyConfig(template='custom', short_entry=[Condition(left=Operand(kind='price'), op='crosses_below', right=Operand(kind='number', value=100))])
+        dn = bars([101, 101, 99, 99, 99])
+        self.assertEqual(len(run_symbol(self.algo(strategy=s, direction='short'), dn, '5m')[0]), 1)
+        self.assertEqual(run_symbol(self.algo(strategy=s, direction='short', intraday=False), dn, '5m')[0], [])
+
+    def test_no_entries_during_warmup(self):
+        b = bars([99, 99, 101, 101, 99, 99, 101, 101, 101])
+        trades = run_symbol(self.algo(), b, '5m', start_ms=b[5]['t'])[0]
+        self.assertTrue(trades and all(t['entry_time'] >= b[5]['t'] for t in trades))
+
+
+class ChargesSettingTests(unittest.TestCase):
+    algo = EngineTests.algo
+
+    def test_charges_off_flat_and_default(self):
+        from app.nse_charges import ChargesConfig
+        b = bars([99, 99, 101, 101, 103, 103])
+        tp = Level(enabled=True, unit='points', value=1.5)
+        off = run_symbol(self.algo(take_profit=tp, charges=ChargesConfig(enabled=False)), b, '5m')[0][0]
+        self.assertEqual((off['charges'], off['net'], set(off['charges_parts'].values())), (0, off['gross'], {0}))
+        flat = run_symbol(self.algo(take_profit=tp, charges=ChargesConfig(brokerage='flat', brokerage_value=10, statutory=False)), b, '5m')[0][0]
+        self.assertEqual((flat['charges'], flat['charges_parts']['brokerage'], flat['charges_parts']['stt']), (20, 20, 0))
+        default = run_symbol(self.algo(take_profit=tp), b, '5m')[0][0]
+        self.assertGreater(default['charges_parts']['stt'], 0)          # intraday STT on the sell
+        self.assertAlmostEqual(sum(default['charges_parts'].values()), default['charges'], places=2)
+
+
+class AlgoRoundTripTests(unittest.TestCase):
+    def test_every_setting_survives_save_and_reload(self):
+        import tempfile, os
+        from pathlib import Path
+        from app import nse_algo
+        a = Algo(name='Round trip', timeframe='15m', direction='short', qty_mode='shares', quantity=7, allocation_pct=40, leverage=3,
+                 capital=250000, time_filter=True, time_from='10:00', time_to='13:30', symbols=['SBIN', 'tcs'],
+                 take_profit=Level(enabled=True, unit='points', value=4), stop_loss=Level(enabled=True, unit='percent', value=0.7),
+                 trailing_stop=Level(enabled=True, unit='points', value=2.5), intraday=True, squareoff='15:05', max_loss_day=1500,
+                 max_profit_day=2500, max_trades_day=3, reentry_block=4, pyramid=2,
+                 entry_slippage=Level(enabled=False, unit='percent', value=0.02), exit_slippage=Level(enabled=True, unit='points', value=0.1),
+                 charges=dict(enabled=True, brokerage='percent', brokerage_value=0.05, statutory=False),
+                 strategy=StrategyConfig(template='ma_cross', ma_type='sma', fast=5, slow=13, trend_filter=True, trend_type='ema', trend_period=50,
+                                         rsi_filter=True, rsi_period=9, rsi_long_max=65, rsi_short_min=35, adx_filter=True, adx_min=25,
+                                         vwap_filter=True, supertrend_filter=True, st_period=7, st_mult=2.5, exit_on_opposite=False))
+        with tempfile.TemporaryDirectory() as d:
+            old = nse_algo.STORE
+            nse_algo.STORE = Path(d) / 'store.json'
+            try:
+                saved = nse_algo.save_algo(a)
+                loaded = next(x for x in nse_algo.list_algos() if x['id'] == saved['id'])
+                again = Algo(**{k: v for k, v in loaded.items() if k in Algo.model_fields})
+            finally:
+                nse_algo.STORE = old
+        want = a.model_dump(); want['symbols'] = ['SBIN', 'TCS']; want['id'] = saved['id']
+        self.assertEqual(again.model_dump(), want)

@@ -56,7 +56,7 @@
       <div class="desk-grid">
         <div class="card"><b>Trade calculator <span class="muted small">exact Zerodha MIS charges</span></b>
           <div class="grid3"><label>Symbol<input id="k-sym" placeholder="optional"></label><label>Side<select id="k-side"><option value="long">Long (buy)</option><option value="short">Short (sell)</option></select></label><label>Leverage<select id="k-lev"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
-          <label>Entry ₹<input id="k-entry" type="number" step="0.05"></label><label>Stop ₹<input id="k-stop" type="number" step="0.05"></label><label>Target ₹<input id="k-target" type="number" step="0.05"></label>
+          <label>Entry ₹<input id="k-entry" type="number" step="any"></label><label>Stop ₹<input id="k-stop" type="number" step="any"></label><label>Target ₹<input id="k-target" type="number" step="any"></label>
           <label>Risk per trade (% of capital)<input id="k-risk" type="number" step="0.1" value="0.5"></label><label>Quantity (blank = auto)<input id="k-qty" type="number" min="1"></label><label>&nbsp;<button id="k-go" class="btn primary">Calculate</button></label></div>
           <div id="k-out"></div></div>
         <div class="card"><b>Biggest movers</b><div class="table-scroll" style="max-height:360px"><table id="d-movers"></table></div></div>
@@ -171,7 +171,9 @@
           <div data-src="screener"><select id="a-screener"></select><small>A screener with conditions uses the stocks matching it when the backtest runs.</small></div>
           <div data-src="manual">
             <div class="chips" id="a-chips"></div>
-            <div class="row"><input id="a-sym-in" placeholder="Add symbol (e.g. SBIN) and press Enter" list="sym-list" autocomplete="off"><button type="button" class="btn ghost sm" id="a-sym-add">Add</button></div>
+            <div class="row"><input id="a-sym-in" placeholder="Type any NSE symbol or company (e.g. SBIN, Tata) and press Enter" list="sym-list" autocomplete="off"><button type="button" class="btn ghost sm" id="a-sym-add">Add</button></div>
+            <div class="row" style="margin-top:8px;align-items:center"><span class="lbl">Add all from</span><select id="a-import" style="flex:1"></select><button type="button" class="btn ghost sm" id="a-import-add">Add list</button><button type="button" class="btn ghost sm" id="a-sym-clear">Clear</button></div>
+            <small id="a-sym-note">Any NSE-listed stock works, up to 200 per algo. Copying a scanner here freezes today's list; choose <b>Use Screener</b> instead to test whatever the scanner shows on each run.</small>
           </div>
         </fieldset>
 
@@ -216,11 +218,15 @@
         </fieldset>
 
         <fieldset class="card"><legend>Slippages <small>(Backtest only)</small></legend>
-          <p class="hint">Charged on every entry and exit, in price points or a percentage of the price. Brokerage, STT, exchange, SEBI, GST and stamp duty are always added.</p>
+          <p class="hint">Charged on every entry and exit, in price points or a percentage of the price.</p>
           <div class="levels">
             <div class="lv" data-lv="entry_slippage"><span>Entry Slippage</span><select><option value="points">Points</option><option value="percent">%</option></select><input type="number" step="any" min="0" value="0.05"></div>
             <div class="lv" data-lv="exit_slippage"><span>Exit Slippage</span><select><option value="points">Points</option><option value="percent">%</option></select><input type="number" step="any" min="0" value="0.05"></div>
           </div>
+        </fieldset>
+        <fieldset class="card"><legend>Charges <small>(Backtest only)</small></legend>
+          <p class="hint">Brokerage and taxes deducted from every backtest trade. Turn charges off for a frictionless test, or set your own broker's brokerage.</p>
+          <div id="a-charges" class="charges"></div>
         </fieldset>
         <div class="form-actions"><span id="a-msg" class="msg"></span><button type="button" id="a-test" class="btn ghost">Save &amp; Backtest</button><button type="submit" class="btn primary">Save Algo</button></div>
       </form>
@@ -281,7 +287,7 @@
     </section>
     <section id="tab-paper" class="tab">
       <div class="bar"><h2>Paper trading</h2><span class="muted small">Simulated orders at live NSE prices with real NSE charges. Nothing is sent to an exchange or broker.</span><span class="grow"></span>
-        <button id="p-new" class="btn primary">+ New order</button></div>
+        <a class="btn ghost" href="/nse/paper-admin" title="Leverage, charges, risk limits, reset">⚙ Admin</a><button id="p-new" class="btn primary">+ New order</button></div>
       <div id="p-funds" class="kpis"></div>
       <div class="card table-card"><div class="bar"><b>Positions</b><span class="grow"></span><span id="p-pos-note" class="muted small"></span>
         <button id="p-exit-all" class="btn ghost sm">Exit all</button></div>
@@ -290,10 +296,9 @@
         <div class="table-scroll" style="max-height:320px"><table id="p-orders"></table></div></div>
       <div class="card table-card"><div class="bar"><b>Trade book</b><span class="grow"></span><button id="p-csv" class="btn ghost sm">Export CSV</button></div>
         <div class="table-scroll" style="max-height:320px"><table id="p-trades"></table></div></div>
-      <div class="card"><b>Account</b>
-        <div class="grid3"><label>Starting capital (₹)<input id="p-capital" type="number" min="1000" step="1000" value="100000"></label>
-          <label>&nbsp;<button id="p-reset" class="btn danger">Reset account</button></label></div>
-        <p class="muted small">Market orders fill at the live best ask (buy) or best bid (sell). Limit orders block cash and fill when the live price reaches them. Intraday (MIS) positions are squared off automatically from 15:20; Delivery (CNC) positions are kept. Short selling is not supported.</p></div>
+      <div class="card"><div class="bar"><b>Rules in force</b><span class="grow"></span><a class="btn ghost sm" href="/nse/paper-admin">⚙ Paper trading admin</a></div>
+        <div id="p-rules" class="muted small"></div>
+        <p class="muted small">Change leverage, shorting, square-off time, charges, fills, risk limits and the starting capital on the admin page.</p></div>
     </section>
   </main>
 </div>
@@ -307,7 +312,7 @@
       <label>Product<select id="t-product"><option value="MIS">Intraday (MIS)</option><option value="CNC">Delivery (CNC)</option></select></label>
       <label>Order type<select id="t-type"><option value="MARKET">Market</option><option value="LIMIT">Limit</option></select></label>
       <label>Quantity<input id="t-qty" type="number" min="1" step="1" value="1" required></label>
-      <label>Limit price (₹)<input id="t-price" type="number" min="0.05" step="0.05" disabled placeholder="Market"></label>
+      <label>Limit price (₹)<input id="t-price" type="number" min="0.01" step="any" disabled placeholder="Market"></label>
     </div>
     <div id="t-est" class="ticket-est"></div>
     <div class="form-actions"><span id="t-msg" class="msg"></span><button type="submit" id="t-submit" class="btn primary big">Buy</button></div>

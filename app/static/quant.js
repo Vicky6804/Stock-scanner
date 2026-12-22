@@ -1,3 +1,4 @@
+import { attachZoom } from "./chart-zoom.js";
 const $ = id => document.getElementById(id);
 const state = { dataset: null, book: null, monitor: null, selected: 0, chartEnd: Infinity, socket: null, generation: 0, controller: null };
 const canvas = $("q-canvas");
@@ -180,7 +181,7 @@ function draw() {
   const selected = all[state.selected];ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(selected),top);ctx.lineTo(x(selected),bottom);ctx.strokeStyle="#b2c3de";ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="#a0abba";ctx.fillText(date(bars[0].open_time),left,box.height-7);
   const legend={ema_20:"EMA 20 blue",ema_50:"EMA 50 amber",ema_200:"EMA 200 violet",vwap:"VWAP teal",bollinger_upper:"Bollinger bands grey"};
-  $("q-chart-caption").textContent = `Showing ${bars.length} of ${all.length} completed ${state.dataset.interval} bars. ${[...new Set(overlays.map(([k])=>legend[k]).filter(Boolean))].join(" · ")||"No overlays"}. Zoom: wheel or +/−; pan: PageUp/PageDown. Time gaps keep their actual width.`;
+  $("q-chart-caption").textContent = `Showing ${bars.length} of ${all.length} completed ${state.dataset.interval} bars. ${[...new Set(overlays.map(([k])=>legend[k]).filter(Boolean))].join(" · ")||"No overlays"}. Zoom: wheel, pinch or +/−; pan: drag or PageUp/PageDown; double-click resets. Time gaps keep their actual width.`;
   state.visibleRange=[bars[0].open_time,bars.at(-1).end_time];drawHtf();
   $("q-cursor").textContent = `${date(selected.open_time)} → ${date(selected.end_time)} · O ${selected.open} · H ${selected.high} · L ${selected.low} · C ${selected.close} · Base volume ${selected.base_volume}`;
   chartGeometry = { bars, offset, x };
@@ -263,8 +264,11 @@ function visibleCount(){const all=state.dataset?.bars.length||0,base=Math.max(25
 function zoom(factor){if(!state.dataset?.bars.length)return;state.zoom=Math.round(visibleCount()*factor);draw();}
 function pan(direction){if(!state.dataset?.bars.length)return;const n=state.dataset.bars.length,v=visibleCount();state.chartEnd=Math.max(Math.min(n,v),Math.min(n,Math.min(n,state.chartEnd)+direction*v));
   state.selected=Math.max(state.chartEnd-v,Math.min(state.chartEnd-1,state.selected));draw();}
-canvas.addEventListener("wheel",event=>{if(!state.dataset?.bars.length)return;event.preventDefault();zoom(event.deltaY>0?1.25:0.8);},{passive:false});
-canvas.addEventListener("keydown",event=>{if(event.key==="+"||event.key==="=")zoom(0.8);else if(event.key==="-")zoom(1.25);else if(event.key==="PageUp")pan(-1);else if(event.key==="PageDown")pan(1);else return;event.preventDefault();});
+attachZoom(canvas,{total:()=>state.dataset?.bars.length||0,minBars:20,redraw:draw,
+  plotBounds:()=>({left:9,right:canvas.getBoundingClientRect().width-65}),
+  getView:()=>{const n=state.dataset?.bars.length||0,end=Math.min(n,state.chartEnd),v=Math.min(n,visibleCount());return [Math.max(0,end-v),Math.max(v,end)];},
+  setView:(from,to)=>{state.zoom=to-from;state.chartEnd=to;}});
+canvas.addEventListener("keydown",event=>{if(event.key==="PageUp")pan(-1);else if(event.key==="PageDown")pan(1);else return;event.preventDefault();});
 const htfCanvas=$("q-htf-canvas"),htfCtx=htfCanvas?.getContext("2d");
 async function loadHtf(){const interval=$("q-htf").value;state.htf=null;
   if(!interval){$("q-htf-caption").textContent="Higher timeframe off.";drawHtf();return;}

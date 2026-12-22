@@ -50,7 +50,7 @@ function renderSetups() {
   const rows = DESK.setups.filter(s => !only || (DESK.bias === 'bullish' && s.side === 'long') || (DESK.bias === 'bearish' && s.side === 'short'));
   $('d-setups').innerHTML = `<thead><tr><th>Symbol</th><th>Setup</th><th>Side</th><th>Last</th><th>Entry</th><th>Stop</th><th>Target (2R)</th><th>Risk %</th><th>RVOL</th><th>Day %</th><th>Score</th><th></th></tr></thead><tbody>` +
     (rows.length ? rows.map((s, i) => `<tr title="${esc(s.why)}"><td><b>${esc(s.symbol)}</b></td><td>${esc(s.setup)}${s.also.length ? ` <span class="muted small">+ ${esc(s.also.join(', '))}</span>` : ''}</td>
-      <td class="side-${s.side}">${s.side === 'long' ? 'BUY' : 'SELL'}</td><td>${fmt(s.last)}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.target)}</td><td>${fmt(s.risk_pct)}</td>
+      <td><span class="side-${s.side}">${s.side === 'long' ? 'BUY' : 'SELL'}</span></td><td>${fmt(s.last)}</td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.target)}</td><td>${fmt(s.risk_pct)}</td>
       <td>${fmt(s.rvol, 1)}x</td><td class="${cls(s.change_pct)}">${fmt(s.change_pct)}%</td><td>${fmt(s.score, 0)}</td>
       <td><button class="btn ghost sm" data-calc="${i}">Calc</button> <button class="btn ghost sm" data-chart="${esc(s.symbol)}">Chart</button></td></tr>`).join('')
       : `<tr><td colspan="12" class="muted" style="text-align:left">No setups match right now. Patience is a position.</td></tr>`) + '</tbody>';

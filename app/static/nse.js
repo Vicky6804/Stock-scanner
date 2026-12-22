@@ -1,4 +1,6 @@
 // NSE Algo Studio front end: Chart, Algo, Screener and Backtest tabs.
+import { attachZoom } from './chart-zoom.js';
+import { chargesForm, readCharges, DEFAULT_CHARGES } from './charges-ui.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (n, d = 2) => n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -117,7 +119,59 @@ function strategySummary(a) {
 }
 function exitSummary(a) {
   const lv = (l, name) => l.enabled ? `${name} ${l.value}${l.unit === 'percent' ? '%' : ' pts'}` : null;
-  return [lv(a.take_profit, 'TP'), lv(a.stop_loss, 'SL'), lv(a.trailing_stop, 'TSL'), a.intraday && a.timeframe !== '1d' ? `square-off ${a.squareoff}` : 'delivery'].filter(Boolean).join(' · ');
+  const c = a.charges || DEFAULT_CHARGES;
+  const ch = !c.enabled ? 'no charges' : c.brokerage === 'discount' && c.statutory ? '' : 'custom charges';
+  return [lv(a.take_profit, 'TP'), lv(a.stop_loss, 'SL'), lv(a.trailing_stop, 'TSL'), a.intraday && a.timeframe !== '1d' ? `square-off ${a.squareoff}` : 'delivery', ch].filter(Boolean).join(' · ');
+}
+// every setting a backtest ran with, so a report can be checked against the algo
+function settingsUsed(a) {
+  const lv = l => l.enabled ? `${l.value}${l.unit === 'percent' ? '%' : ' pts'}` : 'off';
+  const intraday = a.intraday && a.timeframe !== '1d';
+  const rows = [
+    ['Strategy', strategySummary(a)],
+    ['Exit on opposite signal', a.strategy.exit_on_opposite ? 'yes' : 'no'],
+    ...(a.strategy.template === 'custom' ? [['Long exit rules', a.strategy.long_exit.map(describeRule).join(' and ') || 'none'], ['Short exit rules', a.strategy.short_exit.map(describeRule).join(' and ') || 'none']] : []),
+    ['Symbols', a.symbol_source === 'screener' ? symbolsSummary(a) + (DASH_IDS.has(a.screener_id) ? ' (live list at run time)' : '') : `${a.symbols.length}: ${a.symbols.join(', ')}`],
+    ['Timeframe', TF[a.timeframe]], ['Direction', {both: 'Long & short', long: 'Long only', short: 'Short only'}[a.direction] + (!intraday && a.direction !== 'long' ? ' (shorts skipped: not intraday)' : '')],
+    ['Quantity', a.qty_mode === 'shares' ? `${a.quantity} shares per entry` : `${a.allocation_pct}% of ₹${fmt(a.capital, 0)}${intraday ? ` × ${a.leverage}x leverage` : ''} per entry`],
+    ['Capital per symbol', '₹' + fmt(a.capital, 0)],
+    ['Entry time filter', a.time_filter ? `${a.time_from}–${a.time_to} IST` : 'off'],
+    ['Take profit', lv(a.take_profit)], ['Stop loss', lv(a.stop_loss)], ['Trailing stop', lv(a.trailing_stop)],
+    ['Intraday square-off', intraday ? a.squareoff + ' IST (MIS)' : 'off (delivery)'],
+    ['Max loss / day', a.max_loss_day ? '₹' + fmt(a.max_loss_day, 0) : 'off'], ['Max profit / day', a.max_profit_day ? '₹' + fmt(a.max_profit_day, 0) : 'off'],
+    ['Max trades / day', a.max_trades_day ?? 'off'], ['Re-entry block', a.reentry_block ? a.reentry_block + ' candles' : 'off'],
+    ['Pyramid', a.pyramid ? `${a.pyramid} extra entr${a.pyramid > 1 ? 'ies' : 'y'}` : 'single position'],
+    ['Slippage entry / exit', `${lv(a.entry_slippage)} / ${lv(a.exit_slippage)}`],
+    ['Charges', chargesText(a.charges)]];
+  return `<dl class="used">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+}
+function chargesText(c) {
+  c = {...DEFAULT_CHARGES, ...(c || {})};
+  if (!c.enabled) return 'off (frictionless)';
+  const b = {discount: 'discount broker (₹20 or 0.03% intraday, ₹0 delivery)', flat: `flat ₹${c.brokerage_value} per order`, percent: `${c.brokerage_value}% per order`, zero: 'no brokerage'}[c.brokerage];
+  return b + (c.statutory ? ' + STT, exchange, SEBI, GST, stamp, DP' : '; taxes off');
+}
+const PART_NAMES = {brokerage: 'Brokerage', stt: 'STT', exchange: 'NSE transaction', sebi: 'SEBI fee', gst: 'GST', stamp: 'Stamp duty', dp: 'DP (delivery sell)'};
+function chargesBreakdown(r) {
+  const b = r.charges_breakdown; if (!b) return '';
+  const total = Object.values(b).reduce((x, y) => x + y, 0);
+  return `<div class="card table-card"><div class="bar"><b>Charges paid</b><span class="muted small">${esc(r.charges_used || '')}</span></div>
+    <table class="reasons"><thead><tr>${Object.keys(b).map(k => `<th>${PART_NAMES[k] || k}</th>`).join('')}<th>Total</th><th>Share of gross P&amp;L</th></tr></thead>
+    <tbody><tr>${Object.values(b).map(v => `<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(total)}</b></td><td>${r.overall.gross_pnl ? fmt(Math.abs(total / r.overall.gross_pnl) * 100, 1) + '%' : '—'}</td></tr></tbody></table></div>`;
+}
+const DASH_IDS = new Set(['dash-all', 'dash-scanner', 'dash-gainers', 'dash-session', 'dash-60d']);
+// exit category badge + the exact setting / rule that closed the trade
+function whyCell(t) {
+  const slug = String(t.reason || '').replace(/[^a-z]+/gi, '-').toLowerCase();
+  return `<td class="why"><span class="rz rz-${slug}">${esc(t.reason)}</span>${t.exit_detail ? `<div>${esc(t.exit_detail)}</div>` : ''}${t.entry_detail ? `<div class="muted">In: ${esc(t.entry_detail)}</div>` : ''}</td>`;
+}
+function reasonBreakdown(trades) {
+  const g = {};
+  for (const t of trades) { const x = g[t.reason] ??= {n: 0, wins: 0, net: 0}; x.n++; x.net += t.net; if (t.net > 0) x.wins++; }
+  const rows = Object.entries(g).sort((a, b) => b[1].n - a[1].n);
+  if (!rows.length) return '';
+  return `<table class="reasons"><thead><tr><th>Exit reason</th><th>Trades</th><th>Share</th><th>Win rate</th><th>Net P&amp;L</th><th>Avg / trade</th></tr></thead><tbody>${rows.map(([k, x]) =>
+    `<tr><td><span class="rz rz-${k.replace(/[^a-z]+/gi, '-').toLowerCase()}">${esc(k)}</span></td><td>${x.n}</td><td>${fmt(x.n / trades.length * 100, 1)}%</td><td>${fmt(x.wins / x.n * 100, 1)}%</td><td class="${cls(x.net)}">${money(x.net)}</td><td class="${cls(x.net)}">${money(x.net / x.n)}</td></tr>`).join('')}</tbody></table>`;
 }
 function symbolsSummary(a) {
   if (a.symbol_source === 'screener') return 'Screener: ' + (SCREENERS.find(s => s.id === a.screener_id)?.name || 'missing');
@@ -158,13 +212,40 @@ function renderChips() {
   $('a-chips').innerHTML = chips.map(s => `<span class="chip">${esc(s)}<button type="button" data-s="${esc(s)}" title="Remove">✕</button></span>`).join('') || '<span class="muted small">No symbols yet</span>';
   $('a-chips').querySelectorAll('button').forEach(b => b.onclick = () => { chips = chips.filter(x => x !== b.dataset.s); renderChips(); });
 }
-function addChip() {
-  for (const raw of $('a-sym-in').value.split(/[\s,]+/)) {
-    const s = raw.trim().toUpperCase().replace(/\.NS$/, '');
-    if (/^[A-Z0-9&-]{1,30}$/.test(s) && !chips.includes(s)) chips.push(s);
+const MAX_ALGO_SYMBOLS = 200;
+function addSymbols(list) {
+  const known = ALL_NSE.length ? new Set(ALL_NSE.map(r => r.symbol)) : null, unknown = [];
+  let capped = false;
+  for (const raw of list) {
+    const s = String(raw).trim().toUpperCase().replace(/\.NS$/, '');
+    if (!/^[A-Z0-9&-]{1,30}$/.test(s) || chips.includes(s)) continue;
+    if (known && !known.has(s)) { unknown.push(s); continue; }
+    if (chips.length >= MAX_ALGO_SYMBOLS) { capped = true; break; }
+    chips.push(s);
   }
-  $('a-sym-in').value = ''; renderChips();
+  renderChips();
+  const note = [unknown.length ? `Not an NSE symbol: ${unknown.slice(0, 6).join(', ')}${unknown.length > 6 ? '…' : ''}` : '', capped ? `Stopped at ${MAX_ALGO_SYMBOLS} symbols (the per-algo limit).` : ''].filter(Boolean).join(' ');
+  $('a-msg').textContent = note; $('a-msg').classList.toggle('err', !!note);
 }
+function addChip() {
+  // entries are separated by commas (or spaces between plain symbols); each is a symbol or part of a company name
+  const text = $('a-sym-in').value.trim(), known = new Set(ALL_NSE.map(r => r.symbol)), list = [];
+  for (const part of text.split(',').map(x => x.trim()).filter(Boolean)) {
+    const words = part.split(/\s+/).map(w => w.toUpperCase().replace(/\.NS$/, ''));
+    if (!ALL_NSE.length || words.every(w => known.has(w))) { list.push(...words); continue; }
+    const q = part.toUpperCase(), hit = ALL_NSE.find(r => r.symbol === q) || ALL_NSE.find(r => r.name.toUpperCase().startsWith(q)) || ALL_NSE.find(r => r.name.toUpperCase().includes(q));
+    list.push(hit ? hit.symbol : part);
+  }
+  addSymbols(list); $('a-sym-in').value = '';
+}
+function importOptions() {
+  const live = SCREENERS.filter(x => x.live), mine = SCREENERS.filter(x => !x.live);
+  const opt = x => `<option value="${x.id}">${esc(x.name)} (${x.symbols.length})</option>`;
+  return (live.length ? `<optgroup label="Live from the trading dashboard">${live.map(opt).join('')}</optgroup>` : '')
+    + (mine.length ? `<optgroup label="My screeners">${mine.map(opt).join('')}</optgroup>` : '');
+}
+$('a-import-add').onclick = () => { const s = SCREENERS.find(x => x.id === $('a-import').value); if (s) addSymbols(s.symbols); };
+$('a-sym-clear').onclick = () => { chips = []; renderChips(); };
 $('a-sym-add').onclick = addChip;
 $('a-sym-in').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addChip(); } };
 seg('a-template', v => document.querySelectorAll('#algo-form [data-for]').forEach(d => d.hidden = d.dataset.for !== v));
@@ -191,7 +272,7 @@ const DEFAULT_ALGO = {name: '', timeframe: '5m', direction: 'both', qty_mode: 'c
   symbol_source: 'manual', screener_id: null, symbols: ['RELIANCE'], time_filter: false, time_from: '09:30', time_to: '14:45',
   take_profit: {enabled: true, unit: 'percent', value: 1}, stop_loss: {enabled: true, unit: 'percent', value: 0.5}, trailing_stop: {enabled: false, unit: 'percent', value: 0.5},
   intraday: true, squareoff: '15:15', max_loss_day: null, max_profit_day: null, max_trades_day: null, reentry_block: null, pyramid: 0,
-  entry_slippage: {enabled: true, unit: 'points', value: 0.05}, exit_slippage: {enabled: true, unit: 'points', value: 0.05},
+  entry_slippage: {enabled: true, unit: 'points', value: 0.05}, exit_slippage: {enabled: true, unit: 'points', value: 0.05}, charges: DEFAULT_CHARGES,
   strategy: {template: 'macd_cross', ma_type: 'ema', fast: 9, slow: 21, macd_fast: 12, macd_slow: 26, macd_signal: 9, macd_zero_filter: false,
     trend_filter: false, trend_type: 'sma', trend_period: 200, rsi_filter: false, rsi_period: 14, rsi_long_max: 70, rsi_short_min: 30,
     long_entry: [], short_entry: [], long_exit: [], short_exit: [], exit_on_opposite: true,
@@ -215,7 +296,10 @@ function openAlgo(a) {
     addRule(document.querySelector('[data-block=short_entry] .rows'), {left: {kind: 'ema', period: 9}, op: 'crosses_below', right: {kind: 'ema', period: 21}});
   }
   setSeg('a-source', a.symbol_source); document.querySelectorAll('#algo-form [data-src]').forEach(d => d.hidden = d.dataset.src !== a.symbol_source);
-  $('a-screener').innerHTML = SCREENERS.map(x => `<option value="${x.id}">${esc(x.name)} (${x.symbols.length} symbols${x.conditions.length ? ', filtered' : ''})</option>`).join('');
+  { const opt = x => `<option value="${x.id}">${esc(x.name)} (${x.live ? 'live · ' + x.symbols.length + ' now' : x.symbols.length + ' symbols'}${x.conditions.length ? ', filtered' : ''})</option>`;
+    $('a-screener').innerHTML = `<optgroup label="Live from the trading dashboard — re-read on every run">${SCREENERS.filter(x => x.live).map(opt).join('')}</optgroup>`
+      + `<optgroup label="My screeners">${SCREENERS.filter(x => !x.live).map(opt).join('')}</optgroup>`; }
+  $('a-import').innerHTML = importOptions();
   if (a.screener_id) $('a-screener').value = a.screener_id;
   chips = [...a.symbols]; renderChips();
   $('a-tf').value = a.timeframe; $('a-tf').onchange();
@@ -226,6 +310,7 @@ function openAlgo(a) {
   $('a-intraday').checked = a.intraday; $('a-sq').value = a.squareoff;
   setOpt('a-maxloss', a.max_loss_day, 2000); setOpt('a-maxprofit', a.max_profit_day, 3000); setOpt('a-maxtrades', a.max_trades_day, 4); setOpt('a-reentry', a.reentry_block, 3);
   $('a-pyr').value = String(a.pyramid);
+  chargesForm($('a-charges'), a.charges);
   showTab('algo'); $('a-name').focus();
 }
 function readAlgo() {
@@ -246,7 +331,7 @@ function readAlgo() {
     take_profit: getLevel('take_profit'), stop_loss: getLevel('stop_loss'), trailing_stop: getLevel('trailing_stop'),
     intraday: $('a-intraday').checked, squareoff: $('a-sq').value, max_loss_day: opt('a-maxloss'), max_profit_day: opt('a-maxprofit'),
     max_trades_day: opt('a-maxtrades'), reentry_block: opt('a-reentry'), pyramid: num('a-pyr'),
-    entry_slippage: getLevel('entry_slippage'), exit_slippage: getLevel('exit_slippage')};
+    entry_slippage: getLevel('entry_slippage'), exit_slippage: getLevel('exit_slippage'), charges: readCharges($('a-charges'))};
 }
 function validateAlgo(a) {
   if (a.name.length < 3) return 'Name must be 3-50 characters long';
@@ -386,7 +471,7 @@ $('watch-search').onkeydown = e => { if (e.key === 'Enter') chartSymbol($('watch
 function chartSymbol(s) { if (!/^[A-Z0-9&-]{1,30}$/.test(s)) return toast('Use an NSE symbol such as TCS'); $('c-symbol').value = s; showTab('chart'); loadChart(); renderWatch(); }
 
 // ------------------------------------------------------------ CHART
-let CH = null, view = {from: 0, to: 0}, hover = null;
+let CH = null, hover = null;
 const jsSma = (xs, n) => xs.map((_, i) => i < n - 1 ? null : xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
 function jsEma(xs, n) { const out = []; let prev = null, seed = []; const k = 2 / (n + 1);
   for (const x of xs) { if (x == null) { out.push(null); continue; } if (prev == null) { seed.push(x); if (seed.length === n) { prev = seed.reduce((a, b) => a + b, 0) / n; out.push(prev); } else out.push(null); } else { prev += k * (x - prev); out.push(prev); } } return out; }
@@ -402,10 +487,10 @@ async function loadChart() {
     const algo = $('c-algo').value;
     const extras = [...document.querySelectorAll('[data-extra]:checked')].map(x => x.dataset.extra).join(',');
     CH = await api(`/chart?symbol=${encodeURIComponent(sym)}&timeframe=${tf}&days=${days}${algo ? '&algo_id=' + algo : ''}&extras=${extras}`);
-    const n = CH.bars.length; view = {from: Math.max(0, n - 160), to: n};
+    const n = CH.bars.length; CZ.reset(); if (n > 160) CZ.set(n - 160, n);   // open on the latest 160 candles
     const last = CH.bars[n - 1], prev = CH.bars[n - 2] || last, ch = (last.c / prev.c - 1) * 100;
     $('c-info').innerHTML = `<b>${esc(sym)}</b> · NSE · ${TF[tf]} · ${n} candles · last ${fmt(last.c)} <span class="${cls(ch)}">${fmt(ch)}%</span> · ${when(last.t, tf)} IST` +
-      (HISTORY[tf] && Number($('c-days').value) > HISTORY[tf] ? ` · free ${TF[tf]} data only covers ${HISTORY[tf]} days` : '') + ' · scroll to zoom, drag to pan';
+      (HISTORY[tf] && Number($('c-days').value) > HISTORY[tf] ? ` · free ${TF[tf]} data only covers ${HISTORY[tf]} days` : '') + ' · scroll or pinch to zoom, drag to pan, double-click to reset';
     renderChartTrades(); drawChart(); renderWatch();
   } catch (e) { $('c-info').innerHTML = `<span class="down">${esc(e.message)}</span>`; CH = null; drawChart(); }
 }
@@ -413,8 +498,8 @@ function renderChartTrades() {
   const t = CH?.trades; if (!t) { $('c-trades').innerHTML = ''; return; }
   const net = t.reduce((a, x) => a + x.net, 0), wins = t.filter(x => x.net > 0).length;
   $('c-trades').innerHTML = `<div class="card" style="margin-top:10px"><div class="bar"><b>Algo trades on this chart</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
-    <div class="table-scroll" style="max-height:260px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Reason</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
-    ${t.slice().reverse().map(x => `<tr><td>${x.side}</td><td>${when(x.entry_time, CH.timeframe)}</td><td>${when(x.exit_time, CH.timeframe)}</td><td>${x.qty}</td><td>${fmt(x.entry)}</td><td>${fmt(x.exit)}</td><td>${esc(x.reason)}</td><td>${fmt(x.charges)}</td><td class="${cls(x.net)}">${money(x.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="table-scroll" style="max-height:260px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
+    ${t.slice().reverse().map(x => `<tr><td>${x.side}</td><td>${when(x.entry_time, CH.timeframe)}</td><td>${when(x.exit_time, CH.timeframe)}</td><td>${x.qty}</td><td>${fmt(x.entry)}</td><td>${fmt(x.exit)}</td>${whyCell(x)}<td>${fmt(x.charges)}</td><td class="${cls(x.net)}">${money(x.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 const COLORS = ['#f59e0b', '#3b82f6', '#ec4899', '#10b981', '#8b5cf6', '#06b6d4'];
 function drawChart() {
@@ -434,7 +519,7 @@ function drawChart() {
   if ($('ci-rsi').checked || CH.panes.RSI) panes.push(['RSI', CH.panes.RSI || {rsi: jsRsi(closes)}]);
   for (const [name, p] of Object.entries(CH.panes)) if (!['MACD', 'RSI'].includes(name)) panes.push([name, p]);
   const padR = 70, padB = 22, paneH = 110, mainH = H - padB - panes.length * paneH, plotW = W - padR;
-  const {from, to} = view, vis = bars.slice(from, to), n = vis.length, step = plotW / n, bw = Math.max(1, step * 0.7);
+  const [from, to] = CZ.view(), vis = bars.slice(from, to), n = vis.length, step = plotW / n, bw = Math.max(1, step * 0.7);
   let hi = Math.max(...vis.map(b => b.h)), lo = Math.min(...vis.map(b => b.l));
   for (const s of Object.values(over)) for (let i = from; i < to; i++) if (s[i] != null) { hi = Math.max(hi, s[i]); lo = Math.min(lo, s[i]); }
   const pad = (hi - lo) * 0.06 || 1; hi += pad; lo -= pad;
@@ -473,14 +558,11 @@ function drawChart() {
   if (hover != null && hover >= from && hover < to) { g.strokeStyle = col('--muted'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x(hover), 0); g.lineTo(x(hover), H - padB); g.stroke(); g.setLineDash([]); }
 }
 document.querySelectorAll('[data-extra]').forEach(x => x.onchange = loadChart);
-const cv = $('c-canvas'); let drag = null;
-cv.addEventListener('wheel', e => { if (!CH) return; e.preventDefault(); const n = CH.bars.length, span = view.to - view.from, ns = Math.min(n, Math.max(20, Math.round(span * (e.deltaY > 0 ? 1.15 : 0.87))));
-  view.from = Math.max(0, view.to - ns); view.to = Math.min(n, view.from + ns); drawChart(); }, {passive: false});
-cv.onmousedown = e => drag = {x: e.clientX, from: view.from, to: view.to};
-window.addEventListener('mouseup', () => drag = null);
-cv.onmousemove = e => { if (!CH) return; const r = cv.getBoundingClientRect(), span = view.to - view.from, step = (r.width - 70) / span;
-  if (drag) { const sh = Math.round((drag.x - e.clientX) / step), n = CH.bars.length; let f = Math.min(Math.max(0, drag.from + sh), n - span); view = {from: f, to: f + span}; }
-  hover = view.from + Math.floor((e.clientX - r.left) / step); const b = CH.bars[hover];
+const cv = $('c-canvas');
+cv.tabIndex = 0;
+const CZ = attachZoom(cv, {total: () => CH?.bars.length || 0, plotBounds: () => ({left: 0, right: cv.offsetWidth - 70}), redraw: drawChart, minBars: 15});
+cv.onmousemove = e => { if (!CH) return; const r = cv.getBoundingClientRect(), [from, to] = CZ.view(), step = (r.width - 70) / (to - from);
+  hover = from + Math.floor((e.clientX - r.left) / step); const b = CH.bars[hover];
   const tip = $('c-tip'); if (b) { tip.hidden = false; tip.innerHTML = `${when(b.t, CH.timeframe)} · O ${fmt(b.o)} H ${fmt(b.h)} L ${fmt(b.l)} C <b>${fmt(b.c)}</b> · Vol ${fmt(b.v, 0)}`; }
   drawChart(); };
 cv.onmouseleave = () => { hover = null; $('c-tip').hidden = true; drawChart(); };
@@ -553,10 +635,13 @@ function showReport(r) {
       <div class="muted small">Capital ₹${fmt(o.capital ?? a.capital, 0)} (₹${fmt(a.capital, 0)} per symbol). ${esc(r.source)}</div>
       ${r.notes.length ? `<div class="warn">${r.notes.map(esc).join('<br>')}</div>` : ''}
       <canvas class="eq" id="r-eq"></canvas></div>
+    ${chargesBreakdown(r)}
+    <div class="desk-grid"><div class="card table-card"><b>Why trades exited</b>${reasonBreakdown(r.trades) || '<div class="muted small">No trades.</div>'}</div>
+      ${''}<div class="card"><b>Settings used in this backtest</b><div class="muted small">A snapshot taken when the test ran; later edits to the algo do not change it.</div>${settingsUsed(a)}</div></div>
     <div class="card table-card"><div class="bar"><b>Symbols</b><span class="muted">Showing ${r.symbols.length} symbols</span></div><div class="table-scroll" style="max-height:420px"><table id="r-sym"></table></div></div>
     <div class="card table-card"><div class="bar"><b>Trades</b><span class="muted">${r.trades.length} trades (latest first)</span></div><div class="table-scroll" style="max-height:480px"><table>
-      <thead><tr><th>Symbol</th><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Reason</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead>
-      <tbody>${r.trades.slice().reverse().slice(0, 1500).map(t => `<tr><td><span class="sym-link" data-s="${esc(t.symbol)}">${esc(t.symbol)}</span></td><td>${t.side}</td><td>${when(t.entry_time, r.timeframe)}</td><td>${when(t.exit_time, r.timeframe)}</td><td>${t.qty}</td><td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td><td>${esc(t.reason)}</td><td class="${cls(t.gross)}">${money(t.gross)}</td><td>${fmt(t.charges)}</td><td class="${cls(t.net)}">${money(t.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
+      <thead><tr><th>Symbol</th><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead>
+      <tbody>${r.trades.slice().reverse().slice(0, 1500).map(t => `<tr><td><span class="sym-link" data-s="${esc(t.symbol)}">${esc(t.symbol)}</span></td><td>${t.side}</td><td>${when(t.entry_time, r.timeframe)}</td><td>${when(t.exit_time, r.timeframe)}</td><td>${t.qty}</td><td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td>${whyCell(t)}<td class="${cls(t.gross)}">${money(t.gross)}</td><td>${fmt(t.charges)}</td><td class="${cls(t.net)}">${money(t.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
   let sk = 'total_pnl', sd = -1;
   const COLS = [['symbol', 'Symbol'], ['trades', 'Total Trades'], ['total_pnl', 'Total P&L'], ['return_pct', 'Perc %'], ['max_drawdown_pct', 'Max DD %'], ['win_streak', 'Win Streak'], ['lose_streak', 'Lose Streak'], ['win_rate', 'Win Rate %'], ['sharpe', 'Sharpe'], ['profit_factor', 'Profit Factor'], ['charges', 'Charges']];
   const drawSym = () => { const rows = [...r.symbols].sort((x, y) => ((x[sk] ?? -1e18) > (y[sk] ?? -1e18) ? 1 : -1) * sd);
@@ -567,8 +652,8 @@ function showReport(r) {
   drawSym();
   $('r-back').onclick = showHistory; $('r-new').onclick = showSetup;
   $('r-csv-sym').onclick = () => csv(`${r.name}-symbols.csv`, COLS.map(c => c[0]), r.symbols.map(s => COLS.map(c => s[c[0]] ?? s.error ?? '')));
-  $('r-csv-tr').onclick = () => csv(`${r.name}-trades.csv`, ['symbol', 'side', 'entry_time', 'exit_time', 'qty', 'entry', 'exit', 'reason', 'gross', 'charges', 'net'],
-    r.trades.map(t => [t.symbol, t.side, new Date(t.entry_time).toISOString(), new Date(t.exit_time).toISOString(), t.qty, t.entry, t.exit, t.reason, t.gross, t.charges, t.net]));
+  $('r-csv-tr').onclick = () => csv(`${r.name}-trades.csv`, ['symbol', 'side', 'entry_time', 'exit_time', 'qty', 'entry', 'exit', 'reason', 'exit_detail', 'entry_detail', 'gross', 'charges', 'net'],
+    r.trades.map(t => [t.symbol, t.side, new Date(t.entry_time).toISOString(), new Date(t.exit_time).toISOString(), t.qty, t.entry, t.exit, t.reason, t.exit_detail ?? '', t.entry_detail ?? '', t.gross, t.charges, t.net]));
   drawEquity($('r-eq'), r.curve, o.capital ?? a.capital);
 }
 function drawEquity(cv, curve, base) {
@@ -587,9 +672,13 @@ function drawEquity(cv, curve, base) {
 
 // ------------------------------------------------------------ init
 (async function init() {
-  fetch('/api/nse/paper/symbols').then(r => r.ok ? r.json() : null).then(d => { if (d?.symbols?.length) { ALL_NSE = d.symbols; renderScreenerPick(); renderWatch(); } }).catch(() => {});
+  fetch('/api/nse/paper/symbols').then(r => r.ok ? r.json() : null).then(d => { if (d?.symbols?.length) {
+    ALL_NSE = d.symbols; renderScreenerPick(); renderWatch();
+    // every NSE stock in the symbol suggestions (algo, chart, screener inputs), with the company name
+    $('sym-list').innerHTML = ALL_NSE.map(r => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join('');
+  } }).catch(() => {});
   META = await api('/meta');
-  $('sym-list').innerHTML = META.universe.map(s => `<option value="${s}">`).join('');
+  if (!ALL_NSE.length) $('sym-list').innerHTML = META.universe.map(s => `<option value="${s}">`).join('');
   await loadScreeners(); try { DASH = (await api('/dashboard-lists')).lists; renderScreenerPick(); } catch (e) {} await loadAlgos(); setPeriod(30);
   const tab = location.hash.slice(1); showTab(['desk', 'chart', 'algo', 'screener', 'backtest', 'paper'].includes(tab) ? tab : (new URLSearchParams(location.search).get('symbol') ? 'chart' : 'desk'));
   const want = new URLSearchParams(location.search).get('symbol');

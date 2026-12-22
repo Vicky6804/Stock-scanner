@@ -173,6 +173,10 @@ def research_terminal():
 def nse_studio():
     return (BASE_DIR / 'static' / 'nse.html').read_text(encoding='utf-8')
 
+@app.get('/nse/paper-admin', response_class=HTMLResponse)
+def nse_paper_admin():
+    return (BASE_DIR / 'static' / 'paper-admin.html').read_text(encoding='utf-8')
+
 @app.get('/health')
 def health():
     return {'status': 'ok', 'snapshot_available': _scan_result is not None}

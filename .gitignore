@@ -20,3 +20,5 @@ data/nse_studio.tmp
 data/nse_ticks.sqlite3*
 data/nse_paper.sqlite3*
 data/nse_symbols.json
+research/nse_intraday/store/
+research/**/__pycache__/

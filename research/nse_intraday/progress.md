@@ -56,7 +56,10 @@ Full write-up: [docs/NSE_SHORTLIST_STRATEGIES.md](../../docs/NSE_SHORTLIST_STRAT
 | 1 Jan – 23 Dec 2025 | Part A. S1–S10 have not been run on them, but part B's 2025 test quarters are no longer fully blind. |
 | 25 Nov – 24 Dec 2026 | Part A. **21 of these 22 sessions are inside the locked year of Stage 6.** |
 
-Candles from 27 Nov to 31 Dec 2024 and from Oct – Nov 2026 only warmed up indicators.
+Two more things to know:
+
+- Older candles only fed indicators: 1-minute from 27 Nov 2024 and Oct 2026, daily from 4 Nov 2024 and Aug 2026.
+- The dashboard's saved daily candles also cover the rest of the locked year, because they come in one download. No trade was tested on those days.
 
 ### Next
 

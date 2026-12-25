@@ -121,6 +121,7 @@ Shared by all five:
 - Orders fill at the open one minute after the candle closes, with 0.04% slippage each side. Stops and targets are followed on 1-minute candles. If both are hit in one minute the stop counts, and a target needs a trade beyond its price.
 - Candles are free Upstox 1-minute data, cached in `data/archive-nse/shortlist/`.
 - NIFTY 500 members come from the list nearest each day: archived copies of 16 Jun 2025 and 7 Jan 2026 and the 24 Dec 2026 list. For 1 January to 27 March 2025, the changes NSE announced on 21 February and 17 March 2025 were undone. Stocks that joined the index later are therefore not in the 2025 tests.
+- **Missing stocks:** some past members are no longer in Upstox's stock list, so they have no candles and were left out: 8 of 500 in autumn 2025 (AKZOINDIA, GSPL, GUJGASLTD, HEG, ICICIPRULI, JBCHEPHARM, LTIM, MAHSCOOTER) and 3 or 4 of about 500 in January – September 2025 (GSPL, JBCHEPHARM, PEL, and RAJESHEXPO until March).
 - **Not covered:** the scanner also drops stocks with a wide bid/ask spread, and past order books are not published.
 - **Live list against replay:** the live scanner uses Yahoo 5-minute bars. At seven moments on 24 Dec 2026, its rules on Yahoo bars and the replay shared 131 of 140 stocks. Against the list the live scanner itself showed after that day's close, the replay shared 18 of 20 when given the same final NSE prices, and 13 of 20 at 15:30, before the closing auction moved prices.
 
@@ -133,10 +134,10 @@ Shared by all five:
 
 ## Dates already used
 
-- **25 Nov – 24 Dec 2026** was used to choose the rules. All but the last day is inside the locked final-test year in `research/nse_intraday/progress.md`, so those days no longer count as unseen for Stage 6. Candles from October and November before that only warmed up indicators.
+- **25 Nov – 24 Dec 2026** was used to choose the rules. All but the last day is inside the locked final-test year in `research/nse_intraday/progress.md`, so those days no longer count as unseen for Stage 6. Candles before that, 1-minute from October and daily from August 2026, only fed indicators.
 - **1 Oct – 23 Dec 2025** was the unseen test, and was then used for the 377-variant comparison, so it is no longer unseen either.
 - Company announcements were downloaded for one extra day before each period (30 Sep 2025 and 24 Nov 2026) and not used.
-- **1 Jan – 30 Sep 2025** was used once to test the frozen team and then in the last search, both with the owner's yes. Candles from 27 Nov to 31 Dec 2024 only warmed up indicators.
+- **1 Jan – 30 Sep 2025** was used once to test the frozen team and then in the last search, both with the owner's yes. Candles before that, 1-minute from 27 November and daily from 4 November 2024, only fed indicators.
 - **Still unseen:** 28 Dec 2026 onward (the "New days" button in Backtest). Days before 2025 and the rest of the locked year need a yes from the owner first.
 
 Code: `app/nse_shortlist.py` (replay and backtest), `app/nse_presets.py` (the strategies and their results), `tests/test_nse_shortlist.py`. Research scripts, with how to run them again: [research/nse_shortlist](../research/nse_shortlist/README.md).

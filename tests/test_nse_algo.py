@@ -353,3 +353,31 @@ class AtrAndRiskExitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(nse_algo, 'STORE', Path(d) / 'store.json'):
             saved = nse_algo.save_algo(a); loaded = next(x for x in nse_algo.list_algos() if x['id'] == saved['id'])
         self.assertEqual(Algo(**{k: v for k, v in loaded.items() if k in Algo.model_fields}).model_dump(), dict(a.model_dump(), id=saved['id']))
+
+
+def test_backtests_read_older_minutes_from_the_second_source(monkeypatch):
+    """Yahoo drops 1-minute prices after about 7 days; an older day must still be testable, inside the asked period only."""
+    from datetime import datetime, timedelta
+    from app import archive_nse, nse_algo as A, nse_shortlist as N
+    day = datetime.now(A.IST).replace(hour=9, minute=15, second=0, microsecond=0) - timedelta(days=20)
+    while day.weekday() > 4: day -= timedelta(days=1)
+    rows = [[(day + timedelta(minutes=m)).isoformat(), 100 + m, 101 + m, 99 + m, 100.5 + m, 10, 0] for m in range(-5, 380)][::-1]
+    monkeypatch.setattr(archive_nse, 'instrument_keys', lambda now: {'OLD': 'NSE_EQ|X'}); monkeypatch.setattr(N, '_candles', lambda path: rows)
+    monkeypatch.setattr(A, 'candles', lambda *a: ['yahoo']); A._cache.clear()
+    midnight = int(day.replace(hour=0, minute=0).timestamp() * 1000)
+    one, source = A.backtest_candles('OLD', '1m', midnight, midnight + 86400000); three, _ = A.backtest_candles('OLD', '3m', midnight, midnight + 86400000)
+    assert 'Upstox' in source and len(one) == 375 and [b['o'] for b in one[:2]] == [100, 101]
+    assert len(three) == 125 and (three[0]['o'], three[0]['h'], three[0]['c'], three[0]['v']) == (100, 103, 102.5, 30)
+    now = int(datetime.now().timestamp() * 1000); assert A.backtest_candles('OLD', '1m', now - 86400000, now) == (['yahoo'], 'Yahoo Finance (free)')
+    assert A.backtest_candles('MISSING', '1m', midnight, midnight + 86400000)[0] == ['yahoo']
+    A._cache.clear()
+
+
+def test_last_updated_strategy_is_listed_first_and_teams_stay_together():
+    from app.nse_algo import newest_first
+    row = lambda i, t, members=(): dict(id=i, updated=t, strategy=dict(members=list(members)))
+    names = lambda *rows: [a['id'] for a in newest_first(rows)]
+    assert names(row('a', '1'), row('b', '3'), row('c', '2')) == ['b', 'c', 'a']
+    assert names(row('t', '1', 'yx'), row('x', '1'), row('n', '1'), row('y', '1')) == ['t', 'y', 'x', 'n']     # same time: the team's own order
+    assert names(row('x', '1'), row('y', '1'), row('n', '2'), row('t', '5', 'xy')) == ['t', 'x', 'y', 'n']     # editing a team brings its strategies along
+    assert names(row('t', '1', 'xy'), row('x', '1'), row('y', '4'), row('n', '2')) == ['y', 'n', 't', 'x']     # an edited member goes to the top itself

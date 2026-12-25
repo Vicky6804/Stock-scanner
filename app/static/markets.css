@@ -25,3 +25,4 @@ table{margin-top:6px}th{font-size:12px;font-weight:400;letter-spacing:0;text-tra
 @media(max-width:640px){main{padding:8px 8px 24px}.sitenav{padding:0 6px}.sitenav .site-brand{font-size:0;gap:0;padding:0 6px}.sitenav a{padding:0 8px;font-size:13px}.site-end select,.site-end #refresh{display:none}.market-tabs{width:100%}.market-tabs button{flex:1}.nse-test{margin-left:0}.primary-nav{top:44px;padding:0 6px}.benchmark{flex-basis:200px}.market-chart{height:460px}}
 @media print{.sitenav{display:none}}
 .scroll .empty{padding:10px 14px}
+#nse-practice{margin-left:0;padding:6px 12px;border-radius:4px;background:var(--tv-blue);color:#fff;font-weight:600}

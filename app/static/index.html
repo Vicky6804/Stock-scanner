@@ -19,7 +19,7 @@
   <a class="skip-link" href="#workspace-main">Skip to workspace</a>
   <header class="sitenav">
     <a class="site-brand" href="/" aria-label="Momentum Desk markets"><img src="/static/favicon.svg" alt="">Momentum Desk</a>
-    <a href="/" aria-current="page">Markets</a><a href="/nse">NSE</a><a href="/lab">Strategy Lab</a>
+    <a href="/" aria-current="page">Markets</a><div class="site-sub"><a href="/nse">NSE</a><div class="site-drop"><a href="/nse">NSE desk</a><a href="/nse/practice">Practice a past day</a></div></div><a href="/lab">Strategy Lab</a>
     <div class="site-end">
       <span id="status" role="status">Connecting to market feeds</span>
       <label for="interval" class="sr-only">Dashboard refresh frequency</label>
@@ -43,6 +43,7 @@
       </nav>
       <span id="market-source" class="muted">Binance Spot · USDT pairs</span>
       <a id="nse-test" class="nse-test" href="/nse" hidden title="Chart, backtest and paper trade this stock">Open on the NSE chart</a>
+      <a id="nse-practice" class="nse-test" href="/nse/practice" hidden title="Trade a past market day as if it were live, with practice money">Practice a past day</a>
     </div>
 
     <section id="market-overview" class="market-context" aria-label="Market benchmarks">

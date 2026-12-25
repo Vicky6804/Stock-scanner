@@ -13,6 +13,7 @@ through a level fills at the open). Every order is charged with Zerodha-style In
 (app.quant.india_costs). No orders are ever sent to a broker.
 """
 import json
+import logging
 import math
 import statistics
 import threading
@@ -231,6 +232,19 @@ def team_of(algo, algos):
     return out
 
 
+def newest_first(algos):
+    """Last created or updated on top. A team's strategies stay right below it, except one that was changed after the team."""
+    when = lambda a: a.get('updated') or ''; ordered = sorted(algos, key=when, reverse=True); by_id, out = {a['id']: a for a in algos}, {}
+    for a in ordered:
+        if a['id'] in out: continue
+        team = next((t for t in ordered if a['id'] in t['strategy'].get('members', []) and when(t) >= when(a)), None)
+        for x in [a] if not team else [team]:
+            out[x['id']] = x
+            for m in x['strategy'].get('members', []):
+                if m in by_id and when(by_id[m]) <= when(x): out.setdefault(m, by_id[m])
+    return list(out.values())
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
@@ -262,6 +276,41 @@ def candles(symbol, interval, start_ms, end_ms):
         _cache.clear()
     _cache[key] = bars
     return bars
+
+
+DEEP_DAYS = {'1m': 90, '3m': 90, '5m': 365, '15m': 365}      # how far back a backtest may go with the second free source
+
+
+def backtest_candles(symbol, interval, start_ms, end_ms):
+    """(candles, source) for a backtest. Yahoo keeps 1 and 3-minute prices for about 7 days and 5 and 15-minute prices for 59,
+    so an older start is read from Upstox's free 1-minute history instead."""
+    now = int(datetime.now().timestamp() * 1000); keep = SUPPORTED.get('1m' if interval == '3m' else interval)
+    if interval in DEEP_DAYS and keep and start_ms < now - keep * 86400000:
+        try:
+            bars = _deep_candles(symbol, max(start_ms, now - DEEP_DAYS[interval] * 86400000), min(end_ms, now))
+            if bars: return (bars if interval == '1m' else aggregate(bars, int(interval[:-1]))), 'Upstox 1-minute history (free)'
+        except Exception:
+            logging.getLogger(__name__).warning('Older candles unavailable for %s', symbol, exc_info=True)
+    return candles(symbol, interval, start_ms, end_ms), 'Yahoo Finance (free)'
+
+
+def _deep_candles(symbol, start_ms, end_ms):
+    """1-minute candles from Upstox, oldest first; today's come from the same source's live-day list."""
+    from urllib.parse import quote
+    from app import archive_nse, nse_shortlist
+    now = datetime.now(IST); first, last, today = _ist(start_ms).date(), _ist(end_ms - 1).date(), now.date(); key = ('deep', symbol, first, last, now.strftime('%Y%m%d%H%M') if last >= today else '')
+    if key in _cache: return _cache[key]
+    k = quote(archive_nse.instrument_keys(now)[symbol], safe=''); rows, a = [], first
+    while a <= min(last, today - timedelta(days=1)):                 # one request covers at most a month
+        b = min(a + timedelta(days=27), last, today - timedelta(days=1)); rows += nse_shortlist._candles(f'/{k}/minutes/1/{b}/{a}'); a = b + timedelta(days=1)
+    if last >= today and today.weekday() < 5: rows += nse_shortlist._candles(f'/intraday/{k}/minutes/1')
+    out = {}
+    for r in rows:
+        t = int(datetime.fromisoformat(r[0]).timestamp() * 1000)
+        if start_ms <= t < end_ms and t + 60000 <= now.timestamp() * 1000 and in_session(t, '1m'): out[t] = dict(t=t, end=t + 59999, o=float(r[1]), h=float(r[2]), l=float(r[3]), c=float(r[4]), v=float(r[5]))
+    bars = [out[t] for t in sorted(out)]
+    if len(_cache) > 300: _cache.clear()
+    _cache[key] = bars; return bars
 
 
 def aggregate(bars, minutes):
@@ -1075,19 +1124,19 @@ def backtest(req: BacktestRun):
     tf = algo.timeframe; warmup = {'15s': 1, '30s': 1, '45s': 1, '1m': 2, '3m': 3, '5m': 7, '15m': 15, '1d': 420}[tf] * 86400000
     notes = []
     history = sorted(label(o) for o in {o.kind: o for c in _conditions(algo.strategy) for o in (c.left, c.right) if o.kind in MULTI_DAY}.values())
-    if history and tf in ('5m', '15m'): warmup = 35 * 86400000
+    if history and tf in DEEP_DAYS: warmup = 35 * 86400000
     elif history and tf != '1d':
-        notes.append(f"{', '.join(history)} need two to four weeks of earlier candles, which free {TIMEFRAMES[tf]} data does not cover, so these rules can never be true here. Use 5 or 15 minutes, or the momentum shortlist as the symbols.")
+        notes.append(f"{', '.join(history)} need two to four weeks of earlier candles, which free {TIMEFRAMES[tf]} data does not cover, so these rules can never be true here. Use 1 minute or longer, or the momentum shortlist as the symbols.")
 
     def one(sym):
         try:
-            bars = candles(sym, tf, start_ms - warmup, end_ms)
+            bars, source = backtest_candles(sym, tf, start_ms - warmup, end_ms)
         except Exception as exc:
             return dict(symbol=sym, error=str(exc)[:160])
         if len(bars) < 30:
             if tf in nse_recorder.SECONDS:
                 return dict(symbol=sym, error=f'only {len(bars)} {TIMEFRAMES[tf]} candles recorded so far; the live recorder adds them while NSE is open (09:15-15:30 IST)')
-            return dict(symbol=sym, error=f'only {len(bars)} candles available')
+            return dict(symbol=sym, error=f'only {len(bars)} {TIMEFRAMES[tf]} candles available for these dates; the test needs at least 30')
         first = next((i for i, b in enumerate(bars) if b['t'] >= start_ms), None)
         if first is None: return dict(symbol=sym, error='no candles in the chosen period')
         trades, curve, overlays, panes, markers = run_symbol(algo, bars, tf, start_ms)
@@ -1102,7 +1151,7 @@ def backtest(req: BacktestRun):
             while k < len(exits) and exits[k]['exit_time'] <= t: eq += exits[k]['net']; k += 1
             rebuilt.append([t, round(eq, 2)])
         covered = (_ist(bars[first]['t']).date(), _ist(bars[-1]['t']).date())
-        return dict(symbol=sym, trades=trades, curve=rebuilt, metrics=metrics(trades, rebuilt, algo.capital), covered=covered,
+        return dict(symbol=sym, trades=trades, curve=rebuilt, metrics=metrics(trades, rebuilt, algo.capital), covered=covered, source=source,
                     first=first, bars=len(bars) - first)
 
     with ThreadPoolExecutor(8) as pool:
@@ -1128,7 +1177,7 @@ def backtest(req: BacktestRun):
                   trades=all_trades[-2000:], curve=curve,
                   charges_breakdown={k: round(sum(t['charges_parts'][k] for t in all_trades), 2) for k in PARTS},
                   charges_used=describe_charges(algo.charges),
-                  source='Data: Yahoo Finance (free). Charges: ' + describe_charges(algo.charges) + '.')
+                  source='Data: ' + (' and '.join(sorted({r['source'] for r in ok})) or 'none') + '. Charges: ' + describe_charges(algo.charges) + '.')
     return _keep(req, algo, report)
 
 
@@ -1229,7 +1278,7 @@ def meta():
 @router.get('/algos')
 def list_algos():
     from app.nse_presets import tested
-    algos = db()['algos']; return [dict(a, tested=t) if (t := tested(a, algos)) else a for a in algos]
+    algos = newest_first(db()['algos']); return [dict(a, tested=t) if (t := tested(a, algos)) else a for a in algos]
 
 
 @router.get('/shortlist/progress')

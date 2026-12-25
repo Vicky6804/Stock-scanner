@@ -13,7 +13,7 @@ const TF = {'15s': '15 seconds', '30s': '30 seconds', '45s': '45 seconds', '1m':
 const TF_ADJ = Object.fromEntries(Object.entries(TF).map(([k, v]) => [k, v.replace(' ', '-').replace(/s$/, '')]));   // "5-minute" candles
 const SECONDS = new Set(['15s', '30s', '45s']), SHORTLIST_TF = new Set(['3m', '5m', '15m']);
 let REC = null;
-const HISTORY = {'1m': 7, '3m': 7, '5m': 59, '15m': 59, '1d': null};
+const HISTORY = {'1m': 90, '3m': 90, '5m': 365, '15m': 365, '1d': null};      // days a backtest can go back
 let META = {universe: []}, ALGOS = [], SCREENERS = [], SCREEN_ROWS = [], DASH = {};
 let NAMES = {}, ALL_NSE = [], WATCH_ALL = false, WATCH_DEFAULTED = false;  // every NSE-listed equity, for search and the "All NSE" list
 
@@ -227,7 +227,7 @@ function renderAlgos() {
     const card = document.createElement('div'); card.className = 'algo-card' + (!team && inTeam.length ? ' member' : '');       // a team's own strategies sit indented below it
     card.innerHTML = `<button class="play" title="Backtest this algo">▶</button>
       <div><h3>${esc(a.name)}</h3><div class="meta"><span class="pill">${TF[a.timeframe]}</span>${a.tested ? '' : `<span>${esc(strategySummary(a))}</span>`}</div>
-      <div class="meta"><span>${esc(symbolsSummary(a))}</span><span>${esc(a.direction === 'both' ? 'Long & short' : a.direction === 'long' ? 'Long only' : 'Short only')}</span><span>${esc(exitSummary(a))}</span><span>Last updated: ${new Date(a.updated).toLocaleDateString('en-IN')}</span></div>${a.tested ? testedHtml(a.tested) : ''}${team ? `<details class="how-box"><summary>How each strategy works</summary>${membersTable(team)}</details>` : ''}</div>
+      <div class="meta"><span>${esc(symbolsSummary(a))}</span><span>${esc(a.direction === 'both' ? 'Long & short' : a.direction === 'long' ? 'Long only' : 'Short only')}</span><span>${esc(exitSummary(a))}</span><span>Last updated: ${new Date(a.updated).toLocaleString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})}</span></div>${a.tested ? testedHtml(a.tested) : ''}${team ? `<details class="how-box"><summary>How each strategy works</summary>${membersTable(team)}</details>` : ''}</div>
       <div class="menu"><button class="icon-btn" title="More">⋮</button><div class="menu-list" hidden>
         <button data-act="edit">Edit</button><button data-act="chart">Show on chart</button><button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div></div>`;
     card.querySelector('.play').onclick = () => { showTab('backtest'); showSetup(); $('b-algo').value = a.id; algoPicked(); };

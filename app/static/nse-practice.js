@@ -30,6 +30,10 @@
   const call = async (path, body) => { const r = await realFetch(BASE + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'}), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Check the date, time and balance.'); return d; };
   const toast = text => { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(t._p); t._p = setTimeout(() => t.hidden = true, 5000); };
 
+  // Back goes to the page you came from (home or NSE); opened directly, it goes to NSE
+  const from = (() => { try { const u = new URL(document.referrer); if (u.origin === location.origin && u.pathname !== location.pathname) sessionStorage.setItem('practice.from', u.pathname + u.search + u.hash); } catch { /* opened directly */ } return sessionStorage.getItem('practice.from') || '/nse'; })();
+  const back = `<a class="btn sm pr-back" href="${esc(from)}" title="Leave practice. Your practice day is kept.">← Back</a>`;
+
   // ---------------------------------------------------------- the clock
   const dayText = d => new RealDate(d + 'T12:00:00Z').toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
   const minuteOf = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m - 555; };
@@ -52,9 +56,9 @@
   function bar() {
     const el = $('practice-bar'); el.hidden = false;
     if (!el.firstChild) {
-      el.innerHTML = `<b class="pr-tag">Practice</b><span id="pr-day"></span><b id="pr-time"></b><button class="btn primary sm" id="pr-play"></button><button class="btn sm" id="pr-1">+1 min</button><button class="btn sm" id="pr-5">+5 min</button>
+      el.innerHTML = back + `<b class="pr-tag">Practice</b><span id="pr-day"></span><b id="pr-time"></b><button class="btn primary sm" id="pr-play"></button><button class="btn sm" id="pr-1">+1 min</button><button class="btn sm" id="pr-5">+5 min</button>
         <label>Speed<select id="pr-speed"><option value="1">1x (live)</option><option value="6">6x</option><option value="12">12x</option><option value="30">30x</option></select></label>
-        <label>Go to<input type="time" id="pr-to" min="09:15" max="15:30"></label><button class="btn sm" id="pr-go">Go</button><span class="grow"></span><button class="btn sm" id="pr-review">My trades</button><button class="btn sm" id="pr-new">New day</button><a class="btn sm" href="/nse">Back to live</a>`;
+        <label>Go to<input type="time" id="pr-to" min="09:15" max="15:30"></label><button class="btn sm" id="pr-go">Go</button><span class="grow"></span><button class="btn sm" id="pr-review">My trades</button><button class="btn sm" id="pr-new">New day</button>`;
       $('pr-speed').value = speed; if (!$('pr-speed').value) $('pr-speed').value = speed = 6;
       $('pr-play').onclick = () => play(!playing); $('pr-1').onclick = () => step(S.minute + 1); $('pr-5').onclick = () => step(S.minute + 5);
       $('pr-speed').onchange = e => { speed = Number(e.target.value); since = performance.now(); localStorage.setItem('practice.speed', speed); };
@@ -70,13 +74,13 @@
   function dialog(id, html) { let d = $(id); if (!d) { d = document.createElement('dialog'); d.id = id; d.className = 'practice-dialog'; document.body.append(d); } d.innerHTML = html; if (!d.open) d.showModal(); return d; }
   async function start(day, time, capital) { await call('/start', {day, time, capital}); localStorage.removeItem('practice.guard'); localStorage.setItem('nse.g-cap', capital); location.reload(); }
   async function setup() {
-    const d = dialog('pr-setup', `<h2>Practice a past market day</h2><p class="muted">The page goes back to the day and time you pick. You see only what was known at that minute, and you trade with practice money.</p><p class="muted" id="pr-load">Reading the trading days…</p>`);
+    const d = dialog('pr-setup', `<h2>Practice a past market day</h2><p class="muted">The page goes back to the day and time you pick. You see only what was known at that minute, and you trade with practice money.</p><p class="muted" id="pr-load">Reading the trading days…</p>${S?.active ? '' : back}`);
     d.oncancel = e => { if (!S?.active) e.preventDefault(); };
     let info; try { info = await call('/days'); } catch (e) { $('pr-load').textContent = e.message; return; }
     const {days, results} = info, last = days.at(-1);
     d.innerHTML = `<h2>Practice a past market day</h2><p class="muted">The page goes back to the day and time you pick. You see only what was known at that minute, and you trade with practice money.</p>
       <form><div class="grid3"><label>Day<input type="date" id="pr-date" min="${days[0]}" max="${last}" value="${last}" required></label><label>Start time<input type="time" id="pr-start" min="09:15" max="15:29" value="09:15" required></label><label>Practice balance (₹)<input type="number" id="pr-cap" min="1000" step="1" value="${S?.capital || 100000}" required></label></div>
-      <p class="msg err" id="pr-err"></p><p class="muted small" id="pr-note"></p><div class="form-actions"><button type="button" class="btn" id="pr-random">Random day</button><span class="grow"></span>${S?.active ? '<button type="button" class="btn" id="pr-cancel">Cancel</button>' : '<a class="btn" href="/nse">Back to live</a>'}<button type="submit" class="btn primary" id="pr-begin">Start the day</button></div></form>
+      <p class="msg err" id="pr-err"></p><p class="muted small" id="pr-note"></p><div class="form-actions"><button type="button" class="btn" id="pr-random">Random day</button><span class="grow"></span>${S?.active ? '<button type="button" class="btn" id="pr-cancel">Cancel</button>' : back.replace(' sm', '')}<button type="submit" class="btn primary" id="pr-begin">Start the day</button></div></form>
       <p class="muted small">${days.length} market days, ${dayText(days[0])} to ${dayText(last)}.</p>
       ${results.length ? `<h3>Your practice days</h3><div class="table-scroll"><table><thead><tr><th>Day</th><th>From</th><th>To</th><th>Trades</th><th>Won</th><th>Net P&amp;L</th><th>% of balance</th></tr></thead><tbody>${results.map(r => `<tr><td>${dayText(r.day)}</td><td>${clock(r.start)}</td><td>${clock(r.minute)}</td><td>${r.trades}</td><td>${r.wins}</td><td class="${cls(r.net)}">${money(r.net)}</td><td class="${cls(r.net)}">${fmt(r.net / r.capital * 100)}%</td></tr>`).join('')}</tbody></table></div>` : ''}`;
     $('pr-random').onclick = () => { $('pr-date').value = days[Math.floor(Math.random() * days.length)]; };
@@ -96,8 +100,8 @@
   }
 
   async function opening() {
-    const el = $('practice-bar'); el.hidden = false; el.textContent = `Opening ${dayText(S.day)}…`;
-    const watch = setInterval(async () => { try { const p = await call('/progress'); if (/^Down/.test(p.text)) el.textContent = `Opening ${dayText(S.day)}. ${p.text}: ${p.done} of ${p.total}`; } catch { /* only a hint */ } }, 1500);
+    const el = $('practice-bar'); el.hidden = false; el.innerHTML = back + '<span></span>'; const note = el.lastChild; note.textContent = `Opening ${dayText(S.day)}…`;
+    const watch = setInterval(async () => { try { const p = await call('/progress'); if (/^Down/.test(p.text)) note.textContent = `Opening ${dayText(S.day)}. ${p.text}: ${p.done} of ${p.total}`; } catch { /* only a hint */ } }, 1500);
     try { await call('/scan'); } finally { clearInterval(watch); el.textContent = ''; }
   }
 

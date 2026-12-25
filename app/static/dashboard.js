@@ -97,6 +97,7 @@ function updateNseLink(activeMarket, symbol) {
   const link = byId("nse-test");
   if (!link) return;
   const nse = activeMarket === "indian_stocks";
+  byId("nse-practice").hidden = !nse;
   link.hidden = !nse;
   if (nse) {
     const plain = symbol.replace(/\.NS$/, "");

@@ -1,0 +1,12 @@
+real RULES fair -0.29% a day (-0.57 to -0.00), 102/265 days in profit, 3.6 trades a day | Q1 +0.13 Q2 -0.03 Q3 -0.55 Q4 -0.67 Dec26 -0.45 | hindsight +0.86% a day (+0.51 to +1.21), 151/265 days in profit | 132s
+  bar for two looks: average minus 2.3 standard errors = -0.61
+  by month: {202501: -0.35, 202502: 0.69, 202503: 0.13, 202504: -0.29, 202505: -0.21, 202506: 0.39, 202507: -0.65, 202508: -0.59, 202509: -0.41, 202510: -0.22, 202511: -0.95, 202512: -0.89, 202612: -0.45}
+  4,808,160 rules looked at; the team picked on all days (hindsight only):
+    SHORT vwap_lost    3m last hour   09:20-10:00  up >2% today + 5-day gain >2%                  stop 2 ATR, target 3R alone +0.32, 471 trades | Q1 +0.72 Q2 +0.40 Q3 +0.14 Q4 -0.09 Dec26 +0.50
+    BUY  macd_x       3m last hour   09:20-10:00  5-day loss + daily range >4%                   stop 3 ATR, target 2R alone +0.14, 150 trades | Q1 +0.39 Q2 +0.09 Q3 -0.01 Q4 +0.05 Dec26 +0.21
+    BUY  high60       5m last hour   10:00-13:00  daily range >3% + candle volume <1x            stop 2 ATR alone +0.07, 229 trades | Q1 -0.08 Q2 +0.19 Q3 +0.10 Q4 +0.00 Dec26 +0.21
+    SHORT rsi70       15m last hour   09:20-10:00  up >1% today + EMA20 < EMA50                   stop 2 ATR alone +0.09, 186 trades | Q1 +0.04 Q2 +0.05 Q3 +0.02 Q4 +0.14 Dec26 +0.31
+    BUY  pdh         15m last hour   10:00-11:30  daily range >4% + ADX >35                      stop 2 ATR, target 2R alone +0.11, 171 trades | Q1 +0.24 Q2 +0.08 Q3 +0.04 Q4 +0.02 Dec26 +0.30
+    BUY  vwap_back    3m last hour   11:30-14:15  5-day loss + RSI >70                           stop 3 ATR alone +0.11, 150 trades | Q1 +0.23 Q2 +0.06 Q3 +0.03 Q4 +0.11 Dec26 +0.23
+real MODEL fair -0.16% a day (-0.40 to +0.08), 117/265 days in profit, 3.5 trades a day | Q1 +0.11 Q2 -0.20 Q3 -0.16 Q4 -0.60 Dec26 +0.34 | link between forecast and result +0.056 (t +5.0) | average minus 2.3 standard errors = -0.44 | 169s
+  by month: {202501: 0.73, 202502: -0.74, 202503: 0.25, 202504: 0.31, 202505: -0.25, 202506: -0.62, 202507: 0.28, 202508: -0.04, 202509: -0.72, 202510: -0.66, 202511: -0.77, 202512: -0.33, 202612: 0.34}

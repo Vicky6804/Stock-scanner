@@ -1,0 +1,22 @@
+{
+ "frozen_at": "2026-12-24T20:54:34",
+ "timeframe": "5-minute candles",
+ "universe": "momentum shortlist rebuilt every 5 minutes; stock must be on it at the signal (EMA pullback: within the last hour)",
+ "common": "5-day return before today > 3%; entries 10:00-13:00; market order 1 minute after the candle closes; stop 3 x ATR(14); target 3R; everything closed at 15:10; one trade per stock per day; charges + 0.04% slippage per side",
+ "strategies": [
+  "Tight-base breakout",
+  "EMA pullback",
+  "MACD second wind",
+  "Relative strength",
+  "ADX trend"
+ ],
+ "account": "Rs 1,00,000, 5x MIS, max 4 trades/day, max 3 open, risk 1%/trade, no new trades after -2% realised, highest RVOL first",
+ "pass_marks": "pooled five: net per trade above 0 on 10-24 Dec; each strategy judged on net per trade above 0; 1%/day claim needs the unseen average day near 1%",
+ "looks_at_build_half": "about 280 (exits, ideas, features, filters, timeframes)",
+ "code_sha256": {
+  "final.py": "b3aa211a82f11319",
+  "account.py": "4e6b11deaa04b0c9",
+  "lab.py": "912f30ba1b6a8979",
+  "scan.py": "dd9eff76c286b67e"
+ }
+}

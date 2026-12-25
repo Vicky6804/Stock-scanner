@@ -1,0 +1,8 @@
+plant:2:.45    FAIR: steady+greedy +0.44 (3.7), steady+top +0.51 (3.8), plain+greedy +0.37 (3.6), plain+top +0.49 (3.8) | hindsight +1.01 | the hidden five alone +0.53% a day (+0.27 to +0.79), 139/265 days in profit, 3.9 trades a day | 62s + 22s
+plant:3:.45    FAIR: steady+greedy +0.57 (3.3), steady+top +0.58 (3.3), plain+greedy +0.60 (3.2), plain+top +0.58 (3.3) | hindsight +0.91 | the hidden five alone +0.72% a day (+0.51 to +0.93), 163/265 days in profit, 3.3 trades a day | 61s + 21s
+plant:4:.45    FAIR: steady+greedy +1.09 (3.5), steady+top +0.71 (3.6), plain+greedy +0.99 (3.5), plain+top +0.81 (3.6) | hindsight +1.23 | the hidden five alone +0.88% a day (+0.66 to +1.11), 176/265 days in profit, 3.6 trades a day | 63s + 20s
+plant:5:.3     FAIR: steady+greedy -0.24 (3.2), steady+top -0.23 (3.4), plain+greedy -0.07 (3.3), plain+top -0.13 (3.4) | hindsight +0.59 | the hidden five alone +0.43% a day (+0.21 to +0.64), 147/265 days in profit, 3.4 trades a day | 60s + 19s
+plant:6:.3     FAIR: steady+greedy +0.50 (2.9), steady+top +0.10 (3.2), plain+greedy +0.26 (3.1), plain+top +0.08 (3.3) | hindsight +0.82 | the hidden five alone +0.53% a day (+0.29 to +0.78), 144/265 days in profit, 3.4 trades a day | 61s + 18s
+null:7         FAIR: steady+greedy -0.30 (3.2), steady+top -0.38 (3.5), plain+greedy -0.50 (3.3), plain+top -0.46 (3.4) | hindsight +0.60 | 62s + 13s
+null:8         FAIR: steady+greedy -0.61 (3.1), steady+top -0.45 (2.9), plain+greedy -0.60 (3.0), plain+top -0.51 (2.9) | hindsight +0.59 | 58s + 16s
+null:9         FAIR: steady+greedy -0.51 (3.4), steady+top -0.34 (3.3), plain+greedy -0.57 (3.2), plain+top -0.35 (3.2) | hindsight +0.76 | 60s + 20s

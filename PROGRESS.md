@@ -1,6 +1,6 @@
 # Strategy Lab — PROGRESS
 
-Last updated: **2026-12-21 03:08 IST**.
+Last updated: **2026-12-25 06:06 IST**.
 
 **Goal: PAUSED / INCOMPLETE. Continue the existing implementation; do not restart or discard the worktree.**
 
@@ -17,12 +17,12 @@ Tracked scope: **26 modules + 5 cross-cutting workstreams, 230 tasks/subtasks**.
 
 Read this checkpoint first, then the task matrix and detailed handoff. Preserve the existing worktree and stored research data.
 
-- **Current task:** M03.04 momentum phase classification completed 2026-12-21; next: other partial rows (M03.06/.07/.08, M04.03).
-- **Implemented:** This session (all uncommitted): M12.05 conditional forward outcomes; Risk Management and Live Trading views (risk_tools.py) completing 26/26 modules; interactive charts (zoom/pan, EMA200/VWAP/Bollinger, higher-timeframe panel); overview heatmaps, snapshot market/symbol regimes, BTC/ETH conditions, market-wide momentum, funding/OI heatmaps; scanner volatility percentile, OI change, momentum/trend/liquidity/volatility and opportunity scores, configurable benchmark; global health chip, metric glossary tooltips, timezone formatter and persistence; accessibility fixes; multi_asset.py rotation/cross-sectional momentum, funding carry and order-flow imbalance engines with UI (TPL.05/.13-.16). In progress: factor funding (factor_model/factor_research/factor_api edited).
-- **Verified:** Factor unit tests 23 PASS after the funding edit. Last full regression 663 PASS/602.7s (before scanner/overview/multi-asset/factor changes). E2E PASS on real data: verify_navigation, verify_accessibility (104 checks), verify_chart_interaction, verify_timezone, verify_overview_categories, verify_overview_regime, verify_scanner_columns, verify_pairs_derivatives, verify_multi_asset. Factor funding NOT yet verified on real perpetual data; M15.02 row left partial.
-- **Still unverified:** Fresh full regression after the latest changes (a run was started at pause; result not recorded). 46 in-progress rows, 3 pending (ARCH.04, QA.09, QA.10), 14 blocked on live trading/credentials or unavailable historical book/listing data.
-- **Next actions:** On resume: run a real perpetual factor study (and replay) to verify the funding factor, then mark M15.02; continue M15.01/.04/.05, M14.04, M10.04, M26.03/ARCH.04 workers, remaining partial rows; run a fresh full regression; requirement-by-requirement audit (QA.09/QA.10); then commit.
-- **Runtime and process state:** Dashboard served by uvicorn PID 2464 on http://127.0.0.1:8010/lab (started this session; stop when done). Local clock ~1.0 s behind Binance. No real orders authorized; live trading disabled.
+- **Current task:** Strategy Lab work is paused since 2026-12-21. Last finished: M03.04 momentum phase classification; next: other partial rows (M03.06/.07/.08, M04.03). All work since then is on NSE; its status and next steps are in research/nse_intraday/progress.md.
+- **Implemented:** Strategy Lab, all committed: M12.05 conditional forward outcomes; Risk Management and Live Trading views (risk_tools.py) completing 26/26 modules; interactive charts (zoom/pan, EMA200/VWAP/Bollinger, higher-timeframe panel); overview heatmaps, snapshot market/symbol regimes, BTC/ETH conditions, market-wide momentum, funding/OI heatmaps; scanner volatility percentile, OI change, momentum/trend/liquidity/volatility and opportunity scores, configurable benchmark; global health chip, metric glossary tooltips, timezone formatter and persistence; accessibility fixes; multi_asset.py rotation/cross-sectional momentum, funding carry and order-flow imbalance engines with UI (TPL.05/.13-.16). Factor funding is committed too (85611eb). For NSE, since 2026-12-21: NSE stocks in Strategy Lab and 15s/30s/45s spot candles (7dfb3c6, e00a7bb); NSE Studio with intraday desk, algos, screener and backtests (9e1db1b); momentum shortlist and paper trading (d222c3d); leverage, shorts, paper admin page and algo charges (770a2db); shortlist backtests, teams of strategies and the shortlist strategy research (2026-12-25).
+- **Verified:** Factor unit tests 23 PASS after the funding edit. Full regression on 2026-12-25 with all changes: 852 PASS in four parallel parts, 378s for the slowest. E2E PASS on real data: verify_navigation, verify_accessibility (104 checks), verify_chart_interaction, verify_timezone, verify_overview_categories, verify_overview_regime, verify_scanner_columns, verify_pairs_derivatives, verify_multi_asset. Factor funding verified on a real perpetual study (2026-12-20); the M15.02 row stays partial because historical book spreads are not available.
+- **Still unverified:** 42 in-progress rows, 3 pending (ARCH.04, QA.09, QA.10), 14 blocked on live trading/credentials or unavailable historical book/listing data.
+- **Next actions:** On resume: continue M10.04, M14.04, M26.03/ARCH.04 workers and the remaining partial rows; then a requirement-by-requirement audit (QA.09/QA.10).
+- **Runtime and process state:** Start the dashboard with: python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 (Strategy Lab at /lab, NSE Studio at /nse). No real orders authorized; live trading disabled.
 
 ## Remaining workload estimate
 
@@ -44,7 +44,7 @@ Authoritative scope: [full specification](docs/STRATEGY_LAB_SPEC.md), [module ac
 
 ## Latest observed verification
 
-- Full regression: **663 passed in 602.748 seconds**.
+- Full regression: **852 passed in 378 seconds**.
 - Walk-forward targeted tests: **10 passed in 20.912 seconds**.
 - Walk-forward browser: **passed_main**, 14.693 seconds; `artifacts/strategy-walk-forward/verification.json`.
 - Runtime checkpoint: Verified factor build main8000/PID28084/handle79457. New factor plus mean-evidence/optimizer/multiple-testing/census main checkpoints21760 terminal0 PASS/39.214s,zeroJSerrors. Isolated31456/8010/89668 stopped after exact command/listener check. No verification job running. Prior NSE/BITF/WBD provider limitations remain explicit.

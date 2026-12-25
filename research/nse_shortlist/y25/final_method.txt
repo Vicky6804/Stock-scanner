@@ -1,0 +1,12 @@
+Written 25 Dec 2026 01:00:26 IST, before either method was run on the real days.
+Days: all 265 already on disk: 1 Jan - 23 Dec 2025 and 25 Nov - 24 Dec 2026. Every trade is in a stock on that day's shortlist (now or within the last hour), from one Rs 1,00,000 account with 5x, 1% risk a trade, at most 4 trades a day in 4 different stocks, day stop 2%, charges and 0.04% slippage a side, out by 15:10.
+Method 1, rules: every mix of 27 entries, up to 2 of 38 conditions, 5 clock windows, on the list now or in the last hour, 8 exits, on 3-, 5- and 15-minute candles. A rule needs 150 trades and a profit in at least 4 of the 5 periods (four quarters of 2025 and December 2026). A team of 5-6 is then built one strategy at a time.
+Method 2, model: learns from every 5-minute shortlist moment what a buy and a short earned (stop 3 ATR, out 15:10) and trades the 3 to 4 best-looking a day.
+Fair score: each of the 13 months is traded only by the team or model chosen on the other 12.
+Reading it (two methods, so the bar is 2.3 standard errors instead of 2):
+  goal shown   = average at least +0.80% a day and the low end above 0
+  smaller edge = low end above 0, average under +0.80%
+  nothing      = anything else, and the search stops
+Whatever passes still has to be tested once on days nobody has used.
+Chosen on made-up worlds only: with five hidden strategies worth +0.62% a day on average, method 1 on 5-minute candles scored +0.47%; with nothing hidden, -0.50%.
+a6755fa51ad0866a 73cd3bce12f5c003 472ab1f7f9f7405e 571eff3873cfec60 

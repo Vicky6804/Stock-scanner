@@ -280,3 +280,76 @@ class AlgoRoundTripTests(unittest.TestCase):
                 nse_algo.STORE = old
         want = a.model_dump(); want['symbols'] = ['SBIN', 'TCS']; want['id'] = saved['id']
         self.assertEqual(again.model_dump(), want)
+
+
+class ShortlistIndicatorTests(unittest.TestCase):
+    """Indicators added for the momentum shortlist, worked out from plain candles."""
+    def days(self, n, closes=(100, 101, 102), volume=1000):
+        out = []
+        for d in range(n):
+            day = bars([c + d for c in closes], start=datetime(2026, 11, 2, 9, 15, tzinfo=IST) + timedelta(days=d))
+            for b in day: b['v'] = volume
+            out += day
+        return out
+
+    def value(self, b, kind, interval='5m', **kw):
+        from app.nse_algo import series
+        return series(b, Operand(kind=kind, **kw), interval)
+
+    def test_changes_and_daily_range_use_earlier_days_only(self):
+        b = self.days(16); i = 15 * 3; pc = 102 + 14                       # each day closes at 102 + its number
+        self.assertAlmostEqual(self.value(b, 'day_change')[i], ((100 + 15) / pc - 1) * 100)
+        self.assertAlmostEqual(self.value(b, 'week_change')[i], (pc / (102 + 9) - 1) * 100)
+        self.assertIsNone(self.value(b, 'day_change')[0]); self.assertIsNone(self.value(b, 'week_change')[5 * 3])
+        self.assertIsNotNone(self.value(b, 'week_change')[6 * 3])
+        daily = self.value(b, 'daily_atr'); self.assertIsNone(daily[14 * 3])
+        self.assertAlmostEqual(daily[i], (102.1 - 99.9) / pc * 100)        # every day's true range is 2.2
+        before = list(daily); b[-1]['h'] = 500
+        self.assertEqual(self.value(b, 'daily_atr'), before)               # today's own range is not used
+
+    def test_volume_against_the_usual_for_the_time_of_day(self):
+        b = self.days(12); b[-1]['v'] = 3000
+        self.assertEqual(self.value(b, 'slot_volume')[-1], 3.0)
+        self.assertAlmostEqual(self.value(b, 'tod_rvol')[-1], 5000 / 3000)
+        self.assertIsNone(self.value(b, 'slot_volume')[9 * 3]); self.assertEqual(self.value(b, 'slot_volume')[10 * 3], 1.0)
+
+    def test_recent_extremes_and_ema_touch_restart_each_day(self):
+        b = self.days(2, closes=(100, 101, 102, 103)); hi, lo = self.value(b, 'highest', period=2), self.value(b, 'lowest', period=2)
+        self.assertEqual(hi[:4], [None, None, 101.1, 102.1]); self.assertEqual(lo[:4], [None, None, 99.9, 99.9]); self.assertEqual(hi[4:6], [None, None])
+        x = bars([10, 10, 10, 10, 9, 11, 12, 13]); x[6]['l'], x[7]['l'] = 11.5, 12.5      # EMA 3 is 11.1 and 12.1 there
+        self.assertEqual(self.value(x, 'ema_touch', period=3)[4:], [0, 0, 1, 2])
+
+
+class AtrAndRiskExitTests(unittest.TestCase):
+    algo = EngineTests.algo
+
+    def test_atr_stop_and_target_in_multiples_of_risk(self):
+        from app.nse_algo import true_range, wilder
+        b = bars([99] * 20 + [101, 101, 101, 101]); entry = 101.0
+        atr = wilder(true_range(b), 14)[20]; target = entry + 2 * 1.5 * atr; b[22]['h'] = target + 1
+        trades, *_ = run_symbol(self.algo(stop_loss=Level(enabled=True, unit='atr', value=1.5), take_profit=Level(enabled=True, unit='r', value=2),
+                                          qty_mode='risk', risk_pct=1, capital=100000), b, '5m')
+        t = trades[0]
+        self.assertEqual(t['reason'], 'take profit'); self.assertAlmostEqual(t['exit'], round(target, 2), places=2)
+        self.assertEqual(t['qty'], int(1000 / (1.5 * atr))); self.assertIn('2 × risk', t['exit_detail']); self.assertIn('1% risk', t['entry_detail'])
+
+    def test_no_trade_before_atr_is_known(self):
+        self.assertEqual(run_symbol(self.algo(stop_loss=Level(enabled=True, unit='atr', value=2)), bars([99, 99, 101, 102, 103]), '5m')[0], [])
+
+    def test_settings_that_cannot_work_are_refused(self):
+        from fastapi import HTTPException
+        from app.nse_algo import check_exits
+        for bad in (dict(qty_mode='risk'), dict(take_profit=Level(enabled=True, unit='r', value=2)), dict(stop_loss=Level(enabled=True, unit='r', value=1))):
+            with self.assertRaises(HTTPException): check_exits(self.algo(**bad))
+        check_exits(self.algo(qty_mode='risk', stop_loss=Level(enabled=True, value=1)))
+
+    def test_shortlist_settings_survive_save_and_reload(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from app import nse_algo
+        a = self.algo(symbol_source='shortlist', list_within=45, max_open=4, qty_mode='risk', risk_pct=0.75, stop_loss=Level(enabled=True, unit='atr', value=2.5),
+                      take_profit=Level(enabled=True, unit='r', value=1.5), trailing_stop=Level(enabled=True, unit='atr', value=4))
+        with tempfile.TemporaryDirectory() as d, patch.object(nse_algo, 'STORE', Path(d) / 'store.json'):
+            saved = nse_algo.save_algo(a); loaded = next(x for x in nse_algo.list_algos() if x['id'] == saved['id'])
+        self.assertEqual(Algo(**{k: v for k, v in loaded.items() if k in Algo.model_fields}).model_dump(), dict(a.model_dump(), id=saved['id']))

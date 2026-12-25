@@ -1,0 +1,10 @@
+Written 24 Dec 2026 23:54:26 IST, before any price from January to September 2025 was loaded.
+Tested: the saved team "Shortlist team: 6 strategies, one account" with its members ['Team: VWAP reclaim after a dip', 'Team: Pullback in a fast mover', 'Team: VWAP lost in a fast mover', "Team: Yesterday's low breaks", 'Team: MACD cross on heavy volume', 'Team: New one-hour low']; rules hash adebb153e9a3c79d.
+How: the platform's own shortlist backtest on 5-minute candles, every NSE session from 1 Jan to 30 Sep 2025, charges on, 0.04% slippage a side. One run, no changes to the rules afterwards.
+Judged on: the average day in % of capital, with two standard errors either side.
+  goal shown      = average at least +0.80% a day and the low end above 0
+  smaller edge    = low end above 0 but average under +0.80%
+  not proven      = average above 0 but the range includes 0
+  failed          = average 0 or below
+Also shown, not used to choose anything: each quarter, each of the six strategies, the same trades at 0.08% slippage.
+Correction, 24 Dec 2026 23:54:43 IST: 1-minute candles from 28 Aug to 30 Sep 2025 were already on disk, as warm-up for the autumn 2025 test's indicators. No trade or result on those days had been looked at.

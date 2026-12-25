@@ -22,3 +22,18 @@ data/nse_paper.sqlite3*
 data/nse_symbols.json
 research/nse_intraday/store/
 research/**/__pycache__/
+# shortlist research: price data and results are rebuilt by the scripts
+research/nse_shortlist/**/*.npz
+research/nse_shortlist/**/*.npy
+research/nse_shortlist/**/*.pkl
+!research/nse_shortlist/comb/frozen_team.pkl
+research/nse_shortlist/**/raw/
+research/nse_shortlist/**/dl/
+research/nse_shortlist/**/names*.json
+research/nse_shortlist/comb/news.json
+research/nse_shortlist/comb/platform_team.json
+research/nse_shortlist/fresh/fresh_*.json
+research/nse_shortlist/fresh/known_*.json
+research/nse_shortlist/fresh/loaded.json
+research/nse_shortlist/try/studio.json
+research/nse_shortlist/mis/

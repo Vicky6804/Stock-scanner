@@ -14,6 +14,7 @@ through a level fills at the open). Every order is charged with Zerodha-style In
 """
 import json
 import math
+import statistics
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -44,7 +45,10 @@ INDICATORS = ('price', 'open', 'high', 'low', 'volume', 'change_pct', 'sma', 'em
               # intraday additions
               'supertrend', 'supertrend_dir', 'bb_upper', 'bb_mid', 'bb_lower', 'bb_pct_b', 'bb_width', 'adx', 'plus_di', 'minus_di',
               'vwap_upper', 'vwap_lower', 'prev_day_high', 'prev_day_low', 'prev_day_close', 'day_high', 'day_low', 'day_open',
-              'orb_high', 'orb_low', 'pivot', 'r1', 's1', 'r2', 's2', 'cpr_top', 'cpr_bottom', 'cci', 'mfi', 'obv', 'atr', 'number')
+              'orb_high', 'orb_low', 'pivot', 'r1', 's1', 'r2', 's2', 'cpr_top', 'cpr_bottom', 'cci', 'mfi', 'obv', 'atr',
+              # momentum-shortlist additions
+              'day_change', 'week_change', 'daily_atr', 'tod_rvol', 'slot_volume', 'highest', 'lowest', 'ema_touch', 'number')
+MULTI_DAY = {'week_change', 'daily_atr', 'tod_rvol', 'slot_volume'}   # need two to four weeks of earlier sessions
 
 
 # ---------------------------------------------------------------- models
@@ -65,7 +69,8 @@ class Condition(BaseModel):
 
 
 class StrategyConfig(BaseModel):
-    template: Literal['ma_cross', 'macd_cross', 'supertrend', 'vwap_orb', 'custom'] = 'macd_cross'
+    template: Literal['ma_cross', 'macd_cross', 'supertrend', 'vwap_orb', 'custom', 'team'] = 'macd_cross'
+    members: list[str] = Field(default_factory=list, max_length=12)   # team: ids of the saved shortlist algos that share this account
     ma_type: Literal['sma', 'ema'] = 'ema'
     fast: int = Field(9, ge=1, le=400)
     slow: int = Field(21, ge=2, le=500)
@@ -97,7 +102,7 @@ class StrategyConfig(BaseModel):
 
 class Level(BaseModel):
     enabled: bool = False
-    unit: Literal['points', 'percent'] = 'percent'
+    unit: Literal['points', 'percent', 'atr', 'r'] = 'percent'   # atr = x ATR(14) at the signal; r = x the stop distance (targets)
     value: float = Field(1, gt=0, le=100000)
 
 
@@ -105,12 +110,15 @@ class Algo(BaseModel):
     id: Optional[str] = None
     name: str = Field(min_length=3, max_length=50)
     strategy: StrategyConfig = StrategyConfig()
-    symbol_source: Literal['screener', 'manual'] = 'manual'
+    symbol_source: Literal['screener', 'manual', 'shortlist'] = 'manual'   # shortlist = each day's own momentum list (app.nse_shortlist)
     screener_id: Optional[str] = None
+    list_within: int = Field(0, ge=0, le=375)                  # shortlist: listed right now (0) or within the last N minutes
+    max_open: int = Field(3, ge=1, le=20)                      # shortlist: positions open at once in the shared account
     symbols: list[str] = Field(default_factory=lambda: ['RELIANCE'], max_length=200)
     timeframe: Literal['15s', '30s', '45s', '1m', '3m', '5m', '15m', '1d'] = '5m'
     direction: Literal['long', 'short', 'both'] = 'both'
-    qty_mode: Literal['shares', 'capital'] = 'capital'
+    qty_mode: Literal['shares', 'capital', 'risk'] = 'capital'
+    risk_pct: float = Field(1, gt=0, le=10)                    # risk sizing: % of capital lost if the stop is hit
     quantity: int = Field(1, ge=1, le=1000000)
     allocation_pct: float = Field(100, gt=0, le=100)          # of capital per entry (x leverage for intraday)
     leverage: float = Field(5, ge=1, le=5)
@@ -192,9 +200,35 @@ def _seed(db):
 def db():
     with _lock:
         data = _load()
-        if not data.get('seeded'):
-            data = _seed(data); _save(data)
+        if not data.get('seeded') or data.get('shortlist_presets', 0) < 2:
+            data = _seed_presets(_seed(data)); _save(data)
         return data
+
+
+def _seed_presets(db):
+    """Adds the ready-made momentum-shortlist strategies once; deleting them later is final. 1 = the first five, 2 = the team and its members."""
+    from app.nse_presets import PRESETS, TEAM
+    row = lambda settings: dict(Algo(**settings).model_dump(), id=uuid.uuid4().hex[:10], updated=_now(), active=False)
+    if not db.get('shortlist_presets'): db['algos'] = [row(p['algo']) for p in PRESETS] + db['algos']
+    if db.get('shortlist_presets', 0) < 2:
+        members = [row(p['algo']) for p in TEAM['members']]; team = row(TEAM['algo']); team['strategy']['members'] = [m['id'] for m in members]
+        db['algos'] = [team] + members + db['algos']; db['shortlist_presets'] = 2
+    return db
+
+
+def team_of(algo, algos):
+    """The saved algos a team runs, in its order (empty for an ordinary algo). Each keeps its own rules, hours and exits; the money settings are the team's."""
+    if algo.strategy.template != 'team': return []
+    if algo.symbol_source != 'shortlist': raise HTTPException(422, 'A team trades the momentum shortlist. Choose it as the symbols.')
+    saved, out = {a['id']: a for a in algos}, []
+    for k in dict.fromkeys(algo.strategy.members):
+        if k not in saved: raise HTTPException(422, 'A strategy of this team was deleted. Edit the team and choose its strategies again.')
+        m = Algo(**{f: v for f, v in saved[k].items() if f in Algo.model_fields})
+        if m.symbol_source != 'shortlist' or m.strategy.template == 'team': raise HTTPException(422, f'"{m.name}" cannot be in a team: only single algos on the momentum shortlist can.')
+        if m.timeframe != algo.timeframe: raise HTTPException(422, f'"{m.name}" is set to {TIMEFRAMES[m.timeframe]} and the team to {TIMEFRAMES[algo.timeframe]}. A team needs one timeframe.')
+        check_exits(m.model_copy(update=dict(qty_mode=algo.qty_mode))); out.append(m)
+    if len(out) < 2: raise HTTPException(422, 'Choose at least two strategies for the team.')
+    return out
 
 
 def _now():
@@ -311,6 +345,8 @@ def series(bars, o, interval, memo=None):
     elif k == 'atr_pct':
         tr = [bars[0]['h'] - bars[0]['l']] + [max(b['h'] - b['l'], abs(b['h'] - p['c']), abs(b['l'] - p['c'])) for p, b in zip(bars, bars[1:])]
         out = [None if a is None else a / x * 100 for a, x in zip(ema(tr, o.period), c)]
+    elif k == 'vwap' and bars and 'vw' in bars[0]:
+        out = [b['vw'] for b in bars]            # already worked out from 1-minute candles
     elif k == 'vwap':
         out, day, pv, vol = [], None, 0.0, 0.0
         for b in bars:
@@ -328,7 +364,7 @@ def series(bars, o, interval, memo=None):
 
 # ---------------------------------------------------------------- intraday indicators
 def _day(b):
-    return datetime.fromtimestamp(b['t'] / 1000, IST).date()
+    return b['day'] if 'day' in b else datetime.fromtimestamp(b['t'] / 1000, IST).date()
 
 
 def true_range(bars):
@@ -469,6 +505,60 @@ def obv(bars):
     return out[:len(bars)]
 
 
+# Candles built by app.nse_shortlist already carry pc, w5, datr, rv and sv (from official daily candles and 1-minute data);
+# for every other source the same figures are worked out from the candles themselves.
+def day_context(bars, interval):
+    """Per candle, from earlier sessions only: previous close, 5-session change up to it (%), and ATR of 14 sessions (% of it)."""
+    if bars and 'pc' in bars[0]: return [(b['pc'], b['w5'], b['datr']) for b in bars]
+    out, hlc, day = [], [], None
+    for b in bars:
+        d = b['t'] if interval == '1d' else _day(b)
+        if d != day:
+            day = d; hlc.append([b['h'], b['l'], b['c']]); prior = hlc[:-1]
+            pc = prior[-1][2] if prior else None
+            w5 = (pc / prior[-6][2] - 1) * 100 if len(prior) >= 6 else None
+            tr = [max(x[0] - x[1], abs(x[0] - p[2]), abs(x[1] - p[2])) for p, x in zip(prior[-15:], prior[-14:])] if len(prior) >= 15 else None
+            now = (pc, w5, sum(tr) / 14 / pc * 100 if tr else None)
+        else:
+            hlc[-1] = [max(hlc[-1][0], b['h']), min(hlc[-1][1], b['l']), b['c']]
+        out.append(now)
+    return out
+
+
+def usual_volume(bars, interval, cumulative):
+    """Volume of this candle (or of the day so far) / its median at the same clock time over the previous 20 sessions (at least 10)."""
+    key = 'rv' if cumulative else 'sv'
+    if bars and key in bars[0]: return [b[key] for b in bars]
+    out, seen, day, total = [], {}, None, 0.0
+    for b in bars:
+        d = _day(b)
+        if d != day: day, total = d, 0.0
+        total = total + b['v'] if cumulative else b['v']
+        past = seen.setdefault(0 if interval == '1d' else b['t'] // 60000 % 1440, [])
+        typical = statistics.median(past[-20:]) if len(past) >= 10 else 0
+        out.append(total / typical if typical else None); past.append(total)
+    return out
+
+
+def prior_extreme(bars, n, interval, key, pick):
+    """Highest high / lowest low of the n candles before this one, within the same day for intraday candles."""
+    out, start, day = [None] * len(bars), 0, None
+    for i, b in enumerate(bars):
+        if interval != '1d' and _day(b) != day: day, start = _day(b), i
+        if i - n >= start: out[i] = pick(x[key] for x in bars[i - n:i])
+    return out
+
+
+def ema_touch(bars, n, interval):
+    """Candles since the low was last at or below EMA n today (0 = this candle)."""
+    e, out, last, day = ema([b['c'] for b in bars], n), [None] * len(bars), None, None
+    for i, b in enumerate(bars):
+        if interval != '1d' and _day(b) != day: day, last = _day(b), None
+        if e[i] is not None and b['l'] <= e[i]: last = i
+        if last is not None: out[i] = i - last
+    return out
+
+
 def _bb(i):
     return lambda bars, o, iv: bollinger([b['c'] for b in bars], o.period, o.mult)[i]
 
@@ -496,10 +586,16 @@ INTRADAY = {
     **{k: (lambda key: lambda bars, o, iv: pivots(bars, iv)[key])(k) for k in ('pivot', 'r1', 's1', 'r2', 's2', 'cpr_top', 'cpr_bottom')},
     'cci': lambda bars, o, iv: cci(bars, o.period), 'mfi': lambda bars, o, iv: mfi(bars, o.period), 'obv': lambda bars, o, iv: obv(bars),
     'atr': lambda bars, o, iv: wilder(true_range(bars), o.period),
+    'day_change': lambda bars, o, iv: [None if not x[0] else (b['c'] / x[0] - 1) * 100 for b, x in zip(bars, day_context(bars, iv))],
+    'week_change': lambda bars, o, iv: [x[1] for x in day_context(bars, iv)],
+    'daily_atr': lambda bars, o, iv: [x[2] for x in day_context(bars, iv)],
+    'tod_rvol': lambda bars, o, iv: usual_volume(bars, iv, True), 'slot_volume': lambda bars, o, iv: usual_volume(bars, iv, False),
+    'highest': lambda bars, o, iv: prior_extreme(bars, o.period, iv, 'h', max), 'lowest': lambda bars, o, iv: prior_extreme(bars, o.period, iv, 'l', min),
+    'ema_touch': lambda bars, o, iv: ema_touch(bars, o.period, iv),
 }
 OVERLAY_KINDS = {'sma', 'ema', 'vwap', 'supertrend', 'bb_upper', 'bb_mid', 'bb_lower', 'vwap_upper', 'vwap_lower', 'prev_day_high',
                  'prev_day_low', 'prev_day_close', 'day_high', 'day_low', 'day_open', 'orb_high', 'orb_low', 'pivot', 'r1', 's1', 'r2',
-                 's2', 'cpr_top', 'cpr_bottom'}
+                 's2', 'cpr_top', 'cpr_bottom', 'highest', 'lowest'}
 
 
 def evaluate(bars, conditions, interval, memo=None):
@@ -535,7 +631,10 @@ def label(o):
             'prev_day_low': 'Prev day low', 'prev_day_close': 'Prev day close', 'day_high': 'Day high', 'day_low': 'Day low',
             'day_open': 'Day open', 'orb_high': f'ORB {o.period}m high', 'orb_low': f'ORB {o.period}m low', 'pivot': 'Pivot',
             'r1': 'R1', 's1': 'S1', 'r2': 'R2', 's2': 'S2', 'cpr_top': 'CPR top', 'cpr_bottom': 'CPR bottom', 'cci': f'CCI {o.period}',
-            'mfi': f'MFI {o.period}', 'obv': 'OBV', 'atr': f'ATR {o.period}'}[o.kind]
+            'mfi': f'MFI {o.period}', 'obv': 'OBV', 'atr': f'ATR {o.period}', 'day_change': 'Change today %', 'week_change': '5-day change %',
+            'daily_atr': 'Daily ATR %', 'tod_rvol': 'Day volume vs usual', 'slot_volume': 'Candle volume vs usual',
+            'highest': f'High of last {o.period} candles', 'lowest': f'Low of last {o.period} candles',
+            'ema_touch': f'Candles since touching EMA {o.period}'}[o.kind]
 
 
 OP_TEXT = {'>': 'is above', '<': 'is below', 'crosses_above': 'crossed above', 'crosses_below': 'crossed below'}
@@ -655,8 +754,20 @@ def _ist(ms):
     return datetime.fromtimestamp(ms / 1000, IST)
 
 
-def _dist(level: Level, price):
+def _dist(level: Level, price, lot=None):
+    """Distance in rupees. ATR and R distances are fixed at entry (lot carries atr and risk)."""
+    if level.unit == 'atr': return level.value * lot['atr']
+    if level.unit == 'r': return level.value * lot['risk']
     return level.value if level.unit == 'points' else price * level.value / 100
+
+
+def check_exits(algo):
+    if algo.take_profit.unit == 'r' and algo.take_profit.enabled and not algo.stop_loss.enabled:
+        raise HTTPException(422, 'A target in multiples of risk needs a stop loss: risk is the distance to the stop.')
+    if algo.qty_mode == 'risk' and not algo.stop_loss.enabled:
+        raise HTTPException(422, 'Risk-based position size needs a stop loss: quantity = risk in rupees / distance to the stop.')
+    if algo.stop_loss.unit == 'r' or algo.trailing_stop.unit == 'r':
+        raise HTTPException(422, 'Only the take profit can be a multiple of risk.')
 
 
 def _tick(x):
@@ -673,7 +784,12 @@ def _px(x):
 
 
 def _lvl(level: Level):
-    return f'{level.value:g}%' if level.unit == 'percent' else f'{level.value:g} pts'
+    return f'{level.value:g}' + {'percent': '%', 'points': ' pts', 'atr': ' × ATR', 'r': ' × risk'}[level.unit]
+
+
+def risk_qty(algo, price, stop_dist, room):
+    """Shares that lose risk_pct of the capital at the stop, capped by the buying power left for this trade."""
+    return int(min(algo.capital * algo.risk_pct / 100 / stop_dist, room / price)) if stop_dist > 0 else 0
 
 
 def run_symbol(algo: Algo, bars, interval, start_ms=None):
@@ -684,6 +800,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
     info = {}
     le, se, lx, sx, overlays, panes = strategy_signals(bars, algo.strategy, interval, info)
     why = signal_texts(algo.strategy)
+    atr = wilder(true_range(bars), 14) if bars and 'atr' in (algo.stop_loss.unit, algo.trailing_stop.unit, algo.take_profit.unit) else [0.0] * n
     daily = interval == '1d'
     intraday = algo.intraday and not daily
     product = 'intraday' if intraday else 'delivery'
@@ -747,25 +864,31 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
             if kind == 'entry' and not halted and not (intraday and minute >= sq):
                 buy = side == 'long'
                 price = slip(b['o'], buy, algo.entry_slippage)
-                qty = algo.quantity if algo.qty_mode == 'shares' else int(
-                    algo.capital * algo.allocation_pct / 100 * (algo.leverage if intraday else 1) / price / (1 + algo.pyramid))
+                levels = dict(atr=atr[i - 1])                        # ATR at the signal candle
+                known = levels['atr'] is not None                    # too few candles for ATR yet: no stop to place, so no trade
+                levels['risk'] = _dist(algo.stop_loss, price, levels) if known and algo.stop_loss.enabled else 0.0
+                if not known: qty = 0
+                elif algo.qty_mode == 'shares': qty = algo.quantity
+                elif algo.qty_mode == 'risk': qty = risk_qty(algo, price, levels['risk'], algo.capital * (algo.leverage if intraday else 1) / (1 + algo.pyramid))
+                else: qty = int(algo.capital * algo.allocation_pct / 100 * (algo.leverage if intraday else 1) / price / (1 + algo.pyramid))
                 if qty >= 1:
                     parts = _charges('buy' if buy else 'sell', qty, price, product, algo.charges); ch = parts['total']
                     filters = why[f'{side}_filters']
                     sizing = (f'{qty} shares (fixed)' if algo.qty_mode == 'shares' else
+                              f"{qty} shares: {algo.risk_pct:g}% risk with the stop ₹{levels['risk']:,.2f} away" if algo.qty_mode == 'risk' else
                               f"{qty} shares = {algo.allocation_pct:g}% of ₹{algo.capital:,.0f}{f' x {algo.leverage:g} leverage' if intraday and algo.leverage != 1 else ''}"
                               f"{f' / {1 + algo.pyramid} pyramid slots' if algo.pyramid else ''}")
                     text = (f"{'Add-on ' if lots else ''}{side} entry: {why[side]}{' · filters: ' + ', '.join(filters) if filters else ''}"
                             f" · filled {_px(price)} (open {_px(b['o'])}) · {sizing}")
-                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, parts=parts, best=price, why=text)); day_trades += 1
+                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, parts=parts, best=price, why=text, **levels)); day_trades += 1
         # 3. protective exits on this candle's range (stop is assumed to fill before target when both are inside one candle)
         for lot in list(lots):
             s = 1 if lot['side'] == 'long' else -1
-            fixed = lot['entry'] - s * _dist(algo.stop_loss, lot['entry']) if algo.stop_loss.enabled else None
-            trail = lot['best'] - s * _dist(algo.trailing_stop, lot['best']) if algo.trailing_stop.enabled else None
+            fixed = lot['entry'] - s * _dist(algo.stop_loss, lot['entry'], lot) if algo.stop_loss.enabled else None
+            trail = lot['best'] - s * _dist(algo.trailing_stop, lot['best'], lot) if algo.trailing_stop.enabled else None
             stops = [x for x in (fixed, trail) if x is not None]
             stop = (max(stops) if s > 0 else min(stops)) if stops else None
-            target = lot['entry'] + s * _dist(algo.take_profit, lot['entry']) if algo.take_profit.enabled else None
+            target = lot['entry'] + s * _dist(algo.take_profit, lot['entry'], lot) if algo.take_profit.enabled else None
             hit_stop = stop is not None and (b['l'] <= stop if s > 0 else b['h'] >= stop)
             hit_tgt = target is not None and (b['h'] >= target if s > 0 else b['l'] <= target)
             if hit_stop:
@@ -914,6 +1037,8 @@ def dashboard_screeners():
 
 
 def _symbols(algo: Algo, data):
+    if algo.symbol_source == 'shortlist':     # live use: what the scanner shows now (a backtest rebuilds each day's own list)
+        return [r['symbol'] for r in dashboard_lists()[0]['dash-scanner']]
     if algo.symbol_source == 'screener' and algo.screener_id in DASH_LISTS:
         return [r['symbol'] for r in dashboard_lists()[0][algo.screener_id]]
     if algo.symbol_source == 'screener' and algo.screener_id:
@@ -937,6 +1062,11 @@ def backtest(req: BacktestRun):
     else:
         raise HTTPException(422, 'Choose an algorithm')
     if req.end < req.start: raise HTTPException(422, 'To date must be after From date')
+    team = team_of(algo, data['algos'])
+    if not team: check_exits(algo)
+    if algo.symbol_source == 'shortlist':
+        from app import nse_shortlist
+        return _keep(req, algo, nse_shortlist.backtest(algo, req.start, req.end, team=team), team)
     symbols = [s.upper() for s in _symbols(algo, data)]
     if not symbols: raise HTTPException(422, 'No symbols: the screener matched nothing today, or the list is empty.')
     if len(symbols) > 60: raise HTTPException(422, 'Backtest at most 60 symbols at a time.')
@@ -944,6 +1074,10 @@ def backtest(req: BacktestRun):
     end_ms = int((datetime(req.end.year, req.end.month, req.end.day, tzinfo=IST) + timedelta(days=1)).timestamp() * 1000)
     tf = algo.timeframe; warmup = {'15s': 1, '30s': 1, '45s': 1, '1m': 2, '3m': 3, '5m': 7, '15m': 15, '1d': 420}[tf] * 86400000
     notes = []
+    history = sorted(label(o) for o in {o.kind: o for c in _conditions(algo.strategy) for o in (c.left, c.right) if o.kind in MULTI_DAY}.values())
+    if history and tf in ('5m', '15m'): warmup = 35 * 86400000
+    elif history and tf != '1d':
+        notes.append(f"{', '.join(history)} need two to four weeks of earlier candles, which free {TIMEFRAMES[tf]} data does not cover, so these rules can never be true here. Use 5 or 15 minutes, or the momentum shortlist as the symbols.")
 
     def one(sym):
         try:
@@ -989,13 +1123,27 @@ def backtest(req: BacktestRun):
         eq += t['net']; curve.append([t['exit_time'], round(eq, 2)])
     overall = metrics(all_trades, curve or [[start_ms, base]], base)
     overall['capital'] = base
-    report = dict(id=uuid.uuid4().hex[:10], name=req.name or algo.name, note=req.note, saved=_now(), algo=algo.model_dump(),
-                  period=[req.start.isoformat(), req.end.isoformat()], timeframe=tf, overall=overall, notes=notes,
+    report = dict(overall=overall, notes=notes,
                   symbols=[dict(symbol=r['symbol'], **({'error': r['error']} if 'error' in r else r['metrics'])) for r in results],
                   trades=all_trades[-2000:], curve=curve,
                   charges_breakdown={k: round(sum(t['charges_parts'][k] for t in all_trades), 2) for k in PARTS},
                   charges_used=describe_charges(algo.charges),
                   source='Data: Yahoo Finance (free). Charges: ' + describe_charges(algo.charges) + '.')
+    return _keep(req, algo, report)
+
+
+def _conditions(s: StrategyConfig):
+    return s.long_entry + s.short_entry + s.long_exit + s.short_exit if s.template == 'custom' else []
+
+
+def _keep(req, algo, report, team=()):
+    """Names a report, attaches the settings it ran with and saves it (the last 50 are kept)."""
+    report = dict(id=uuid.uuid4().hex[:10], name=req.name or algo.name, note=req.note, saved=_now(), algo=algo.model_dump(),
+                  period=[req.start.isoformat(), req.end.isoformat()], timeframe=algo.timeframe, **report)
+    if team: report['team'] = [m.model_dump() for m in team]       # the members' settings as they were when the test ran
+    if algo.symbol_source == 'shortlist':
+        from app.nse_presets import tested
+        if t := tested(report['algo'], report.get('team', ())): report['tested'] = t      # a good month is shown next to the fair result
     if req.save:
         with _lock:
             d = _load(); d['backtests'].insert(0, report); d['backtests'] = d['backtests'][:50]; _save(d)
@@ -1004,6 +1152,7 @@ def backtest(req: BacktestRun):
 
 def screen_rows(scr: Screener):
     days = {'5m': 10, '15m': 20, '1d': 420}[scr.timeframe]
+    if scr.timeframe != '1d' and any(o.kind in MULTI_DAY for c in scr.conditions for o in (c.left, c.right)): days = 35
     end = int(datetime.now().timestamp() * 1000)
 
     def one(sym):
@@ -1079,11 +1228,26 @@ def meta():
 
 @router.get('/algos')
 def list_algos():
-    return db()['algos']
+    from app.nse_presets import tested
+    algos = db()['algos']; return [dict(a, tested=t) if (t := tested(a, algos)) else a for a in algos]
+
+
+@router.get('/shortlist/progress')
+def shortlist_progress():
+    from app import nse_shortlist
+    return nse_shortlist.progress()
+
+
+@router.get('/shortlist/last-session')
+def shortlist_last_session():
+    from app import nse_shortlist
+    try: return dict(date=nse_shortlist.last_session().isoformat())
+    except Exception: raise HTTPException(502, 'The free data source did not return the trading calendar. Pick the dates yourself.')
 
 
 @router.post('/algos')
 def save_algo(algo: Algo):
+    if not team_of(algo, db()['algos']): check_exits(algo)
     with _lock:
         d = _load(); row = algo.model_dump(); row['symbols'] = [s.upper() for s in row['symbols']]
         row['updated'] = _now()
@@ -1208,10 +1372,22 @@ def chart(symbol: str, timeframe: Literal['15s', '30s', '45s', '1m', '3m', '5m',
         raw = next((a for a in db()['algos'] if a['id'] == algo_id), None)
         if raw:
             algo = Algo(**{k: v for k, v in raw.items() if k in Algo.model_fields}); algo.timeframe = timeframe
-            trades, curve, overlays, panes, markers = run_symbol(algo, bars, timeframe)
+            if algo.symbol_source == 'shortlist':
+                overlays, panes = strategy_signals(bars, algo.strategy, timeframe)[4:]
+                trades, markers = _report_trades(symbol.upper(), algo_id, bars); out['trades_from'] = 'shortlist'
+            else:
+                trades, curve, overlays, panes, markers = run_symbol(algo, bars, timeframe)
             t0 = bars[cut]['t']
             out['overlays'] = {k: v[cut:] for k, v in overlays.items()}
             out['panes'] = {k: {n: s[cut:] for n, s in v.items()} for k, v in panes.items()}
             out['markers'] = [m for m in markers if m['t'] >= t0]
             out['trades'] = [t for t in trades if t['entry_time'] >= t0]
     return out
+
+
+def _report_trades(symbol, algo_id, bars):
+    """This stock's trades in the algo's newest saved shortlist backtest, with markers placed on the candles they happened in."""
+    rep = next((b for b in db()['backtests'] if b.get('mode') == 'shortlist' and b['algo'].get('id') == algo_id), None)
+    trades = [t for t in rep['trades'] if t['symbol'] == symbol] if rep else []
+    candle = lambda t: next((b['t'] for b in bars if b['t'] <= t <= b['end']), t)
+    return trades, [dict(t=candle(x[f'{kind}_time']), side=x['side'], kind=kind, price=x[kind]) for x in trades for kind in ('entry', 'exit')]

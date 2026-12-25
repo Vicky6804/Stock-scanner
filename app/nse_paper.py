@@ -290,10 +290,9 @@ def _held(db, symbol, product) -> int:
 
 def _split(db, symbol, product, side, qty):
     """(closing, opening): how much of an order reduces the current position and how much opens new exposure,
-    counting open orders on the same side as if they had filled."""
-    row = _position(db, symbol, product)
-    pos = (row['qty'] if row else 0) + _pending(db, symbol, product, 'BUY') - _pending(db, symbol, product, 'SELL')
-    signed = qty if side == 'BUY' else -qty
+    counting open orders on the same side as if they had filled. Waiting orders on the other side do not count: they may never fill."""
+    row = _position(db, symbol, product); signed = qty if side == 'BUY' else -qty
+    pos = (row['qty'] if row else 0) + (1 if side == 'BUY' else -1) * _pending(db, symbol, product, side)
     closing = min(qty, abs(pos)) if pos and (pos > 0) != (signed > 0) else 0
     return closing, qty - closing
 
@@ -424,7 +423,7 @@ def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, d
                 raise HTTPException(409, f'Max {cfg.max_trades_day} trades per day reached; only exits are allowed until tomorrow.')
         need = _need(req.product, req.side, opening_qty, req.qty, reference, cfg)
         available = _available(db)
-        if need > available:
+        if opening_qty and need > available:      # getting out is always allowed, even with too little cash left for its charges
             raise HTTPException(409, f'Insufficient balance: need ₹{rupees(need):,.2f}'
                                      f"{f' ({cfg.mis_leverage:g}x intraday margin)' if req.product == 'MIS' and opening_qty else ''}"
                                      f', available ₹{rupees(available):,.2f}')

@@ -1,0 +1,20 @@
+{
+ "frozen_at": "2026-12-24T20:58:21",
+ "test_window": "1 Oct - 23 Dec 2025, not looked at yet",
+ "rules": "v2.py",
+ "filter": "on the momentum shortlist; 5-day return > 2%; up 0-2% today; daily ATR(14) >= 3%",
+ "timeframe": "5-minute",
+ "common": "entries 10:00-13:00, market order 1 minute after the candle closes, stop 3 x ATR(14), target 3R, exit 15:10, one trade per stock per day",
+ "account": "Rs 1,00,000, 5x, max 4 trades/day, 3 open, 1% risk, -2% day stop",
+ "primary": "net % per trade of all signals together, one observation per session",
+ "holds_up": "above 0 with t > 1.65",
+ "weak": "above 0 with t <= 1.65",
+ "fails": "at or below 0",
+ "code": {
+  "v2.py": "41da622969eb12b4",
+  "final.py": "b3aa211a82f11319",
+  "account.py": "4e6b11deaa04b0c9",
+  "lab.py": "912f30ba1b6a8979",
+  "scan.py": "dd9eff76c286b67e"
+ }
+}

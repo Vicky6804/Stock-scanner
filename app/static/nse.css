@@ -242,3 +242,15 @@ body.admin{overflow:auto}
 .danger-zone{border-color:color-mix(in srgb,var(--down) 35%,var(--line))}
 .btn.danger{border-color:var(--down);color:var(--down)}.btn.danger:hover{background:color-mix(in srgb,var(--down) 12%,transparent)}
 #p-rules{line-height:1.7}
+
+/* momentum shortlist: tested results on a strategy, day-by-day report */
+.tested{margin-top:8px;font-size:12px;display:grid;gap:3px;max-width:640px}.tested p{margin:0;color:var(--text)}
+.tested table{width:auto}.tested th,.tested td{padding:3px 14px 3px 0;border:0;text-align:left;white-space:nowrap;background:none;position:static}.tested th{font-weight:500;color:var(--muted)}
+.tested .verdict{font-weight:600}
+.algo-card>div{min-width:0}.algo-card.member{margin-left:28px}.members{display:grid;gap:8px;margin-top:8px}.members .chk{align-items:flex-start}.members input{flex:none;margin-top:3px}.algo-card:has(details[open]){align-items:start}
+.how-box{margin-top:8px;font-size:12px}.how-box summary{cursor:pointer;color:var(--accent)}table.how{margin-top:6px}table.how th,table.how td{text-align:left;vertical-align:top;white-space:normal;padding:7px 14px 7px 0;position:static}table.how td:first-child{min-width:230px}table.how td:nth-child(3){min-width:220px}table.how td:last-child{min-width:130px}
+.tf-chip{display:inline-block;vertical-align:3px;margin-left:10px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.run-bar{height:6px;border-radius:999px;background:var(--soft);overflow:hidden;margin:14px 0 0}.run-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.day-names td{white-space:normal;text-align:left;background:var(--soft)}.day-names .chips{margin:4px 0;gap:5px}.day-names .chip{padding:2px 8px;font-size:12px;cursor:pointer}.day-names .chip.took{outline:1px solid var(--accent);font-weight:600}
+.day-row{cursor:pointer}.day-row td:first-child::before{content:'▸ ';color:var(--muted)}.day-row.open td:first-child::before{content:'▾ '}
+@media(max-width:700px){.tested td,.tested th{white-space:normal}}

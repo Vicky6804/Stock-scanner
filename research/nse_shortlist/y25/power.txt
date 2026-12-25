@@ -1,0 +1,9 @@
+plant:31:.6: the hidden five on 15-minute candles alone: +0.62% a day (+0.47 to +0.77), 186/265 days in profit, 3.3 trades a day
+plant:31:.6 RULES fair +0.66% a day (+0.46 to +0.86), 166/265 days in profit, 3.4 trades a day | Q1 +0.66 Q2 +0.70 Q3 +0.52 Q4 +0.87 Dec26 +0.42 | hindsight +0.92% a day (+0.75 to +1.09), 202/265 days in profit | 126s
+plant:32:.6: the hidden five on 3-minute candles alone: +1.58% a day (+1.35 to +1.82), 208/265 days in profit, 3.7 trades a day
+plant:32:.6 RULES fair +1.80% a day (+1.57 to +2.03), 214/265 days in profit, 3.7 trades a day | Q1 +1.16 Q2 +1.75 Q3 +1.85 Q4 +2.20 Dec26 +2.57 | hindsight +1.94% a day (+1.72 to +2.16), 225/265 days in profit | 133s
+plant:33:.6: the hidden five on 5-minute candles alone: +1.30% a day (+1.07 to +1.54), 199/265 days in profit, 3.8 trades a day
+plant:33:.6 RULES fair +1.87% a day (+1.63 to +2.10), 217/265 days in profit, 3.7 trades a day | Q1 +1.90 Q2 +1.66 Q3 +2.35 Q4 +1.78 Dec26 +1.19 | hindsight +1.90% a day (+1.67 to +2.13), 218/265 days in profit | 132s
+null:34 RULES fair -0.05% a day (-0.32 to +0.23), 116/265 days in profit, 3.2 trades a day | Q1 -0.21 Q2 -0.19 Q3 -0.08 Q4 +0.39 Dec26 -0.24 | hindsight +0.78% a day (+0.52 to +1.03), 161/265 days in profit | 133s
+null:35 RULES fair -0.55% a day (-0.78 to -0.31), 87/265 days in profit, 3.5 trades a day | Q1 -0.27 Q2 -0.53 Q3 -0.69 Q4 -0.73 Dec26 -0.46 | hindsight +0.58% a day (+0.31 to +0.85), 152/265 days in profit | 133s
+null:36 RULES fair -0.32% a day (-0.58 to -0.06), 104/265 days in profit, 3.3 trades a day | Q1 -0.04 Q2 -0.47 Q3 -0.22 Q4 -0.61 Dec26 -0.24 | hindsight +0.81% a day (+0.54 to +1.08), 166/265 days in profit | 133s

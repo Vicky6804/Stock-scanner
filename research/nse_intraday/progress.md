@@ -1,6 +1,70 @@
 # NSE intraday strategy research — progress
 
-Last updated: 2026-12-24 (evening). Status: **PAUSED during Stage 4.** No results have been judged yet.
+Last updated: 2026-12-25 (morning).
+
+## Where things stand
+
+There are two separate pieces of work.
+
+| Work | Status |
+|---|---|
+| **A. Strategies for the dashboard's momentum shortlist** (24–25 Dec 2026) | **Finished. Nothing found has been shown to make money on new days.** |
+| **B. The staged brief**, strategies S1–S10, Stages 0–7 | **PAUSED during Stage 4.** No results have been judged yet. |
+
+Part A comes first below. Everything from "The brief" onward is part B.
+
+## A. Momentum-shortlist strategies (24–25 Dec 2026)
+
+**Goal:** five or more strategies that together make close to 1% a day from 3–4 trades in 3–4 different stocks of the dashboard's momentum shortlist. One Rs 1,00,000 account, 5x intraday leverage, 1% risk per trade, after charges and 0.04% slippage a side. The shortlist changes all day, so every past day was tested on the list as it stood at each 5-minute close.
+
+### What was tested
+
+| Step | Candles | Days | Average day |
+|---|---|---|---|
+| Five single strategies, on the days they were chosen on | 5 min | 25 Nov – 24 Dec 2026 (22) | +0.49% to +1.01% |
+| The same five, on days they had never seen | 5 min | 1 Oct – 23 Dec 2025 (56) | −0.41% to +0.08% |
+| Wide searches: 25 million single strategies, teams, models, rankings, company news | 3, 5, 15 min | the same 78 | best that held up: +0.56% (a team of six) |
+| **Team of six, rules frozen first, tested once** | 5 min | 1 Jan – 30 Sep 2025 (187) | **−0.43%** (−0.73 to −0.12) |
+| **Last search, method fixed first: 4.8 million rules** | 3, 5, 15 min | all 265 | **−0.29%** (−0.57 to −0.00) |
+| **Last search: a model that learns from every shortlist moment** | 5 min | all 265 | **−0.16%** (−0.40 to +0.08) |
+
+### What was learned
+
+- A stock is already up about 1.0% when it first appears on the list. From then to 15:10 it gains about 0.05% on average, and a round trip costs about 0.15%.
+- Even before costs, the best picks made only about +0.2% a day with 5x leverage.
+- A team near 1% a day would have shown up: hidden test teams worth +0.62% to +1.58% a day were all found. A small edge of about 0.4% a day or less can't be ruled out.
+- A good backtest on the days used to choose the rules proves nothing. In hindsight the best team shows +0.86% a day over all 265 days, and scrambled data shows +0.58% to +0.81%.
+- Not tested: the order book, limit-order entries, holding overnight.
+
+### What was built in the platform (`/nse`)
+
+- **Shortlist backtest:** algos can trade "each day's momentum shortlist" on 3-, 5- or 15-minute candles, up to 190 calendar days at a time (`app/nse_shortlist.py`).
+- **Teams:** several algos share one account, with one trade per stock per day. The report shows what each strategy added.
+- **Ready-made algos with their real results on the card:** five single strategies and the team of six, marked as failed (`app/nse_presets.py`).
+- **Rules and exits:** 8 new indicators (change today, 5-day change, daily ATR %, volume against usual for the day so far and for this candle, highest and lowest of the last candles, last touch of an EMA), stops and trails in ATR, targets in multiples of the risk, and size by risk per trade.
+- **"New days" button** in Backtest: tests a ready-made algo only on days after 24 Dec 2026.
+- **Paper trading fixes:** waiting orders on the other side no longer block an order, and exits are always allowed.
+- Two saved reports, "Team on unseen days", list every trade of the failed test.
+- Checked on 25 Dec 2026: all 852 tests in 88 files pass.
+
+Full write-up: [docs/NSE_SHORTLIST_STRATEGIES.md](../../docs/NSE_SHORTLIST_STRATEGIES.md). All research code: [research/nse_shortlist](../nse_shortlist/README.md). One-off browser checks of the pages: [scripts/ui_checks](../../scripts/ui_checks/README.md).
+
+### Days that are no longer unseen
+
+| Days | Used for |
+|---|---|
+| 1 Jan – 23 Dec 2025 | Part A. S1–S10 have not been run on them, but part B's 2025 test quarters are no longer fully blind. |
+| 25 Nov – 24 Dec 2026 | Part A. **21 of these 22 sessions are inside the locked year of Stage 6.** |
+
+Candles from 27 Nov to 31 Dec 2024 and from Oct – Nov 2026 only warmed up indicators.
+
+### Next
+
+1. No more searching on these 265 days: it can only find luck.
+2. From 28 Dec 2026, new sessions can be checked with the "New days" button. The team is expected to keep losing.
+3. Before Stage 6, decide what to do with the 21 used sessions. Leaving them out is the clean choice.
+
+# B. The staged brief
 
 ## The brief
 
@@ -30,7 +94,8 @@ The brief is a "head of NSE intraday research team" prompt:
   - Rule adopted: such days end at 15:15. Entries stop at 14:30 and exits happen at 14:55. This is detected automatically in `frozen_days.json`; the research period has none.
 - **Locked final test:** **24 Dec 2025 – 23 Dec 2026**. It must not be used before Stage 6.
   - The engine cuts bars at `RESEARCH_END = 20251224`.
-  - Only bar counts and integrity checks have touched the locked period. No returns or signals have been computed on it.
+  - Part B has only run bar counts and integrity checks on the locked period, no returns or signals.
+  - **Changed on 24 Dec 2026:** part A used 25 Nov – 23 Dec 2026 (21 sessions), so those days are no longer unseen.
 
 ### Stage 1 — daily stock list (data built)
 
@@ -123,3 +188,4 @@ Note: `s0_bars.py` writes NIFTY last. To test the engine before it finishes, NIF
 - Stage 0 audit: 13 symbols, full range (integrity only).
 - Engine test: 4 stocks × 187 variants (plumbing only, no judgement).
 - `stage34.py` appends every variant's result to `store/log.md` when it runs.
+- Part A, 24–25 Dec 2026: 377 variants of the first strategies, 25.1 million single strategies, 13.9 million and 1.6 million team rules, 2,496 rankings and about 40 model settings on 78 days. The team of six ran once on 187 days. Then 4.8 million team rules and one model ran once on all 265 days.

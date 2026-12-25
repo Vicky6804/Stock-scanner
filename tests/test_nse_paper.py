@@ -230,6 +230,25 @@ class PaperTradingTests(unittest.TestCase):
         paper.reset_account(50_000, db_path=self.db)
         self.assertEqual(self.state()['settings']['mis_leverage'], 3)
 
+    def test_exit_is_allowed_when_the_cash_left_is_below_its_charges(self):
+        q, qty = quote(800), 700
+        while True:                                                     # buy as many shares as the balance allows
+            try: self.order('BUY', qty, q); break
+            except HTTPException: qty -= 1
+        self.assertLess(self.state(SBIN=q)['funds']['available'], charges_paise('sell', qty, paise(800), 'MIS') / 100)
+        with self.assertRaises(HTTPException): self.order('BUY', 1, q)
+        self.assertEqual(self.order('SELL', qty, q)['status'], 'COMPLETE'); self.assertEqual(self.state()['positions'], [])
+
+    def test_waiting_buy_order_does_not_count_as_shares_held(self):
+        for product in ('MIS', 'CNC'):
+            self.order('BUY', 10, quote(800), order_type='LIMIT', limit_price=780, product=product)
+        with self.assertRaises(HTTPException) as e: self.order('SELL', 10, quote(800), product='CNC')      # used to crash
+        self.assertIn('at most 0', e.exception.detail)
+        with paper.closing(paper.connect(self.db)) as db: cfg = paper.get_settings(db)
+        paper.save_settings(cfg.model_copy(update=dict(allow_short=False)), db_path=self.db)
+        with self.assertRaises(HTTPException) as e: self.order('SELL', 10, quote(800))                       # used to open a short
+        self.assertIn('Short selling is switched off', e.exception.detail); self.assertEqual(self.state()['positions'], [])
+
     def test_reset_sets_new_capital(self):
         self.order('BUY', 1, quote(800, bid=799.95, ask=800))
         paper.reset_account(250_000, db_path=self.db)

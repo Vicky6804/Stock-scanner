@@ -1,0 +1,3 @@
+scrambled data + five hidden strategies with +0.45% a trade added, seed 12
+  trading exactly those five: +1.19% a day (roughly +0.80 to +1.58), days in profit 54/78, days at +1% or more 36, 3.4 trades a day
+  fair score of the search: +0.11% a day (roughly -0.30 to +0.51), days in profit 42/78, days at +1% or more 21 | 281s

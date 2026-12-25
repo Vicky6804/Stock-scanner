@@ -37,3 +37,4 @@ research/nse_shortlist/fresh/known_*.json
 research/nse_shortlist/fresh/loaded.json
 research/nse_shortlist/try/studio.json
 research/nse_shortlist/mis/
+data/nse_practice.sqlite3*

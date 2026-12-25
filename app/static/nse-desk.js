@@ -29,9 +29,9 @@ async function load() {
   const btn = $('d-refresh'); btn.disabled = true; btn.textContent = 'Scanning…';
   try {
     DESK = await api('');
-    renderContext(); renderSetups(); renderMovers(); clock();
+    renderContext(); renderOverview(); renderSetups(); renderMovers(); clock();
     $('d-source').textContent = DESK.source + (DESK.errors.length ? ' · ' + DESK.errors.join(', ') : '');
-  } catch (e) { $('d-bias').textContent = 'Could not load market data: ' + e.message; }
+  } catch (e) { $('d-bias').textContent = 'Could not load market data: ' + e.message; if (!DESK) $('o-context').innerHTML = `<p class="muted">Index prices could not be loaded: ${esc(e.message)}</p>`; }
   btn.disabled = false; btn.textContent = '↻ Refresh';
 }
 function renderContext() {
@@ -44,6 +44,15 @@ function renderContext() {
       <div class="small">${DESK.breadth.above_vwap} above VWAP</div></div>`;
   $('d-bias').className = 'bias ' + DESK.bias;
   $('d-bias').innerHTML = `<b>${esc(DESK.bias)}</b> — ${esc(DESK.advice)}${stale ? ' <i>(market closed: this is the last session\'s picture)</i>' : ''}`;
+}
+// the same facts, short, on the Overview tab
+function renderOverview() {
+  const card = (name, value, change, note) => `<div class="index"><h2>${esc(name)}</h2><b>${value}</b>${change}<p>${esc(note)}</p></div>`, when = $('d-asof').textContent, b = DESK.breadth;
+  $('o-context').innerHTML = Object.entries(DESK.context).map(([name, x]) => card(name, fmt(x.last), `<span class="${cls(x.change_pct)}">${x.change_pct > 0 ? '+' : ''}${fmt(x.change_pct)}%</span>`, name === 'INDIA VIX' ? when : `${x.above_vwap ? 'Above' : 'Below'} VWAP · 5m trend ${x.ema_trend}`)).join('') +
+    card('Breadth', `<span class="up">${b.advancing}</span> / <span class="down">${b.declining}</span>`, '', `${b.stocks} stocks · ${b.above_vwap} above VWAP`) + card('Market mood', esc(DESK.bias[0].toUpperCase() + DESK.bias.slice(1)), '', DESK.advice);
+  const rows = DESK.setups.slice(0, 10); $('o-setups-note').textContent = when;
+  $('o-setups').innerHTML = '<thead><tr><th>Symbol</th><th>Setup</th><th>Side</th><th>Entry</th><th>Stop</th><th>Target</th></tr></thead><tbody>' + (rows.map(s => `<tr title="${esc(s.why)}"><td><button type="button" class="sym-btn">${esc(s.symbol)}</button></td><td>${esc(s.setup)}</td><td><span class="side-${s.side}">${s.side === 'long' ? 'BUY' : 'SELL'}</span></td><td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${fmt(s.target)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No setups match right now.</td></tr>') + '</tbody>';
+  $('o-setups').querySelectorAll('.sym-btn').forEach(b => b.onclick = () => openChart(b.textContent));
 }
 function renderSetups() {
   const only = $('d-aligned').checked;
@@ -94,7 +103,7 @@ $('k-go').onclick = calc;
 
 // ------------------------------------------------------------ day guard (stored in this browser, per IST date)
 const today = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
-const KEY = 'nse.guard';
+const KEY = window.practice ? 'practice.guard' : 'nse.guard';
 function guard() { const g = JSON.parse(localStorage.getItem(KEY) || '{}'); if (g.day !== today()) { g.day = today(); g.trades = []; } return g; }
 function saveGuard(g) { localStorage.setItem(KEY, JSON.stringify(g)); }
 ['g-cap', 'g-tgt', 'g-loss', 'g-max'].forEach(id => { const v = localStorage.getItem('nse.' + id); if (v) $(id).value = v; $(id).oninput = () => { localStorage.setItem('nse.' + id, $(id).value); renderGuard(); }; });
@@ -122,4 +131,5 @@ function renderGuard() {
 
 renderGuard(); clock(); load();
 setInterval(clock, 15000);
-setInterval(() => { if (document.querySelector('#tab-desk.active') && DESK?.clock?.trading) load(); }, 60000);
+addEventListener('practice:tick', () => { load(); renderGuard(); });
+setInterval(() => { if (document.querySelector('#tab-desk.active, #tab-chart.active') && !document.hidden && DESK?.clock?.trading) load(); }, 60000);

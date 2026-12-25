@@ -3,43 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101216">
+  <meta name="theme-color" content="#131722">
   <title>Momentum Desk</title>
   <link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+  <script src="/static/tv/theme.js"></script>
+  <link rel="stylesheet" href="/static/tv/theme.css">
+  <link rel="stylesheet" href="/static/tv/chart.css">
   <link rel="stylesheet" href="/static/dashboard.css">
   <link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/static/markets.css">
   <script type="module" src="/static/workspace.js"></script>
   <script type="module" src="/static/dashboard.js"></script>
-<style>.nse-test{display:inline-block;margin-top:4px;font-size:13px;font-weight:600;color:#6d28d9;text-decoration:none}.nse-test:hover{text-decoration:underline}</style>
 </head>
 <body>
   <a class="skip-link" href="#workspace-main">Skip to workspace</a>
-  <main>
-    <header class="page-header">
-      <div class="brand">
-        <a class="app-brand" href="#overview" aria-label="Momentum Desk overview">
-          <svg class="brand-symbol" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="35" height="35" rx="11"/><path d="m8 24 6-13 5 10 9-10M23 11h5v5"/></svg>
-          <span>Momentum<span class="brand-sub">TRADING WORKSPACE</span></span>
-        </a>
-        <span class="header-divider" aria-hidden="true"></span>
-        <span id="workspace-title" class="workspace-breadcrumb">Market overview</span>
-      </div>
-      <div class="page-controls">
-        <span id="status" role="status">Connecting to market feeds</span>
-        <label for="interval" class="sr-only">Dashboard refresh frequency</label>
-        <select id="interval">
-          <option value="60000">Auto · 1 minute</option>
-          <option value="300000">Auto · 5 minutes</option>
-          <option value="0">Auto · Off</option>
-        </select>
-        <button id="refresh" type="button">Refresh data</button>
-      </div>
-    </header>
-    <div class="workspace-intro" id="workspace-main" tabindex="-1">
-      <div><span class="overline" id="view-eyebrow">01 / MARKET INTELLIGENCE</span><h1 id="view-heading" tabindex="-1">Market overview</h1><p id="workspace-subtitle">Track momentum. Inspect the setup.</p></div>
-      <div class="workspace-context"><span class="context-label">YOUR WORKSPACE</span><span id="workspace-date" class="workspace-date"></span><a id="view-shortcut" href="#movers-title">Explore market movers <span aria-hidden="true">↘</span></a></div>
+  <header class="sitenav">
+    <a class="site-brand" href="/" aria-label="Momentum Desk markets"><img src="/static/favicon.svg" alt="">Momentum Desk</a>
+    <a href="/" aria-current="page">Markets</a><a href="/nse">NSE</a><a href="/lab">Strategy Lab</a>
+    <div class="site-end">
+      <span id="status" role="status">Connecting to market feeds</span>
+      <label for="interval" class="sr-only">Dashboard refresh frequency</label>
+      <select id="interval">
+        <option value="60000">Every minute</option>
+        <option value="300000">Every 5 minutes</option>
+        <option value="0">Manual</option>
+      </select>
+      <button id="refresh" type="button">Refresh</button>
+      <button type="button" class="theme-btn" data-theme-toggle title="Light or dark colours" aria-label="Light or dark colours">◐</button>
     </div>
-
+  </header>
+  <nav class="primary-nav" aria-label="Workspace navigation"><a href="#overview" data-view="overview">Overview</a><a href="#research" data-view="research">Symbol research</a><a href="#risk" data-view="risk">Position size</a><a href="#strategy" data-view="strategy">Strategy</a><a href="#history" data-view="history">Archive</a></nav>
+  <main id="workspace-main" tabindex="-1">
+    <h1 id="view-heading" class="sr-only" tabindex="-1">Market overview</h1>
     <div class="market-bar">
       <nav class="market-tabs" aria-label="Market">
         <button type="button" data-market="crypto" aria-pressed="true">Crypto</button>
@@ -47,15 +42,7 @@
         <button type="button" data-market="us_stocks" aria-pressed="false">United States</button>
       </nav>
       <span id="market-source" class="muted">Binance Spot · USDT pairs</span>
-      <nav class="workspace-links" aria-label="Workspace sections">
-        <a href="/nse" title="NSE intraday desk, algos, screener and backtests">NSE Desk ↗</a>
-        <a href="#price-chart">Chart</a>
-        <a href="#trade-title">Session</a>
-        <a href="#research-title">Research</a>
-        <a href="#plan-title">Position size</a>
-        <a href="#strategy-title">Strategy lab</a>
-        <a href="#movers-title">Movers</a>
-      </nav>
+      <a id="nse-test" class="nse-test" href="/nse" hidden title="Chart, backtest and paper trade this stock">Open on the NSE chart</a>
     </div>
 
     <section id="market-overview" class="market-context" aria-label="Market benchmarks">
@@ -71,97 +58,7 @@
       <p id="watch-message" class="muted" role="status"></p>
     </section>
 
-    <section class="panel chart-panel" id="price-chart" aria-labelledby="chart-title">
-      <div class="panel-header chart-header">
-        <div>
-          <div class="overline">Price history</div>
-          <h2 id="chart-title" tabindex="-1">BTC/USDT</h2>
-          <div id="chart-source" class="muted">Loading history</div>
-          <a id="nse-test" class="nse-test" href="/nse" target="_blank" rel="noopener" hidden title="Backtest, screen and chart this stock with MACD/SMA/EMA algos">Test in NSE Studio ↗</a>
-        </div>
-        <form id="symbol-form" class="symbol-form">
-          <label class="sr-only" for="chart-symbol">Chart symbol</label>
-          <input id="chart-symbol" type="search" placeholder="Symbol" maxlength="30" value="BTCUSDT" autocomplete="off" spellcheck="false" required>
-          <button type="submit">View chart</button>
-        </form>
-      </div>
-
-      <div class="chart-overview" aria-live="polite">
-        <div>
-          <span class="metric-label">Last price in range</span>
-          <strong id="chart-price">—</strong>
-        </div>
-        <div>
-          <span class="metric-label">Range change</span>
-          <strong id="chart-change">—</strong>
-        </div>
-        <div>
-          <span class="metric-label">Displayed dates</span>
-          <strong id="chart-dates">—</strong>
-        </div>
-      </div>
-
-      <div class="chart-toolbar">
-        <div class="ranges" role="group" aria-label="Chart range">
-          <button type="button" data-range="1d" aria-pressed="true">1D</button>
-          <button type="button" data-range="5d" aria-pressed="false">5D</button>
-          <button type="button" data-range="1mo" aria-pressed="false">1M</button>
-          <button type="button" data-range="60d" aria-pressed="false">60D</button>
-          <button type="button" data-range="3mo" aria-pressed="false">3M</button>
-          <button type="button" data-range="6mo" aria-pressed="false">6M</button>
-          <button type="button" data-range="ytd" aria-pressed="false">YTD</button>
-          <button type="button" data-range="1y" aria-pressed="false">1Y</button>
-          <button type="button" data-range="5y" aria-pressed="false">5Y</button>
-          <button type="button" data-range="max" aria-pressed="false">Max</button>
-          <button type="button" data-range="custom" aria-pressed="false">Custom</button>
-        </div>
-        <div class="chart-options">
-          <label for="chart-interval" class="sr-only">Bar interval</label>
-          <select id="chart-interval">
-            <option value="auto">Interval · Auto</option>
-            <option value="30s">30 seconds (crypto, 1D)</option>
-            <option value="1m">1 minute</option>
-            <option value="5m">5 minutes</option>
-            <option value="15m">15 minutes</option>
-            <option value="1h">1 hour</option>
-            <option value="1d">1 day</option>
-            <option value="1wk">1 week</option>
-            <option value="1mo">1 month</option>
-          </select>
-          <label for="chart-style" class="sr-only">Chart style</label>
-          <select id="chart-style">
-            <option value="line">Area</option>
-            <option value="candles" selected>Candlesticks</option>
-          </select>
-          <label class="level-control"><input id="chart-levels-toggle" type="checkbox"> Session levels</label>
-        </div>
-      </div>
-      <form id="custom-form" class="date-form" hidden>
-        <label for="chart-start">From <input id="chart-start" type="date" required></label>
-        <label for="chart-end">To <input id="chart-end" type="date" required></label>
-        <button type="submit">Apply range</button>
-      </form>
-      <div id="chart-error" class="chart-message" role="status" hidden></div>
-      <div id="chart-plot" class="plot">
-        <canvas id="chart-canvas" tabindex="0" aria-label="Interactive price chart" aria-describedby="chart-hint">
-          Use the chart readout and arrow buttons to inspect history.
-        </canvas>
-      </div>
-      <div id="chart-details" class="chart-details" hidden>
-        <div class="cursor-nav" role="group" aria-label="Move chart cursor">
-          <button type="button" id="chart-prev" aria-label="Previous chart point">←</button>
-          <button type="button" id="chart-next" aria-label="Next chart point">→</button>
-        </div>
-        <div id="chart-cursor" class="cursor-readout" aria-live="off"></div>
-        <div class="compare-actions">
-          <button type="button" id="chart-pin">Pin point</button>
-          <button type="button" id="chart-clear" hidden>Reset comparison</button>
-        </div>
-      </div>
-      <div id="chart-levels-legend" class="chart-levels-legend muted" hidden></div>
-      <div id="chart-comparison" class="comparison" aria-live="polite" hidden></div>
-      <p id="chart-hint" class="chart-hint muted">Hover or use the arrow keys to inspect a point. Click, tap, or press Enter on two points to compare their prices. Scroll or pinch to zoom, drag to pan, double-click to reset.</p>
-    </section>
+    <section class="panel chart-panel" id="price-chart" aria-label="Price chart"><div id="chart-host" class="market-chart"></div></section>
 
     <div class="trade-grid">
       <section class="panel trade-panel" aria-labelledby="trade-title">
@@ -306,23 +203,6 @@
       <div id="momentum" class="scroll"></div>
     </section>
   </main>
-  <nav class="primary-nav" aria-label="Workspace navigation">
-    <a href="#overview" data-view="overview" aria-current="page" aria-label="Market overview">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Overview</span>
-    </a>
-    <a href="#research" data-view="research" aria-label="Symbol research">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7 12l2-3 2 2 3-4"/></svg><span>Research</span>
-    </a>
-    <a href="#risk" data-view="risk" aria-label="Position sizing">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z"/><path d="M8 12h8m-4-4v8"/></svg><span class="nav-full-label">Position size</span><span class="nav-short-label">Sizing</span>
-    </a>
-    <a href="#strategy" data-view="strategy" aria-label="Strategy lab">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="2"/><rect x="15" y="15" width="6" height="6" rx="2"/><path d="M9 6h6a3 3 0 0 1 3 3v6M6 9v6a3 3 0 0 0 3 3h6"/></svg><span class="nav-full-label">Strategy lab</span><span class="nav-short-label">Strategy</span>
-    </a>
-    <a href="#history" data-view="history" aria-label="Daily archive">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h3m3 0h2m-8 3h3"/></svg><span>Archive</span>
-    </a>
-  </nav>
   <script src="/static/help.js" defer></script>
 </body>
 </html>

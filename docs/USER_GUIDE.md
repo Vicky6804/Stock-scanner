@@ -36,11 +36,9 @@ The README uses port 8000 in its basic example. Either port works when the serve
 
 ## 2. Navigate the workspace
 
-The bottom navigation dock opens five views on both desktop and mobile. It stays available while you scroll; the active view has a blue highlight. The workspace uses graphite surfaces with blue accents, consistent controls and a full-width content area.
+The bar at the top links the three workspaces: **Markets** (this page), **NSE** and **Strategy Lab**. The row below it opens the five Markets views and stays visible while you scroll. The round button at the top right switches between dark and light colours; the choice applies to every page.
 
-Use Tab and Enter to open a destination, or focus the dock and use Left/Right, Home and End to move between its links. Browser Back/Forward and direct links such as `#research`, `#risk` and `#history` restore the matching view. The main heading receives focus when you open a view. Each page has a shortcut to its main task on desktop.
-
-On small screens, benchmark cards scroll horizontally to keep the chart closer to the top. Focus the benchmark row to scroll it with the keyboard. Wide tables scroll within their panels, with keyboard focus available on the table region. The dock has touch-sized targets and space for phone safe areas; the end of every page has clearance below its final controls.
+Browser Back/Forward and direct links such as `#research`, `#risk` and `#history` restore the matching view. On small screens, benchmark cards and wide tables scroll sideways inside their own panels.
 
 | View | Main purpose | Typical action |
 | --- | --- | --- |
@@ -50,7 +48,7 @@ On small screens, benchmark cards scroll horizontally to keep the chart closer t
 | Strategy lab | Evaluate rules, simulate history and manage paper sessions | Review settings before evaluating |
 | Daily archive | Revisit collected daily scans | Select a saved day |
 
-**Crypto**, **India / NSE**, and **United States** select the market. Symbols selected from results tables update the chart and associated research. You can also type a symbol into the chart's symbol field and choose **View chart**.
+**Crypto**, **India / NSE**, and **United States** select the market. Symbols selected from results tables update the chart and associated research. You can also search from the chart: select the symbol name at its top left, or click the chart and start typing.
 
 | Market | Example input | Provider symbol |
 | --- | --- | --- |
@@ -165,21 +163,49 @@ Read the board's **From close**, **To close**, dates, and coverage line. The uni
 
 ## 4. Use the interactive chart
 
-1. Select a market and symbol.
-2. Choose a range such as **1D**, **5D**, **1M**, **60D**, **YTD**, or **Max**.
-3. Choose **Area** or **Candlesticks**.
-4. Select an interval where the provider supports it.
-5. Hover, tap, or use the arrow keys to inspect a bar.
-6. Select two points with clicks, taps, or Enter to compare closing prices. The chart connects their closes and displays a percentage and price-change overlay between them (green for gains, red for losses). The calculation follows your selection order. Clear the selection to remove the overlay.
-7. Choose **Reset comparison** to clear the pinned selection.
+The same chart is used on Markets, NSE and Strategy Lab.
 
-**Range change** compares the first and last displayed closes. For example, 80 to 100 gives +25%. Selecting points at 120 and 114 gives −5%, even if the full chart range is positive.
+| To | Do this |
+| --- | --- |
+| Change symbol | Select its name at the top left, or type the first letters |
+| Change timeframe | Use the buttons, the arrow beside them, or type a number (`15`, `1h`, `30s`) and press Enter |
+| Change candle style | Candles, hollow candles, bars, Heikin Ashi, line, area or baseline, from the icon beside the timeframes |
+| Add an indicator | **Indicators**, or press `/`. Star the ones you use often |
+| Change or remove an indicator | Point at its name on the chart: hide, settings, remove. Double-click opens its settings |
+| Draw | Pick a tool on the left. Click a drawing to move it, recolour it or press Delete. Ctrl+Z undoes |
+| See the % change between two points | **% Change** (or Alt+C), then click two points. The percent and points stay on the chart until you delete them |
+| Measure a move | Hold Shift and click, then click the second point |
+| Plan a trade | **Long position** or **Short position** shows entry, stop, target and risk/reward. Drag the dots |
+| Zoom and move | Scroll to zoom, drag to move, drag the price scale to stretch it, Alt+R to reset |
+| Go to a date | Alt+G, or the calendar icon at the bottom |
+| Practise on old candles | **Replay**, then click a candle to start from. Play, or step one candle at a time |
+| Change colours, scales and labels | The gear icon |
+| Save a picture or use the full screen | The icons at the top right |
 
-The cursor displays open, high, low, close and volume. Its **Day** change compares the selected close with the previous session's close when the baseline exists.
+With the keyboard, the arrow keys move the chart, plus and minus zoom, and Shift with the arrow keys reads one candle at a time.
 
-For a historical date, select **Custom**, enter inclusive From/To dates, and choose a suitable interval. An exchange holiday or weekend may have no stock bars. Older stock history generally requires daily or coarser intervals because intraday retention is limited.
+Drawings are kept per symbol, and indicators and settings per page, in this browser. Clearing browser storage removes them.
 
-Enable **Session levels** on a 1D chart to show available VWAP, prior-session levels and opening ranges. The overlay requires the chart and session data to match the same market, symbol and session date.
+The buttons at the bottom left pick a date range together with a suitable timeframe. History depends on the free sources: 1-minute candles cover about a week for stocks and one day for crypto on Markets, 5- and 15-minute candles about two months for NSE, and daily candles several years.
+
+**Session levels** (Markets, intraday timeframes) shows the session VWAP, the previous day's close, high and low, and the opening ranges.
+
+Alerts, comparing two symbols on one chart, and several charts side by side are not included.
+
+### NSE page
+
+**Overview** shows NIFTY 50, BANK NIFTY, INDIA VIX, breadth and the market mood, then the chart with the watchlist beside it, and below them the top gainers, live setups and momentum shortlist. Select any symbol to open it on the chart. Choose a watchlist from its title, or search all NSE stocks. The other tabs open the intraday desk, stock screener, algos, strategy tester and paper trading. Choose an algo in the chart's toolbar to draw its lines, entries and exits; its trades are listed under the chart.
+
+### Practice a past day
+
+Select **Practice a past day** on the NSE page, then choose a day, a start time and a practice balance. The scanner, session gainers, setups, index cards and charts show only what was known at the practice clock. **Play** runs the day at 1x to 30x; **+1 min**, **+5 min** and **Go to** move it by hand.
+
+- A market order fills at the first price traded from the practice clock on, plus 0.02% slippage (or the slippage set on the paper admin page).
+- Prices are known minute by minute. If one minute touches both your stop and your target, the stop counts. A limit or target fills only when price trades through it.
+- Open positions are closed at 15:20. **My trades** shows each trade after charges.
+- Going back in time starts the day again with a fresh balance. Your paper account is never touched.
+- Past bid/ask prices and circuit locks are not published, so they are not shown, and the scanner's spread check is not applied. The NIFTY 500 list nearest to that day is used.
+- A day opened for the first time may need to download prices. After that it opens in seconds.
 
 ## 5. Understand symbol research
 

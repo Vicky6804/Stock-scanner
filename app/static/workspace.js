@@ -1,9 +1,5 @@
 const views = {
-  overview: { title: "Market overview", eyebrow: "01 / MARKET INTELLIGENCE", subtitle: "Follow the market. Find momentum. Inspect the setup.", shortcut: ["Explore market movers", "#movers-title"] },
-  research: { title: "Symbol research", eyebrow: "02 / THE COMPLETE PICTURE", subtitle: "Price action, session levels and the context behind a symbol.", shortcut: ["Inspect session details", "#trade-title"] },
-  risk: { title: "Position sizing", eyebrow: "03 / RISK BEFORE REWARD", subtitle: "Define the downside. Build a position around your limits.", shortcut: ["Build a position plan", "#plan-title"] },
-  strategy: { title: "Strategy lab", eyebrow: "04 / SYSTEMATIC RESEARCH", subtitle: "Turn your rules into a strategy you can evaluate and refine.", shortcut: ["Configure your strategy", "#strategy-title"] },
-  history: { title: "Daily archive", eyebrow: "05 / YOUR MARKET RECORD", subtitle: "Revisit session openings and closes across the last 30 days.", shortcut: ["Browse saved sessions", "#archive-title"] },
+  overview: "Market overview", research: "Symbol research", risk: "Position sizing", strategy: "Strategy", history: "Daily archive",
 };
 const sections = [
   [".market-bar", ["overview", "research", "risk", "strategy"]],
@@ -25,7 +21,7 @@ function activate(view, scroll = true, focus = false) {
   if (!Object.hasOwn(views, view)) return;
   activeView = view;
   document.body.dataset.workspace = view;
-  document.title = views[view].title + " · Momentum Desk";
+  document.title = views[view] + " · Momentum Desk";
   for (const [selector, allowed] of sections) {
     for (const section of document.querySelectorAll(selector)) section.hidden = !allowed.includes(view);
   }
@@ -33,17 +29,7 @@ function activate(view, scroll = true, focus = false) {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.getElementById("workspace-title").textContent = views[view].title;
-  document.getElementById("view-heading").textContent = views[view].title;
-  document.getElementById("view-eyebrow").textContent = views[view].eyebrow;
-  document.getElementById("workspace-subtitle").textContent = views[view].subtitle;
-  const shortcut = document.getElementById("view-shortcut");
-  shortcut.href = views[view].shortcut[1];
-  shortcut.replaceChildren(document.createTextNode(views[view].shortcut[0] + " "));
-  const arrow = document.createElement("span");
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.textContent = "↘";
-  shortcut.append(arrow);
+  document.getElementById("view-heading").textContent = views[view];
   if (scroll) window.scrollTo({ top: 0, behavior: "instant" });
   if (focus) document.getElementById("view-heading").focus({ preventScroll: true });
   window.dispatchEvent(new Event("resize"));
@@ -94,7 +80,4 @@ for (const container of document.querySelectorAll(".scroll")) {
   const heading = container.closest("section")?.querySelector("h2[id], h3[id]");
   if (heading) container.setAttribute("aria-labelledby", heading.id);
 }
-document.getElementById("workspace-date").textContent = new Intl.DateTimeFormat(undefined, {
-  weekday: "short", month: "short", day: "numeric", year: "numeric",
-}).format(new Date());
 activate(viewForHash(location.hash), false);

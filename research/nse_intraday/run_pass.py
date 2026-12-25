@@ -12,6 +12,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('tag'); ap.add_argument('--delay', type=int, default=0)
 ap.add_argument('--specs', default=None); ap.add_argument('--end', type=int, default=E.RESEARCH_END)
 ap.add_argument('--limit', type=int, default=0)
+ap.add_argument('--part', default='0/1')        # i/n: every n-th stock, starting at i, so several can run at once
 a = ap.parse_args()
 
 if a.specs:      # explicit list of [strategy, params] (used by the Skeptic's perturbation tests)
@@ -24,6 +25,7 @@ else:
 
 uni = sorted(json.load(open(E.STORE / 'universe.json')))
 if a.limit: uni = uni[:a.limit]
+_i, _n = map(int, a.part.split('/')); uni = uni[_i::_n]
 frozen = E.frozen_days()
 out_dir = E.STORE / f'cand_{a.tag}'; out_dir.mkdir(exist_ok=True)
 parts = {k: [] for k in SPECS}; dayinfo = []

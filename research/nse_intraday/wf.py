@@ -57,11 +57,11 @@ def cross_filter(st, t, specs, dayinfo, nret=None):
         return pd.concat(out, ignore_index=True)
     return t
 
-def accepted(t, slip=0.0004):
+def accepted(t, slip=0.0004, account='brief'):
     """Price every candidate, then run the shared-capital portfolio per variant (days are independent)."""
-    res = {}
+    res, a = {}, E.ACCOUNTS[account]
     for v, g in t.groupby('vid'):
-        res[v] = E.portfolio(E.price_trades(g.reset_index(drop=True), slip=slip))
+        res[v] = E.portfolio(E.price_trades(g.reset_index(drop=True), slip=slip, **a['price']), **a['port'])
     return res
 
 def neighbours(specs):

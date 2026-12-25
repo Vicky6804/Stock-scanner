@@ -10,31 +10,42 @@ import numpy as np, pandas as pd, requests
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'store'; OUT.mkdir(exist_ok=True)
 cat = json.load(open(sys.argv[1], encoding='utf-8'))['symbols']
+old = pd.read_pickle(OUT / 'daily.pkl')[['sym', 'day', 'o', 'h', 'l', 'c', 'v']] if (OUT / 'daily.pkl').exists() else None    # carry on from an earlier download
+have = set() if old is None else set(old.sym.unique()); todo = {s: k for s, k in cat.items() if s not in have}
 
 def daily(item):
     sym, key = item
     s = requests.Session(); s.headers['Accept'] = 'application/json'
     url = f'https://api.upstox.com/v3/historical-candle/{quote(key, safe="")}/days/1/2026-12-23/2021-11-01'
-    for _ in range(4):
+    for i in range(4):
         try:
             r = s.get(url, timeout=30)
             if r.status_code == 200:
                 return sym, key, r.json()['data']['candles']
         except requests.RequestException:
             pass
-        time.sleep(2)
+        time.sleep(2 + 6 * i)
     return sym, key, None
 
 t = time.time()
 with ThreadPoolExecutor(6) as ex:
-    res = list(ex.map(daily, cat.items()))
-print(f'daily fetched {len(res)} in {time.time()-t:.0f}s, failed {sum(r[2] is None for r in res)}')
+    res = list(ex.map(daily, todo.items()))
+for again in range(6):          # the provider sometimes refuses for a while: wait, then ask again for what is missing
+    miss = {r[0]: r[1] for r in res if r[2] is None}
+    if not miss: break
+    print(f'{len(miss)} failed, trying them again', flush=True); time.sleep(20)
+    with ThreadPoolExecutor(4) as ex: got = {r[0]: r for r in ex.map(daily, miss.items())}
+    res = [got.get(r[0], r) for r in res]
+failed = [r[0] for r in res if r[2] is None]
+print(f'daily fetched {len(res)} in {time.time()-t:.0f}s, failed {len(failed)}')
+if failed: sys.exit(f'stopped: no daily candles for {len(failed)} stocks, e.g. {failed[:5]}')
 rows = []
 for sym, key, c in res:
     for ts, o, h, l, cl, v, *_ in c or []:
         rows.append((sym, ts[:10], o, h, l, cl, v))
 d = pd.DataFrame(rows, columns=['sym', 'day', 'o', 'h', 'l', 'c', 'v'])
-d['day'] = pd.to_datetime(d['day']); d = d.sort_values(['sym', 'day'])
+d['day'] = pd.to_datetime(d['day']); d = pd.concat([d, old], ignore_index=True) if old is not None else d
+d = d.sort_values(['sym', 'day'], ignore_index=True)
 d['tv_cr'] = d.v * (d.h + d.l + d.c) / 3 / 1e7
 g = d.groupby('sym')
 # decision for day D uses only days before D

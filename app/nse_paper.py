@@ -380,7 +380,8 @@ class OrderRequest(BaseModel):
     limit_price: Optional[float] = Field(default=None, gt=0, le=10_000_000)
 
 
-def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, db_path: Optional[Path] = None):
+def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, db_path: Optional[Path] = None, quotes=None):
+    """`quotes` are prices already known for other symbols; practice mode passes them so nothing is read from the live market."""
     now = now or now_ist()
     symbol = req.symbol.upper().removesuffix('.NS')
     quote = quote or get_quote(symbol)
@@ -416,7 +417,7 @@ def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, d
             if req.side == 'SELL' and not cfg.allow_short:
                 raise HTTPException(409, f'You can sell at most {closing_qty} {symbol} ({req.product}). '
                                          'Short selling is switched off on the admin page.')
-            stats = day_stats(db, now, {symbol: quote})
+            stats = day_stats(db, now, {**(quotes or {}), symbol: quote})
             if cfg.max_loss_day and stats['pnl'] <= -paise(cfg.max_loss_day):
                 raise HTTPException(409, f"Max loss per day reached (today ₹{rupees(stats['pnl']):,.2f}); only exits are allowed until tomorrow.")
             if cfg.max_trades_day and stats['entries'] >= cfg.max_trades_day:
@@ -437,7 +438,7 @@ def place_order(req: OrderRequest, quote=None, now: Optional[datetime] = None, d
             execute(db, order_id, reference, now, cfg=cfg)
         db.commit()
     if limit is not None:
-        match_open_orders(now=now, quotes={symbol: quote}, db_path=db_path)
+        match_open_orders(now=now, quotes={**(quotes or {}), symbol: quote}, db_path=db_path)
     with closing(connect(db_path)) as db:
         return order_view(db.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone())
 
@@ -568,7 +569,7 @@ def order_view(o) -> dict:
                 blocked=rupees(o['blocked']), charges=rupees(o['charges']))
 
 
-def cancel_order(order_id: int, db_path: Optional[Path] = None):
+def cancel_order(order_id: int, db_path: Optional[Path] = None, now: Optional[datetime] = None):
     with _lock, closing(connect(db_path)) as db:
         row = db.execute('SELECT status FROM orders WHERE id = ?', (order_id,)).fetchone()
         if row is None:
@@ -576,13 +577,14 @@ def cancel_order(order_id: int, db_path: Optional[Path] = None):
         if row['status'] != 'OPEN':
             raise HTTPException(409, f"Order is already {row['status'].lower()}")
         db.execute("UPDATE orders SET status = 'CANCELLED', blocked = 0, updated = ? WHERE id = ?",
-                   (now_ist().isoformat(), order_id))
+                   ((now or now_ist()).isoformat(), order_id))
         db.commit()
     return dict(ok=True)
 
 
-def snapshot(quotes=None, db_path: Optional[Path] = None):
+def snapshot(quotes=None, db_path: Optional[Path] = None, now: Optional[datetime] = None):
     """Funds, positions with live P&L, order book, trade book and the settings in force."""
+    now = now or now_ist()
     with closing(connect(db_path)) as db:
         cfg = get_settings(db)
         account = dict(db.execute('SELECT * FROM account').fetchone())
@@ -598,7 +600,7 @@ def snapshot(quotes=None, db_path: Optional[Path] = None):
                     quotes[p['symbol']] = get_quote(p['symbol'])
                 except HTTPException:
                     pass
-        today = day_stats(db, now_ist(), quotes)
+        today = day_stats(db, now, quotes)
     delivery_value = exposure = unrealized = invested = 0
     rows = []
     for p in positions:
@@ -637,7 +639,7 @@ def snapshot(quotes=None, db_path: Optional[Path] = None):
         trades=[dict(t, price=rupees(t['price']), charges=rupees(t['charges']), realized=rupees(t['realized']),
                      value=rupees(t['qty'] * t['price'])) for t in trades],
         settings=cfg.model_dump(), charges_text=describe_charges(cfg.charges),
-        market_open=market_open(now_ist()), as_of=now_ist().isoformat(),
+        market_open=market_open(now), as_of=now.isoformat(),
         note='Paper trading only: simulated fills at live NSE prices with the configured charges; no orders are sent.')
 
 

@@ -17,7 +17,6 @@ async function api(path, opts = {}) {
 }
 function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 3200); }
 
-$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('nse.theme', t); };
 
 function status(state) {
   const f = state.funds, k = (label, v, sub = '', c = '') => `<div class="kpi"><span>${label}</span><b class="${c}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;

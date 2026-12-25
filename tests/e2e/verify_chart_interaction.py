@@ -15,9 +15,9 @@ def main():
         before=shown()
         for box in ('#q-ov-ema200','#q-ov-vwap','#q-ov-bb'):page.check(box)
         cap=page.locator('#q-chart-caption').inner_text();assert all(t in cap for t in ('EMA 200','VWAP','Bollinger')),cap
-        page.hover('#q-canvas');page.mouse.wheel(0,-400);page.wait_for_timeout(200);zoomed=shown();assert zoomed<before,(before,zoomed)
-        page.focus('#q-canvas');cursor1=page.locator('#q-cursor').inner_text();page.keyboard.press('PageUp');page.wait_for_timeout(150)
-        cursor2=page.locator('#q-cursor').inner_text();assert cursor1!=cursor2,'pan must move the selection window'
+        page.hover('#q-chart .tvc-canvas');page.mouse.wheel(0,-400);page.wait_for_timeout(200);zoomed=shown();assert zoomed<before,(before,zoomed)
+        page.focus('#q-chart .tvc-stage');page.keyboard.press('Shift+ArrowLeft');page.wait_for_timeout(150);cursor1=page.locator('#q-cursor').inner_text();page.keyboard.press('Shift+ArrowLeft');page.wait_for_timeout(150)
+        cursor2=page.locator('#q-cursor').inner_text();assert cursor1!=cursor2,'Shift+arrow must read another candle'
         page.keyboard.press('-');page.wait_for_timeout(150);assert shown()>zoomed
         page.select_option('#q-htf','4h');page.wait_for_function("document.querySelector('#q-htf-caption').textContent.includes('completed 4h bars from')",timeout=120000)
         painted=page.evaluate("(()=>{const c=document.getElementById('q-htf-canvas');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i])n++;return n;})()")

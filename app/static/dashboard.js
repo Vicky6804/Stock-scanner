@@ -1,4 +1,4 @@
-import { openChart, refreshChart, percentText, priceText, sessionText } from "./chart.js";
+import { openChart, refreshChart, onPickSymbol, suggest, percentText, priceText, sessionText } from "./chart.js";
 import { initializeTrade, showTrade, refreshTrade, showMarketOverview, refreshMarketOverview } from "./trade.js";
 import { selectStrategySymbol } from "./strategy.js";
 
@@ -101,12 +101,12 @@ function updateNseLink(activeMarket, symbol) {
   if (nse) {
     const plain = symbol.replace(/\.NS$/, "");
     link.href = "/nse?symbol=" + encodeURIComponent(plain) + "#chart";
-    link.textContent = "Test " + plain + " in NSE Studio ↗";
+    link.textContent = "Open " + plain + " on the NSE chart";
   }
 }
 
 function scrollToChart() {
-  byId("chart-title").focus({ preventScroll: true });
+  document.querySelector("#chart-host .tvc-stage").focus({ preventScroll: true });
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   byId("price-chart").scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
 }
@@ -465,6 +465,7 @@ function renderHistory() {
 }
 
 function render() {
+  for (const key of Object.keys(marketSettings)) suggest(key, [...(dailyFeed.data?.gainers?.markets?.[key] ?? []), ...(dailyFeed.data?.[key] ?? []), ...(historicalFeed.data?.markets?.[key] ?? [])]);
   byId("market-source").textContent = marketSettings[market].source;
   renderSessionMovers();
   renderDaily("momentum");
@@ -530,7 +531,7 @@ function schedule() {
   intervalTimer = setInterval(() => {
     if (document.hidden) return;
     refresh();
-    if (document.querySelector('[data-range="1d"][aria-pressed="true"]')) refreshChart();
+    refreshChart(true);
   }, interval);
 }
 
@@ -540,10 +541,7 @@ for (const button of marketButtons) {
     selectSymbol(button.dataset.market, symbols[button.dataset.market]);
   });
 }
-byId("symbol-form").addEventListener("submit", event => {
-  event.preventDefault();
-  selectSymbol(market, byId("chart-symbol").value);
-});
+onPickSymbol((nextMarket, symbol) => selectSymbol(nextMarket, symbol));
 modeInput.addEventListener("change", () => {
   refreshOtherMovers();
   renderSessionMovers();

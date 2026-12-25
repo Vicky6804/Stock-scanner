@@ -32,7 +32,7 @@ def main():
         for theme in ('dark','light'):
             for width in (1280,320):
                 ctx=b.new_context(viewport={'width':width,'height':900});page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-                page.goto(root+'/lab');page.evaluate(f"localStorage.setItem('strategy-lab-theme','{theme}')");page.reload();page.wait_for_timeout(600)
+                page.goto(root+'/lab');page.evaluate(f"localStorage.setItem('md.theme','{theme}')");page.reload();page.wait_for_timeout(600)
                 assert page.evaluate("document.documentElement.dataset.theme||'dark'")==theme
                 for name,route in MODULES:
                     page.evaluate(f"location.hash='#{route}'");page.wait_for_timeout(250)

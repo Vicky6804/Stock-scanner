@@ -9,14 +9,13 @@ window.labTime = value => {
 };
 const stored = key => { try { return localStorage.getItem('strategy-lab-' + key); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem('strategy-lab-' + key, value); } catch { /* private mode: session only */ } };
-const preferred = () => stored('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+const preferred = () => root.dataset.theme || 'dark';   // set by tv/theme.js, shared with the other pages
 
 function apply() {
-  root.dataset.theme = preferred();
   root.dataset.nav = stored('nav') || 'expanded';
   root.dataset.density = stored('density') || 'comfortable';
   const theme = document.getElementById('q-theme'), density = document.getElementById('q-density'), toggle = document.getElementById('q-nav-toggle');
-  if (theme) theme.value = root.dataset.theme;
+  if (theme) theme.value = preferred();
   if (density) density.value = root.dataset.density;
   if (toggle) {
     const collapsed = root.dataset.nav === 'collapsed';
@@ -25,10 +24,9 @@ function apply() {
   }
 }
 apply();
-document.getElementById('q-theme')?.addEventListener('change', event => { save('theme', event.target.value); apply(); });
+document.getElementById('q-theme')?.addEventListener('change', event => { window.mdTheme.set(event.target.value); apply(); });
 document.getElementById('q-density')?.addEventListener('change', event => { save('density', event.target.value); apply(); });
 document.getElementById('q-nav-toggle')?.addEventListener('click', () => { save('nav', root.dataset.nav === 'collapsed' ? 'expanded' : 'collapsed'); apply(); });
-matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (!stored('theme')) apply(); });
 // Persist the display timezone; stored timestamps are unchanged, only their display.
 const zone = document.getElementById('q-timezone');
 if (zone) {

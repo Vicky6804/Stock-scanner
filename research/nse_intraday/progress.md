@@ -1,6 +1,6 @@
 # NSE intraday strategy research — progress
 
-Last updated: 2026-12-25 (morning).
+Last updated: 2026-12-25 (afternoon).
 
 ## Where things stand
 
@@ -9,7 +9,7 @@ There are two separate pieces of work.
 | Work | Status |
 |---|---|
 | **A. Strategies for the dashboard's momentum shortlist** (24–25 Dec 2026) | **Finished. Nothing found has been shown to make money on new days.** |
-| **B. The staged brief**, strategies S1–S10, Stages 0–7 | **PAUSED during Stage 4.** No results have been judged yet. |
+| **B. The staged brief**, strategies S1–S10, Stages 0–7 | **Finished at Stage 4: no edge found.** All 10 lost money on 2023–2025. The locked year was not opened for them. |
 
 Part A comes first below. Everything from "The brief" onward is part B.
 
@@ -53,7 +53,8 @@ Full write-up: [docs/NSE_SHORTLIST_STRATEGIES.md](../../docs/NSE_SHORTLIST_STRAT
 
 | Days | Used for |
 |---|---|
-| 1 Jan – 23 Dec 2025 | Part A. S1–S10 have not been run on them, but part B's 2025 test quarters are no longer fully blind. |
+| 1 Jan – 23 Dec 2025 | Part A, and then part B's test quarters. |
+| 3 Jan 2022 – 31 Dec 2024 | Part B: S1–S10 chosen and judged on them. |
 | 25 Nov – 24 Dec 2026 | Part A. **21 of these 22 sessions are inside the locked year of Stage 6.** |
 
 Two more things to know:
@@ -65,7 +66,7 @@ Two more things to know:
 
 1. No more searching on these 265 days: it can only find luck.
 2. From 28 Dec 2026, new sessions can be checked with the "New days" button. The team is expected to keep losing.
-3. Before Stage 6, decide what to do with the 21 used sessions. Leaving them out is the clean choice.
+3. If the locked year is ever used, leave out the 21 used sessions.
 
 # B. The staged brief
 
@@ -137,54 +138,54 @@ There are 10 strategies and **187 variants** in total, each with at most 4 setti
 - One trade I checked by hand (360ONE, 3 May 2024, S1) matched exactly.
 - A test on 4 stocks ran fine.
 
-## Where it stopped
+### Stage 4 — results (25 Dec 2026)
 
-- `run_pass.py base`, then `run_pass.py delay1 --delay 1`, were running over all 833 stocks (about 15 minutes each) when work paused. They wrote to the **scratchpad copy**, which may be gone. **Rerun them.**
-- Stages 3, 4 and 5 have **not produced any results yet**. Nothing has been judged.
+The judging rules were written down first, in [plan_5x.md](plan_5x.md). Settings are chosen on the 12 months before each quarter and judged only on that quarter: 12 quarters, 734 days, 2 Jan 2023 to 23 Dec 2025, 5-minute candles. The owner asked for 5x leverage, so there are two accounts: *5x* (the /nse shortlist account: 1% risk, 4 trades a day) and *brief* (no leverage).
 
-## How to continue
+Average per trading day in % of Rs 1,00,000, after charges and slippage:
 
-The data (about 1 GB) is not in git. Rebuild it from the repo root:
+| Strategy | 5x account | Before costs | With perfect fills (no slippage) | Trades a day | Won | Quarters in profit | Brief account |
+|---|---|---|---|---|---|---|---|
+| S9 Relative strength vs NIFTY | −0.08 | +0.24 | +0.05 | 2.1 | 39% | 3 of 12 | −0.07 |
+| S6 Gap continuation | −0.15 | 0.00 | −0.08 | 1.6 | 38% | 2 of 12 | −0.06 |
+| S5 VWAP mean reversion | −0.17 | 0.00 | −0.08 | 0.9 | 31% | 2 of 12 | −0.05 |
+| S7 Gap fade | −0.19 | +0.12 | −0.03 | 1.7 | 31% | 3 of 12 | −0.06 |
+| S1 Opening range breakout | −0.45 | +0.13 | −0.14 | 4.0 | 37% | 1 of 12 | −0.10 |
+| S10 Late-day momentum | −0.47 | +0.21 | −0.13 | 4.0 | 39% | 1 of 12 | −0.17 |
+| S3 Supertrend + EMA 9/20 cross | −0.61 | +0.10 | −0.25 | 4.0 | 29% | 1 of 12 | −0.33 |
+| S4 Squeeze breakout | −0.73 | −0.02 | −0.35 | 4.0 | 28% | 1 of 12 | −0.38 |
+| S2 VWAP pullback | −0.77 | −0.07 | −0.42 | 4.0 | 33% | 0 of 12 | −0.40 |
+| S8 Previous-day high/low break | −0.96 | −0.26 | −0.57 | 4.0 | 25% | 0 of 12 | −0.46 |
+| **Team**: each quarter, those that made money in the year before | −0.10 | +0.02 | −0.17 | 1.0 | 37% | 1 of the 5 it traded | −0.04 |
 
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-cd research\nse_intraday
-& $py s1_daily.py ..\..\data\archive-nse\catalog.json   # ~10 min, writes store/daily.pkl, universe.json
-# build store/dailymeta.npy (snippet below), then:
-& $py s0_bars.py 6                                        # ~25 min, writes store/bars5/*.npz + frozen_days.json
-& $py run_pass.py base                                    # candidate trades, all 187 variants
-& $py run_pass.py delay1 --delay 1                        # Skeptic: entries one candle later
-& $py stage34.py base                                     # Stage 3 + Stage 4 tables (walk-forward)
-& $py stage5.py specs                                     # +/-20% settings for the chosen variants
-& $py run_pass.py pm08 --specs store/specs_pm08.json
-& $py run_pass.py pm12 --specs store/specs_pm12.json
-& $py stage5.py random 100                                # random-entry runs
-& $py stage5.py report <total_variants_tried>             # pass marks, deflated Sharpe, bootstrap, splits
+- **Even with hindsight** only 1 of the 187 settings ends above zero on the 5x account (S9, +0.02% a day).
+- **S9 is the only lead.** Before costs it made +0.24% a day (95% range +0.07 to +0.41), but costs took 0.32%. With perfect fills it would have made +0.05% a day, which is too small to tell from zero.
+- **Stage 5** has nothing to attack, because no strategy was positive. With entries one candle later, all 10 still lost.
+- **Stages 6 and 7** were not run. The locked year stays closed for S1–S10.
+
+### Checks made before looking at the results
+
+- Data: 833 stocks, 222,388 eligible stock-days, 99.88% with candles (the gaps are cash-like ETFs). 89,700 candle closes match the dashboard's separate download with no difference.
+- 120 random trades rebuilt from 1-minute candles with separate code: 119 the same. The other one is a rounding tie in the ADX; with prices rounded to the paisa both codes agree.
+- Look-ahead: 199 signals recomputed with all later candles removed, all unchanged.
+- Engine fix before the first run: a trade closed by its stop or target inside a candle frees its place only from the next candle.
+- Download fix: `s1_daily.py` used to skip stocks silently when the provider refused requests (432 of 3,000 on the first try). It now retries and stops if anything is missing.
+
+## How to run it again
+
+The data is not in git: about 1 GB of candles, 2.6 GB with all candidate trades. From `research/nse_intraday`, in Git Bash:
+
+```bash
+bash run_all.sh 6                    # data and all candidate trades; the first download takes about an hour
+python check_data.py; python check_trades.py
+python stage34.py base               # the brief's own Stage 3/4 tables
+python judge5x.py base 0.0004        # both accounts and the team; "base 0.0" = no slippage, "delay1 0.0004" = one candle later
 ```
 
-The `dailymeta.npy` snippet (run once inside `research/nse_intraday`, after `s1_daily.py`):
+## Next
 
-```python
-import pandas as pd, numpy as np, json
-d = pd.read_pickle('store/daily.pkl'); uni = json.load(open('store/universe.json'))
-d = d[d.sym.isin(uni)].copy(); g = d.groupby('sym')
-d['prev_h'] = g.h.shift(1); d['prev_l'] = g.l.shift(1); d['dint'] = d.day.dt.strftime('%Y%m%d').astype(int)
-out = {s: dict(day=x.dint.values.astype(np.int32), elig=x.eligible.values, prev_c=x.prev_c.values,
-               prev_h=x.prev_h.values, prev_l=x.prev_l.values, med20=x.med20_prev.values) for s, x in d.groupby('sym')}
-np.save('store/dailymeta.npy', out, allow_pickle=True)
-```
-
-Note: `s0_bars.py` writes NIFTY last. To test the engine before it finishes, NIFTY can be built separately.
-
-## Still to do
-
-1. Stage 3/4 tables. Walk-forward: tune on 12 months, test on the next 3, roll 3. Test quarters are 2023Q1–2025Q4. Settings are picked from a stable region (grid-neighbour smoothed train P&L, at least 30 train trades).
-2. Stage 5 attacks:
-   - `stage5.py` covers doubled slippage, one-candle delay, ±20% settings, removing the best 5 days and the best stock, splits by year, side and regime, random entries, bootstrap and deflated Sharpe.
-   - **Still needed:** separate Skeptic and Risk Manager sub-agents. The Skeptic audits the code for lookahead and hand-checks 10 random trades against raw 1-minute data. The Risk Manager checks sizing, limits and correlation.
-3. Show a short table after each stage, then **ask the user before Stage 6**.
-4. Stage 6: run once on the locked year, with code and settings frozen. Run the pass with `--end 20261224` and slice the dates from 20251224. Pass = profitable, PF > 1.15, drawdown < 15%.
-5. Stage 7 ranking, the correlation filter (> 0.6), a combined portfolio, the final report, and a 60-day paper-trading plan.
+1. No new settings on 2023–2025: they have now been seen.
+2. The one open question is real entry costs. S9 with limit orders can be tried in paper trading; candles can't show whether a limit order would have been filled.
 
 ## Running log of tests
 
@@ -192,3 +193,4 @@ Note: `s0_bars.py` writes NIFTY last. To test the engine before it finishes, NIF
 - Engine test: 4 stocks × 187 variants (plumbing only, no judgement).
 - `stage34.py` appends every variant's result to `store/log.md` when it runs.
 - Part A, 24–25 Dec 2026: 377 variants of the first strategies, 25.1 million single strategies, 13.9 million and 1.6 million team rules, 2,496 rankings and about 40 model settings on 78 days. The team of six ran once on 187 days. Then 4.8 million team rules and one model ran once on all 265 days.
+- Part B, 25 Dec 2026: S1–S10, 187 settings, two accounts, walk-forward 2023 Q1 – 2025 Q4. Also run without slippage and with entries one candle later. Every setting is in `store/log.md` and `store/variants_*.csv`.

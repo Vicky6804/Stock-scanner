@@ -24,6 +24,7 @@ from app.nse_session import router as nse_session_router
 from app.nse_algo import router as nse_algo_router
 from app.nse_desk import router as nse_desk_router
 from app.nse_paper import router as nse_paper_router
+from app.nse_practice import router as nse_practice_router
 from app.quant.api import quant_router
 from app.quant import stream as quant_stream  # Register read-only stream before including its router.
 from app.quant import scanner as quant_scanner
@@ -146,7 +147,15 @@ async def lifespan(app):
 
 app = FastAPI(title='Momentum Desk', lifespan=lifespan)
 app.middleware('http')(quant_monitoring.latency_middleware)
-app.mount('/static', StaticFiles(directory=BASE_DIR / 'static'), name='static')
+class FreshStatic(StaticFiles):
+    """Browsers check for a newer file each time (a cheap 304), so an updated page never mixes with old scripts."""
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
+
+
+app.mount('/static', FreshStatic(directory=BASE_DIR / 'static'), name='static')
 app.include_router(chart_router)
 app.include_router(gainers_router)
 app.include_router(market_overview_router)
@@ -160,22 +169,32 @@ app.include_router(quant_router)
 app.include_router(nse_algo_router)
 app.include_router(nse_desk_router)
 app.include_router(nse_paper_router)
+app.include_router(nse_practice_router)
+
+def _page(name):
+    # never served from an old browser copy: an old page with new scripts shows up empty
+    return HTMLResponse((BASE_DIR / 'static' / name).read_text(encoding='utf-8'), headers={'Cache-Control': 'no-cache'})
+
 
 @app.get('/', response_class=HTMLResponse)
 def home():
-    return (BASE_DIR / 'static' / 'index.html').read_text(encoding='utf-8')
+    return _page('index.html')
 
 @app.get('/lab', response_class=HTMLResponse)
 def research_terminal():
-    return (BASE_DIR / 'static' / 'quant.html').read_text(encoding='utf-8')
+    return _page('quant.html')
 
 @app.get('/nse', response_class=HTMLResponse)
 def nse_studio():
-    return (BASE_DIR / 'static' / 'nse.html').read_text(encoding='utf-8')
+    return _page('nse.html')
+
+@app.get('/nse/practice', response_class=HTMLResponse)
+def nse_practice_page():
+    return _page('nse.html')  # the same page; nse-practice.js feeds it a past day
 
 @app.get('/nse/paper-admin', response_class=HTMLResponse)
 def nse_paper_admin():
-    return (BASE_DIR / 'static' / 'paper-admin.html').read_text(encoding='utf-8')
+    return _page('paper-admin.html')
 
 @app.get('/health')
 def health():

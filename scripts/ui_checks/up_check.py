@@ -4,9 +4,9 @@ import asyncio
 from playwright.async_api import async_playwright
 B = 'http://127.0.0.1:8010'
 CHECKS = {
-    '/': ("dashboard", "document.getElementById('chart-canvas') && !document.getElementById('chart-plot').hidden", "document.getElementById('chart-title').textContent.trim()"),
-    '/lab': ("lab", "document.getElementById('q-canvas') && document.getElementById('q-status')", "document.getElementById('q-status').textContent.trim().slice(0,90)"),
-    '/nse': ("nse desk", "document.querySelectorAll('#d-setups tbody tr').length > 0 && document.querySelectorAll('.watch-row').length > 0",
+    '/': ("dashboard", "document.querySelector('#chart-host .tvc-title .ohlc')", "document.querySelector('#chart-host .tvc-title').textContent.trim().slice(0,60)"),
+    '/lab': ("lab", "document.querySelector('#q-chart .tvc-canvas') && document.getElementById('q-status')", "document.getElementById('q-status').textContent.trim().slice(0,90)"),
+    '/nse': ("nse desk", "document.querySelector('#c-host .tvc-title .ohlc') && document.querySelectorAll('.watch-row').length > 0",
              "document.querySelectorAll('.watch-row').length + ' watchlist rows, ' + document.querySelectorAll('#d-setups tbody tr').length + ' setup rows, ' + document.getElementById('p-chip').textContent"),
     '/nse/paper-admin': ("paper admin", "document.querySelectorAll('#a-status .kpi').length > 0 && document.querySelectorAll('#s-charges .ch-table tbody tr').length === 2",
                          "'leverage ' + document.getElementById('s-lev').value + 'x, square-off ' + document.getElementById('s-sq').value"),

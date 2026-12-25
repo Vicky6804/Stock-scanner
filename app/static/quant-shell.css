@@ -3,29 +3,19 @@
 
 /* ---------- Tokens ---------- */
 :root {
-  --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: var(--tv-font);
   --mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
-  --r-sm: 6px; --r-md: 8px; --r-lg: 10px;
-  --t-xs: 11px; --t-sm: 12px; --t-md: 13px; --t-lg: 15px; --t-xl: 20px; --t-2xl: 26px;
-  --sidebar-w: 248px; --topbar-h: 52px;
+  --r-sm: 4px; --r-md: 6px; --r-lg: 6px;
+  --t-xs: 11px; --t-sm: 12px; --t-md: 13px; --t-lg: 15px; --t-xl: 18px; --t-2xl: 20px;
+  --sidebar-w: 232px; --topbar-h: 44px;
 
-  --bg: #0d0f13; --sidebar: #111419; --panel: #15181e; --raised: #1b1f27; --sunken: #101318;
-  --line: #262b34; --line-strong: #343b47;
-  --text: #e6e9ef; --muted: #a3acbb; --quiet: #8c96a7;
-  --accent: #2f62d8; --accent-strong: #8fb0ff; --accent-soft: #5b8cff24; --on-accent: #fff;
-  --blue: var(--accent); --focus: var(--accent-strong);
-  --green: #3fcf9b; --red: #f2667a; --amber: #e3b25d;
-  --shadow: 0 1px 2px #0000004d, 0 8px 24px #00000033;
+  --bg: var(--tv-gap); --sidebar: var(--tv-panel); --panel: var(--tv-panel); --raised: var(--tv-raise); --sunken: var(--tv-bg); --surface: var(--tv-bg);
+  --line: var(--tv-line); --line-strong: var(--tv-tag); --text: var(--tv-text); --muted: var(--tv-muted); --quiet: var(--tv-muted);
+  --accent: var(--tv-blue); --accent-strong: var(--tv-link); --accent-soft: var(--tv-soft); --on-accent: #fff; --blue: var(--accent); --focus: var(--accent-strong);
+  --green: var(--tv-up); --red: var(--tv-down); --amber: #f5a623; --shadow: var(--tv-shadow);
 }
-html[data-theme="light"] {
-  --bg: #f6f7f9; --sidebar: #fbfbfc; --panel: #ffffff; --raised: #f2f4f7; --sunken: #f7f8fa;
-  --line: #e3e6eb; --line-strong: #cfd4dc;
-  --text: #141820; --muted: #4f5a69; --quiet: #5f6977;
-  --accent: #2f5fd0; --accent-strong: #2552bb; --accent-soft: #2f5fd014; --on-accent: #fff;
-  --green: #0b7a5c; --red: #b4233c; --amber: #8a5a00;
-  --shadow: 0 1px 2px #1018280d, 0 8px 24px #1018280f;
-}
+html[data-theme="light"] { --line-strong: #c9cdd8; --amber: #8a5300; }
 
 /* ---------- Base ---------- */
 body.app-shell { margin: 0; font-family: var(--font); font-size: var(--t-md); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
@@ -195,3 +185,21 @@ html[data-theme="light"] body.app-shell .research-badge { color: #6a4300; border
 .q-crypto-only::after{content:"crypto";margin-left:6px;padding:0 5px;border-radius:4px;font-size:10px;border:1px solid currentColor;vertical-align:middle}
 .q-market-note:empty{display:none}
 .q-market-note{margin:-4px 0 12px;font-size:13px}
+
+/* ---------- desk look: flat panels, quiet buttons ---------- */
+body.app-shell button { background: transparent; font-weight: 500; }
+body.app-shell button:hover:not(:disabled) { background: var(--tv-hover); border-color: var(--line-strong); }
+body.app-shell .workspace-intro { padding: 18px 0 14px; }
+body.app-shell .workspace-intro .overline { display: none; }
+body.app-shell main { max-width: none; padding: 0 16px 24px; }
+body.app-shell th { background: var(--tv-panel); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; border-bottom-color: var(--line); }
+body.app-shell td { padding: 7px 12px; font-variant-numeric: tabular-nums; }
+body.app-shell .q-chart { height: 620px; margin: 10px 0 0; border: 1px solid var(--line); }
+body.app-shell .chart-panel { padding: 14px 16px; background: var(--tv-panel); }
+.lab-links { display: flex; gap: 2px; margin-left: 12px; }
+body.app-shell .lab-links a { padding: 6px 10px; border-radius: 4px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+body.app-shell .lab-links a:hover { background: var(--tv-hover); color: var(--text); }
+@media (max-width: 1023px) { .lab-links { display: none; } }
+@media (max-width: 640px) { body.app-shell .q-chart { height: 460px; } }
+body.app-shell .help-twin { flex-wrap: wrap; max-width: 100%; }
+body.app-shell .help-twin input { flex: 1 1 70px; min-width: 0; width: 70px; }

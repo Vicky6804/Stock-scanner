@@ -3,43 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NSE Studio · Momentum Desk</title>
+<title>NSE · Momentum Desk</title>
 <link rel="icon" href="/static/favicon.svg">
+<script src="/static/tv/theme.js"></script>
+<script src="/static/nse-practice.js"></script>
+<link rel="stylesheet" href="/static/tv/theme.css">
+<link rel="stylesheet" href="/static/tv/chart.css">
 <link rel="stylesheet" href="/static/nse.css">
 </head>
-<body>
-<header class="top">
-  <div class="brand"><img class="logo" src="/static/favicon.svg" alt=""> Momentum Desk <small>NSE Studio</small></div>
-  <div id="rec" class="rec" title="Live recorder for 15/30/45-second candles"></div>
-  <div class="top-note">Free Yahoo Finance data · research &amp; backtest only, no orders are sent</div>
-  <button id="p-chip" class="paper-chip" title="Open paper trading">Paper balance —</button>
-  <div class="top-right">
-    <a href="/" class="link">Trading dashboard</a>
-    <a href="/lab" class="link">Strategy Lab</a>
-    <button id="theme" class="icon-btn" title="Light / dark">◐</button>
+<body class="nse-page">
+<header class="sitenav">
+  <a class="site-brand" href="/" aria-label="Momentum Desk markets"><img src="/static/favicon.svg" alt="">Momentum Desk</a>
+  <a href="/">Markets</a><a href="/nse" aria-current="page">NSE</a><a href="/lab">Strategy Lab</a>
+  <div class="site-end">
+    <span id="rec" class="rec"></span>
+    <button id="p-chip" class="paper-chip" title="Open paper trading">Paper balance —</button>
+    <button type="button" class="btn sm" data-theme-toggle title="Light or dark colours" aria-label="Light or dark colours">◐</button>
   </div>
 </header>
-<div class="shell">
-  <aside class="watch">
-    <div class="watch-head">
-      <input id="watch-search" placeholder="Search NSE symbol, e.g. TCS" autocomplete="off">
-    </div>
-    <div class="watch-tabs" id="watch-lists"></div>
-    <div id="watch-rows" class="watch-rows"></div>
-    <div class="watch-foot">● lists come live from the trading dashboard. Search covers every NSE-listed stock. Click a symbol to chart it; <b>B</b> / <b>S</b> opens a paper order.</div>
-  </aside>
-  <main class="main">
-    <nav class="tabs" role="tablist">
-      <button data-tab="desk" class="active">Intraday desk</button>
-      <button data-tab="chart">Chart</button>
-      <button data-tab="algo">Algos</button>
-      <button data-tab="screener">Screener</button>
-      <button data-tab="backtest">Backtest</button>
-      <button data-tab="paper">Paper trading</button>
-    </nav>
-
-    <!-- CHART -->
-    <section id="tab-desk" class="tab active">
+<nav class="tabs" role="tablist" aria-label="NSE tools">
+  <button data-tab="chart" class="active">Overview</button>
+  <button data-tab="desk">Intraday desk</button>
+  <button data-tab="screener">Stock screener</button>
+  <button data-tab="algo">Algos</button>
+  <button data-tab="backtest">Strategy tester</button>
+  <button data-tab="paper">Paper trading</button>
+  <a href="/nse/practice" class="practice-link" title="Trade a past market day as if it were live">Practice a past day</a>
+</nav>
+<div id="practice-bar" class="practice-bar" hidden></div>
+<main class="main">
+    <input type="hidden" id="c-symbol" value="RELIANCE"><input type="hidden" id="c-tf" value="5m"><button id="c-load" type="button" hidden></button>
+    <section id="tab-chart" class="tab active">
+      <div id="o-context" class="indices" aria-label="NSE market today"><p class="muted">Reading NIFTY, BANK NIFTY and VIX…</p></div>
+      <div class="chart-row">
+        <div class="chart-card"><div id="c-host"></div></div>
+        <aside class="watch" aria-label="Watchlist">
+          <div class="watch-head"><button id="watch-pick" class="watch-pick" title="Choose a list" aria-haspopup="menu"></button></div>
+          <input id="watch-search" placeholder="Search all NSE stocks" autocomplete="off" aria-label="Search all NSE stocks">
+          <div class="watch-cols"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span></div>
+          <div id="watch-rows" class="watch-rows"></div>
+          <div id="watch-detail" class="watch-detail"></div>
+        </aside>
+      </div>
+      <div id="c-trades"></div>
+      <div class="boards">
+        <div class="card table-card"><div class="bar"><b>Top gainers</b><span class="grow"></span><div class="seg" id="o-pick"><button type="button" data-v="dash-session" class="active">Session</button><button type="button" data-v="dash-gainers">Daily</button><button type="button" data-v="dash-60d">60 days</button></div></div>
+          <div class="table-scroll"><table id="o-gainers"></table></div></div>
+        <div class="card table-card"><div class="bar"><b>Live setups</b><span id="o-setups-note" class="muted small"></span><span class="grow"></span><button type="button" class="btn sm" id="o-desk">Open the desk</button></div>
+          <div class="table-scroll"><table id="o-setups"></table></div></div>
+      </div>
+      <div class="card table-card"><div class="bar"><b>Momentum shortlist</b><span class="muted small">Stocks with unusual volume, ranked by score</span></div>
+        <div class="table-scroll"><table id="o-short"></table></div></div>
+    </section>
+    <section id="tab-desk" class="tab">
       <div id="d-clock" class="clock"></div>
       <div class="desk-grid">
         <div class="card"><div class="bar"><b>Market context</b><span class="grow"></span><span id="d-asof" class="muted small"></span><button id="d-refresh" class="btn ghost sm">↻ Refresh</button></div>
@@ -62,39 +78,6 @@
         <div class="card"><b>Biggest movers</b><div class="table-scroll" style="max-height:360px"><table id="d-movers"></table></div></div>
       </div>
       <p class="muted small" id="d-source"></p>
-    </section>
-
-    <section id="tab-chart" class="tab">
-      <div class="toolbar">
-        <input id="c-symbol" value="RELIANCE" class="sym" autocomplete="off">
-        <select id="c-tf"><option value="15s">15 sec</option><option value="30s">30 sec</option><option value="45s">45 sec</option><option value="1m">1 min</option><option value="3m">3 min</option><option value="5m" selected>5 min</option><option value="15m">15 min</option><option value="1d">1 day</option></select>
-        <select id="c-days"><option value="1">1 day</option><option value="2">2 days</option><option value="5" selected>5 days</option><option value="20">20 days</option><option value="60">60 days</option><option value="365">1 year</option><option value="1095">3 years</option></select>
-        <span class="sep"></span>
-        <label class="chk">Show algo <select id="c-algo"><option value="">None</option></select></label>
-        <span class="sep"></span>
-        <span class="lbl">Quick indicators</span>
-        <label class="chk"><input type="checkbox" id="ci-ema" checked> EMA <input id="ci-ema-n" type="number" value="20" min="1" class="tiny"></label>
-        <label class="chk"><input type="checkbox" id="ci-sma"> SMA <input id="ci-sma-n" type="number" value="50" min="1" class="tiny"></label>
-        <label class="chk"><input type="checkbox" id="ci-macd" checked> MACD</label>
-        <label class="chk"><input type="checkbox" id="ci-rsi"> RSI</label>
-        <label class="chk"><input type="checkbox" id="ci-vwap"> VWAP</label>
-        <details class="more-ind"><summary>More ▾</summary><div class="more-list">
-          <label class="chk" title="ATR trailing trend line (10, 3): price above = uptrend"><input type="checkbox" data-extra="supertrend"> Supertrend</label>
-          <label class="chk" title="20-period ± 2 standard deviations: squeeze and expansion"><input type="checkbox" data-extra="bb"> Bollinger Bands</label>
-          <label class="chk" title="VWAP with ±1σ bands: stretched moves and mean reversion"><input type="checkbox" data-extra="vwap_bands"> VWAP bands</label>
-          <label class="chk" title="Previous day high, low and close"><input type="checkbox" data-extra="levels"> Prev day H/L/C</label>
-          <label class="chk" title="15-minute opening range high and low"><input type="checkbox" data-extra="orb"> Opening range</label>
-          <label class="chk" title="Central pivot range with R1 and S1 from the previous day"><input type="checkbox" data-extra="pivots"> CPR + pivots</label>
-          <label class="chk" title="ADX above 20-25 = trending, below 20 = chop"><input type="checkbox" data-extra="adx"> ADX / DI</label>
-          <label class="chk"><input type="checkbox" data-extra="cci"> CCI</label>
-          <label class="chk" title="Volume-weighted RSI"><input type="checkbox" data-extra="mfi"> MFI</label>
-          <label class="chk"><input type="checkbox" data-extra="obv"> OBV</label>
-        </div></details>
-        <button id="c-load" class="btn primary">Load</button>
-      </div>
-      <div class="chart-info" id="c-info"></div>
-      <div class="chart-wrap"><canvas id="c-canvas"></canvas><div id="c-tip" class="tip" hidden></div></div>
-      <div id="c-trades"></div>
     </section>
 
     <!-- ALGO -->
@@ -273,7 +256,7 @@
     <!-- BACKTEST -->
     <section id="tab-backtest" class="tab">
       <div id="b-setup">
-        <div class="bar"><h2>Backtest</h2><span class="grow"></span><button id="b-hist-btn" class="btn ghost">⟲ History</button></div>
+        <div class="bar"><h2>Strategy tester</h2><span class="grow"></span><button id="b-hist-btn" class="btn ghost">⟲ History</button></div>
         <div class="narrow">
           <h3>Choose Algorithm</h3>
           <select id="b-algo"></select>
@@ -314,8 +297,7 @@
         <div id="p-rules" class="muted small"></div>
         <p class="muted small">Change leverage, shorting, square-off time, charges, fills, risk limits and the starting capital on the admin page.</p></div>
     </section>
-  </main>
-</div>
+</main>
 <div id="ticket" class="ticket-backdrop" hidden>
   <form id="t-form" class="ticket" autocomplete="off">
     <div class="ticket-head"><div><b id="t-sym">—</b> <span class="tag">NSE</span><div id="t-name" class="muted small"></div></div>
@@ -328,9 +310,15 @@
       <label>Quantity<input id="t-qty" type="number" min="1" step="1" value="1" required></label>
       <label>Limit price (₹)<input id="t-price" type="number" min="0.01" step="any" disabled placeholder="Market"></label>
     </div>
+    <div id="t-bracket" hidden>
+      <div class="grid2">
+        <label>Stop loss (points)<input id="t-stop" type="number" min="0" step="any" placeholder="None"></label><label>Stop loss (%)<input id="t-stop-pct" type="number" min="0" step="any" placeholder="None"></label>
+        <label>Target (points)<input id="t-target" type="number" min="0" step="any" placeholder="None"></label><label>Target (%)<input id="t-target-pct" type="number" min="0" step="any" placeholder="None"></label>
+      </div>
+    </div>
     <div id="t-est" class="ticket-est"></div>
     <div class="form-actions"><span id="t-msg" class="msg"></span><button type="submit" id="t-submit" class="btn primary big">Buy</button></div>
-    <p class="muted small">Paper order: simulated at live prices, never sent to the exchange.</p>
+    <p class="muted small" id="t-foot">Paper order: simulated at live prices, never sent to the exchange.</p>
   </form>
 </div>
 <datalist id="sym-list"></datalist>

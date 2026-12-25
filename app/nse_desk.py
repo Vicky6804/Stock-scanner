@@ -80,7 +80,7 @@ def _ema(xs, n):
     return out
 
 
-def snapshot(bars):
+def snapshot(bars, prev_close=None):
     """Today's intraday picture for one instrument; None when there is no completed candle today."""
     if not bars:
         return None
@@ -89,7 +89,7 @@ def snapshot(bars):
     before = [b for b in bars if b['day'] < day]
     if not today:
         return None
-    prev_close = before[-1]['c'] if before else None
+    prev_close = prev_close or (before[-1]['c'] if before else None)
     pv = vol = 0.0; vwap = []
     for b in today:
         tp = (b['h'] + b['l'] + b['c']) / 3; pv += tp * b['v']; vol += b['v']
@@ -197,22 +197,26 @@ def _universe():
 
 @router.get('')
 def desk():
-    clock = session_clock()
+    return build(session_clock(), lambda name: snapshot(bars_for(INDEX[name])[0]), _universe(), lambda sym: snapshot(bars_for(sym + '.NS')[0]),
+                 'Yahoo Finance 5-minute candles (free, may lag by a minute or more). Setups use completed candles only.')
+
+
+def build(clock, index_snap, universe, stock_snap, source):
+    """Context, breadth, bias, setups and movers from ready snapshots. Practice mode calls this with a past day's candles."""
     ctx, errors = {}, []
-    for name, y in INDEX.items():
+    for name in INDEX:
         try:
-            s = snapshot(bars_for(y)[0])
+            s = index_snap(name)
             if s:
                 ctx[name] = {k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items() if k in
                              ('last', 'change_pct', 'vwap', 'high', 'low', 'open', 'prev_close', 'ema_trend', 'orb_high', 'orb_low', 'time')}
                 ctx[name]['above_vwap'] = s['last'] > s['vwap']
         except Exception as exc:
             errors.append(f'{name}: {type(exc).__name__}')
-    universe = _universe()
 
     def one(sym):
         try:
-            return sym, snapshot(bars_for(sym + '.NS')[0])
+            return sym, stock_snap(sym)
         except Exception as exc:
             return sym, None
     with ThreadPoolExecutor(8) as pool:
@@ -252,7 +256,7 @@ def desk():
     as_of = max((s['time'] for _, s in snaps), default=None)
     return dict(clock=clock, context=ctx, breadth=dict(stocks=len(snaps), advancing=up, declining=len(snaps) - up, above_vwap=above),
                 bias=bias, advice=advice, setups=setups[:30], movers=movers[:25], as_of=as_of, errors=errors,
-                source='Yahoo Finance 5-minute candles (free, may lag by a minute or more). Setups use completed candles only.')
+                source=source)
 
 
 # ---------------------------------------------------------------- calculator

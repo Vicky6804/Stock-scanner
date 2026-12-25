@@ -23,8 +23,9 @@ async function refresh() {
   try { render(await api('/state')); } catch (e) { $('p-pos-note').textContent = e.message; }
 }
 function render(state) {
+  if (document.activeElement?.dataset?.level) return;      // do not redraw while a stop or target is being typed
   STATE = state; const f = state.funds;
-  $('p-chip').textContent = 'Paper balance ' + inr(f.available) + ' · P&L ' + signed(f.net_pnl);
+  $('p-chip').textContent = (state.practice ? 'Practice balance ' : 'Paper balance ') + inr(f.available) + ' · P&L ' + signed(f.net_pnl);
   $('p-chip').className = 'paper-chip';
   const card = (label, value, sub, tone = '') => `<div class="kpi"><span>${label}</span><b class="${tone}">${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   $('p-funds').innerHTML = [
@@ -37,15 +38,19 @@ function render(state) {
     card('Exposure', inr(f.exposure), `Intraday ${state.settings.mis_leverage}x · margin + delivery ${inr(f.invested)}`),
     card('Charges paid', inr(f.charges), `${f.trades} trade(s)`),
   ].join('');
-  $('p-pos-note').textContent = (state.market_open ? 'Market open · live prices' : 'Market closed · last prices') + ' · updated ' + time(state.as_of);
-  $('p-positions').innerHTML = state.positions.length ? `<thead><tr><th>Symbol</th><th>Side</th><th>Product</th><th>Qty</th><th>Avg price</th><th>LTP</th><th>Day %</th><th>Value</th><th>Margin</th><th>P&amp;L</th><th>P&amp;L %</th><th></th></tr></thead><tbody>${
+  $('p-pos-note').textContent = (state.practice ? 'Practice day' : state.market_open ? 'Market open · live prices' : 'Market closed · last prices') + ' · updated ' + time(state.as_of);
+  $('p-positions').innerHTML = state.positions.length ? `<thead><tr><th>Symbol</th><th>Side</th><th>Product</th><th>Qty</th><th>Avg price</th><th>LTP</th><th>Day %</th><th>Value</th><th>Margin</th><th>P&amp;L</th><th>P&amp;L %</th>${state.practice ? '<th>Stop ₹</th><th>Target ₹</th>' : ''}<th></th></tr></thead><tbody>${
     state.positions.map(p => `<tr><td><b>${esc(p.symbol)}</b></td><td><span class="${p.side === 'SHORT' ? 'side-short' : 'side-long'}">${p.side}</span></td><td>${p.product}</td><td>${Math.abs(p.qty)}</td><td>${fmt(p.avg_price)}</td><td>${fmt(p.ltp)}</td>
       <td class="${cls(p.day_change_pct)}">${p.day_change_pct == null ? '—' : fmt(p.day_change_pct) + '%'}</td><td>${fmt(p.value)}</td><td>${p.product === 'MIS' ? fmt(p.margin) : '—'}</td>
-      <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}" title="${p.pnl_on_margin_pct == null ? '' : 'On margin: ' + fmt(p.pnl_on_margin_pct) + '%'}">${fmt(p.pnl_pct)}%</td>
+      <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}" title="${p.pnl_on_margin_pct == null ? '' : 'On margin: ' + fmt(p.pnl_on_margin_pct) + '%'}">${fmt(p.pnl_pct)}%</td>${state.practice ? ['stop', 'target'].map(k => `<td><input class="level-in" type="number" step="any" min="0" data-level="${k}" data-s="${esc(p.symbol)}" value="${p[k] ?? ''}" placeholder="None" aria-label="${k === 'stop' ? 'Stop' : 'Target'} price for ${esc(p.symbol)}"></td>`).join('') : ''}
       <td><button class="btn sm ghost" data-act="add" data-s="${esc(p.symbol)}" data-p="${p.product}" data-side="${p.qty > 0 ? 'BUY' : 'SELL'}">Add</button> <button class="btn sm danger" data-act="exit" data-s="${esc(p.symbol)}" data-p="${p.product}" data-q="${Math.abs(p.qty)}" data-side="${p.qty > 0 ? 'SELL' : 'BUY'}">Exit</button></td></tr>`).join('')}</tbody>`
     : '<tbody><tr><td class="muted">No open positions. Use B on any watchlist stock or “+ New order”.</td></tr></tbody>';
   $('p-positions').querySelectorAll('button[data-act]').forEach(b => b.onclick = () =>
     openTicket(b.dataset.s, b.dataset.side, {product: b.dataset.p, qty: b.dataset.act === 'exit' ? Number(b.dataset.q) : null}));
+  $('p-positions').querySelectorAll('[data-level]').forEach(i => i.onchange = async () => {
+    const row = Object.fromEntries([...i.closest('tr').querySelectorAll('[data-level]')].map(x => [x.dataset.level, Number(x.value) || null]));
+    i.blur(); try { render(await api('/bracket', {method: 'POST', body: {symbol: i.dataset.s, ...row}})); toast('Stop and target saved'); } catch (e) { toast(e.message); refresh(); }
+  });
   $('p-exit-all').hidden = !state.positions.length;
   const c = state.settings;
   $('p-rules').innerHTML = [`Intraday ${c.mis_leverage}x leverage`, c.allow_short ? 'intraday shorts on' : 'shorts off', `square-off ${c.square_off}`,
@@ -86,9 +91,10 @@ async function openTicket(symbol, side = 'BUY', preset = {}) {
   symbol = String(symbol || '').toUpperCase().replace(/\.NS$/, '');
   if (!/^[A-Z0-9&-]{1,20}$/.test(symbol)) return toast('Pick an NSE symbol from the watchlist first');
   TICKET = {symbol, side, quote: null};
-  $('t-sym').textContent = symbol; $('t-name').textContent = 'Loading live quote…'; $('t-ltp').textContent = '—'; $('t-chg').textContent = ''; $('t-book').textContent = '';
+  $('t-sym').textContent = symbol; $('t-name').textContent = window.practice ? 'Reading the price…' : 'Loading live quote…'; $('t-ltp').textContent = '—'; $('t-chg').textContent = ''; $('t-book').textContent = '';
   $('t-msg').textContent = ''; $('t-msg').className = 'msg';
   if (preset.product) $('t-product').value = preset.product;
+  $('t-bracket').hidden = !window.practice || !!preset.qty; ['t-stop', 't-stop-pct', 't-target', 't-target-pct'].forEach(id => $(id).value = '');
   $('t-qty').value = preset.qty || 1; $('t-type').value = 'MARKET'; $('t-price').value = ''; $('t-price').disabled = true;
   $('ticket').hidden = false; setSide(side); $('t-qty').focus(); $('t-qty').select();
   try {
@@ -96,7 +102,7 @@ async function openTicket(symbol, side = 'BUY', preset = {}) {
     TICKET.quote = q;
     $('t-name').textContent = q.name + ' · ' + q.source + (q.fresh ? '' : ' · market closed or quote stale');
     $('t-ltp').textContent = inr(q.ltp); $('t-chg').textContent = q.change_pct == null ? '' : (q.change_pct > 0 ? '+' : '') + fmt(q.change_pct) + '%'; $('t-chg').className = cls(q.change_pct);
-    $('t-book').textContent = (q.bid || q.ask ? `Bid ${fmt(q.bid)} · Ask ${fmt(q.ask)}` : 'Order book unavailable') + ` · tick ₹${tickSize(q.ltp)}`;
+    $('t-book').textContent = (q.bid || q.ask ? `Bid ${fmt(q.bid)} · Ask ${fmt(q.ask)}` : window.practice ? 'Bid and ask are not available for past days' : 'Order book unavailable') + ` · tick ₹${tickSize(q.ltp)}`;
     if (!q.fresh) { $('t-type').value = 'LIMIT'; $('t-price').disabled = false; $('t-price').value = q.ltp.toFixed(2); }
     estimate();
   } catch (e) { $('t-name').textContent = e.message; }
@@ -108,7 +114,14 @@ let estTimer = null;
 function estimate() { clearTimeout(estTimer); estTimer = setTimeout(runEstimate, 150); }
 function body() {
   const limit = $('t-type').value === 'LIMIT' ? Number($('t-price').value) : null;
-  return {symbol: TICKET.symbol, side: TICKET.side, qty: Math.floor(Number($('t-qty').value)), order_type: $('t-type').value, product: $('t-product').value, limit_price: limit || null};
+  return {symbol: TICKET.symbol, side: TICKET.side, qty: Math.floor(Number($('t-qty').value)), order_type: $('t-type').value, product: $('t-product').value, limit_price: limit || null,
+    ...($('t-bracket').hidden ? {} : {stop_points: Number($('t-stop').value) || null, target_points: Number($('t-target').value) || null})};
+}
+// stop and target: points and percent are two views of one distance from the price
+const refPrice = () => ($('t-type').value === 'LIMIT' && Number($('t-price').value)) || TICKET.quote?.ltp;
+for (const id of ['t-stop', 't-target']) {
+  $(id).oninput = () => { const p = refPrice(), v = Number($(id).value); $(id + '-pct').value = p && v ? (v / p * 100).toFixed(2) : ''; estimate(); };
+  $(id + '-pct').oninput = () => { const p = refPrice(), v = Number($(id + '-pct').value); $(id).value = p && v ? (p * v / 100).toFixed(2) : ''; estimate(); };
 }
 async function runEstimate() {
   const b = body(); if (!TICKET.symbol || !TICKET.quote || !(b.qty > 0) || (b.order_type === 'LIMIT' && !b.limit_price)) { $('t-est').innerHTML = ''; return; }
@@ -118,13 +131,14 @@ async function runEstimate() {
     const what = e.closes && e.opens ? `Closes ${e.closes}, then opens a ${buy ? 'long' : 'short'} of ${e.opens}` : e.closes ? `Closes ${e.closes} of your ${e.position > 0 ? 'long' : 'short'} position` : buy ? `Opens a long of ${e.opens}` : `Opens a short of ${e.opens}`;
     const warn = e.short_blocked ? (b.product === 'CNC' ? 'Delivery (CNC) cannot be sold short; you can sell ' + fmt(e.sellable, 0) + '. Use Intraday (MIS) to short.' : 'Short selling is switched off on the admin page.')
       : e.balance_after < 0 ? 'Not enough balance for this order.' : '';
-    $('t-est').innerHTML = `<span>${b.order_type === 'MARKET' ? 'Expected price (' + (buy ? 'ask' : 'bid') + ')' : 'Limit price'}</span><b>${inr(e.price)}</b>
+    $('t-est').innerHTML = `<span>${b.order_type === 'MARKET' ? (window.practice ? 'Expected price' : 'Expected price (' + (buy ? 'ask' : 'bid') + ')') : 'Limit price'}</span><b>${inr(e.price)}</b>
       <span>Order value</span><b>${inr(e.value)}</b><span>Effect</span><b>${esc(what)}</b>
       ${e.opens ? `<span>${mis ? `Margin (${e.leverage}x intraday)` : 'Paid in full (delivery)'}</span><b>${inr(e.margin)}</b>` : ''}
       <span title="${esc(e.charges_text)}">Charges (${mis ? 'intraday' : 'delivery'})</span><b>${inr(e.charges)}</b>
       <span>Needed now</span><b>${inr(e.need)}</b>
       <span>Available balance</span><b>${inr(e.available)}</b><span>Balance after order</span><b class="${e.balance_after < 0 ? 'down' : ''}">${inr(e.balance_after)}</b>
       <span>Max quantity ${mis ? 'at ' + e.leverage + 'x' : 'you can buy'}</span><b>${fmt(e.max_buy_qty, 0)}</b>
+      ${[['stop_points', 'Stop loss', -1], ['target_points', 'Target', 1]].filter(([k]) => b[k]).map(([k, t, s]) => { const at = e.price + (buy ? s : -s) * b[k]; return `<span>${t} at about</span><b class="${s > 0 ? 'up' : 'down'}">${inr(at)} (${s > 0 ? '+' : '−'}₹${fmt(b[k] * b.qty)})</b>`; }).join('')}
       ${warn ? `<div class="warn-row">${esc(warn)}</div>` : ''}`;
   } catch (e) { $('t-est').innerHTML = `<div class="warn-row">${esc(e.message)}</div>`; }
 }
@@ -162,8 +176,9 @@ $('p-csv').onclick = () => {
   const rows = [['time', 'symbol', 'side', 'product', 'qty', 'price', 'value', 'charges', 'realized', 'order_id'],
     ...(STATE?.trades || []).map(t => [t.time, t.symbol, t.side, t.product, t.qty, t.price, t.value, t.charges, t.realized, t.order_id])];
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], {type: 'text/csv'}));
-  a.download = 'paper-trades.csv'; a.click(); URL.revokeObjectURL(a.href);
+  a.download = window.practice ? 'practice-trades.csv' : 'paper-trades.csv'; a.click(); URL.revokeObjectURL(a.href);
 };
 
 refresh();
+addEventListener('practice:tick', refresh);
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);

@@ -1,18 +1,5 @@
-import { attachZoom } from "./chart-zoom.js";
-const byId = id => document.getElementById(id);
-const colors = {
-  grid: "#303640",
-  label: "#a0abba",
-  rising: "#51d2ae",
-  falling: "#ff8295",
-  cursor: "#9cafca",
-  pinned: "#8fb5ff",
-};
-const intervalNames = {
-  "30s": "30 seconds", "1m": "1 minute", "5m": "5 minutes", "15m": "15 minutes",
-  "1h": "1 hour", "1d": "Daily", "1wk": "Weekly", "1mo": "Monthly",
-};
-const integer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0, notation: "compact" });
+// The Markets page chart: free Binance and Yahoo history shown in the shared chart component.
+import { TVChart, store } from "./tv/chart.js";
 const decimals = new Map();
 function decimal(digits) {
   if (!decimals.has(digits)) {
@@ -48,617 +35,106 @@ export function sessionText(value) {
   });
 }
 
-function tone(value) {
-  if (value > 0) return "positive";
-  if (value < 0) return "negative";
-  return "";
-}
 
-function today() {
-  const timeZone = { crypto: "UTC", indian_stocks: "Asia/Kolkata", us_stocks: "America/New_York" }[market];
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const piece = type => parts.find(part => part.type === type).value;
-  return [piece("year"), piece("month"), piece("day")].join("-");
-}
-
-const canvas = byId("chart-canvas");
-const plot = byId("chart-plot");
-const rangeButtons = [...document.querySelectorAll("[data-range]")];
-const dateForm = byId("custom-form");
-const startInput = byId("chart-start");
-const endInput = byId("chart-end");
-const intervalInput = byId("chart-interval");
-const symbolInput = byId("chart-symbol");
-const chartTitle = byId("chart-title");
-const chartMessage = byId("chart-error");
-const chartSource = byId("chart-source");
-const chartDetails = byId("chart-details");
-const chartCursor = byId("chart-cursor");
-const chartComparison = byId("chart-comparison");
-const context = canvas.getContext("2d");
-
-let market = "crypto";
-let symbol = "BTCUSDT";
-let activeRange = "1d";
-let activeChart = null;
-let request = null;
-let loadedQuery = null;
-let pointIndex = 0;
-let selection = [];
-let geometry = null;
-let formatDateTime = null;
-let formatAxisDate = null;
-let sessionSnapshot = null;
-
-function points() {
-  return activeChart?.points ?? [];
-}
-
-function showMessage(message) {
-  chartMessage.textContent = message;
-  chartMessage.hidden = !message;
-  plot.hidden = Boolean(message);
-  chartDetails.hidden = Boolean(message);
-  if (message) byId("chart-levels-legend").hidden = true;
-}
-
-function updateRangeControls() {
-  for (const button of rangeButtons) {
-    button.setAttribute("aria-pressed", String(button.dataset.range === activeRange));
-  }
-  dateForm.hidden = activeRange !== "custom";
-}
-
-function setDateBounds(start, end) {
-  const limit = today();
-  startInput.max = limit;
-  endInput.max = limit;
-  startInput.value = start;
-  endInput.value = end;
-}
-
-function suggestDates() {
-  const first = points()[0];
-  const last = points().at(-1);
-  const prior = new Date(Date.now() - 60 * 86400_000).toISOString().slice(0, 10);
-  setDateBounds(first?.session_date ?? prior, last?.session_date ?? today());
-}
-
-function timeFormatters(chart) {
-  const intraday = ["30s", "1m", "5m", "15m", "1h"].includes(chart.interval);
-  const timeZone = chart.timezone || "UTC";
-  const dateOptions = { timeZone, month: "short", day: "numeric" };
-  const cursorOptions = { ...dateOptions, year: "numeric" };
-  if (intraday) {
-    cursorOptions.hour = "numeric";
-    cursorOptions.minute = "2-digit";
-    cursorOptions.timeZoneName = "short";
-  }
-  formatDateTime = new Intl.DateTimeFormat(undefined, cursorOptions);
-  const crossYears = chart.points[0].session_date?.slice(0, 4) !== chart.points.at(-1).session_date?.slice(0, 4);
-  if (intraday) {
-    dateOptions.hour = "numeric";
-    dateOptions.minute = "2-digit";
-  } else if (crossYears) {
-    dateOptions.year = "2-digit";
-  }
-  formatAxisDate = new Intl.DateTimeFormat(undefined, dateOptions);
-}
-
-function pointTime(point) {
-  if (!["30s", "1m", "5m", "15m", "1h"].includes(activeChart.interval) && point.session_date) {
-    return sessionText(point.session_date);
-  }
-  return formatDateTime.format(new Date(point.time));
-}
-
-function writeSummary(chart) {
-  byId("chart-price").textContent = chart ? priceText(chart.points.at(-1).close, chart.currency) : "—";
-  const change = byId("chart-change");
-  change.className = tone(chart?.change);
-  change.textContent = chart && Number.isFinite(chart.change_pct)
-    ? priceText(chart.change, chart.currency, true) + " (" + percentText(chart.change_pct) + ")"
-    : "—";
-  const first = chart?.points[0];
-  const last = chart?.points.at(-1);
-  const firstDay = first && sessionText(first.session_date ?? first.time.slice(0, 10));
-  const lastDay = last && sessionText(last.session_date ?? last.time.slice(0, 10));
-  byId("chart-dates").textContent = !chart ? "—" : firstDay === lastDay ? firstDay : firstDay + " – " + lastDay;
-}
+const DAY = 86400000;
+const EXCHANGE = { crypto: "Binance", indian_stocks: "NSE", us_stocks: "US" };
+const POPULAR = {
+  crypto: ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "LTC"].map(x => ({ symbol: x + "USDT", name: x + " / Tether" })),
+  us_stocks: [["AAPL", "Apple"], ["MSFT", "Microsoft"], ["NVDA", "Nvidia"], ["AMZN", "Amazon"], ["GOOGL", "Alphabet"], ["META", "Meta Platforms"], ["TSLA", "Tesla"], ["AMD", "Advanced Micro Devices"], ["SPY", "S&P 500 ETF"], ["QQQ", "Nasdaq 100 ETF"]].map(([symbol, name]) => ({ symbol, name })),
+  indian_stocks: ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN", "TATASTEEL", "AXISBANK", "BHARTIARTL", "ITC"].map(x => ({ symbol: x + ".NS" })),
+};
+// [timeframe, short label, label, seconds, days of history the free sources give: crypto, stocks]
+const FRAMES = [
+  ["30s", "30s", "30 seconds", 30, "1d", null], ["1m", "1m", "1 minute", 60, "1d", "5d"], ["5m", "5m", "5 minutes", 300, 6, 27], ["15m", "15m", "15 minutes", 900, 21, 57],
+  ["1h", "1h", "1 hour", 3600, 89, 57], ["1d", "D", "1 day", 86400, "5y", "5y"], ["1wk", "W", "1 week", 604800, "max", 15000], ["1mo", "M", "1 month", 2592000, "max", "max"],
+];
+const suggested = { crypto: [], indian_stocks: [], us_stocks: [] };
+let market = "crypto", nseList = null, snapshot = null, pickSymbol = () => {};
+const dateIn = (time, timeZone) => new Date(time).toLocaleDateString("en-CA", { timeZone });
+const ZONE = { crypto: "UTC", indian_stocks: "Asia/Kolkata", us_stocks: "America/New_York" };
 
 function apiError(body, status) {
   const detail = body?.detail;
   if (typeof detail === "string") return detail;
-  if (typeof detail?.message === "string") return detail.message;
-  if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
-  return "Price history is unavailable (HTTP " + status + ").";
+  return detail?.message || detail?.[0]?.msg || "Price history is unavailable (HTTP " + status + ").";
 }
 
-function chartQuery() {
-  const query = new URLSearchParams({ market, symbol, range: activeRange });
-  if (activeRange === "custom") {
-    if (!dateForm.reportValidity()) return;
-    if (startInput.value > endInput.value) {
-      endInput.setCustomValidity("End date must be on or after the start date.");
-      endInput.reportValidity();
-      return;
+let request = null;
+const source = {
+  get timeframes() {
+    return FRAMES.filter(f => market === "crypto" || f[5]).map(([v, s, label, sec]) => ({ v, s, label, sec, fav: ["1m", "5m", "15m", "1h", "1d"].includes(v) }));
+  },
+  ranges: [
+    { label: "1D", tf: "5m", sessions: 1, title: "1 day, 5-minute candles" }, { label: "5D", tf: "15m", sessions: 5, title: "5 days, 15-minute candles" },
+    { label: "1M", tf: "1h", days: 30, title: "1 month, hourly candles" }, { label: "3M", tf: "1d", days: 91, title: "3 months, daily candles" }, { label: "6M", tf: "1d", days: 182, title: "6 months, daily candles" },
+    { label: "YTD", tf: "1d", ytd: true, title: "This year" }, { label: "1Y", tf: "1d", days: 365, title: "1 year" }, { label: "5Y", tf: "1d", days: 1826, title: "5 years" }, { label: "All", tf: "1wk", all: true, title: "Everything, weekly candles" },
+  ],
+  categories: [{ v: "crypto", label: "Crypto" }, { v: "indian_stocks", label: "India / NSE" }, { v: "us_stocks", label: "United States" }],
+  category: () => market,
+  label: symbol => symbol.replace(/\/?USDT$/, "/USDT").replace(/\.NS$/, ""),
+  pick: (row, category) => pickSymbol(category, row.symbol),
+  async search(text, category) {
+    const query = text.toUpperCase(), known = new Map();
+    if (category === "indian_stocks") {
+      nseList ??= await fetch("/api/nse/paper/symbols").then(r => r.json()).then(d => d.symbols.map(x => ({ symbol: x.symbol + ".NS", name: x.name }))).catch(() => null);
     }
-    query.set("start", startInput.value);
-    query.set("end", endInput.value);
-  }
-  if (intervalInput.value !== "auto") query.set("interval", intervalInput.value);
-  return query.toString();
-}
-
-async function loadChart(refresh = false) {
-  const query = refresh ? loadedQuery : chartQuery();
-  if (!query) return;
-  const previous = refresh ? activeChart : null;
-  request?.abort();
-  const controller = new AbortController();
-  request = controller;
-  if (!previous) {
-    activeChart = null;
-    loadedQuery = null;
-    geometry = null;
-    selection = [];
-    chartComparison.hidden = true;
-    chartTitle.textContent = market === "crypto" ? symbol.replace(/\/?USDT$/, "/USDT") : symbol;
-    chartSource.textContent = "";
-    writeSummary(null);
-    showMessage("Loading price history…");
-  }
-  try {
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]);
-    const response = await fetch("/api/chart?" + query, { signal, cache: "no-store" });
+    for (const row of [...suggested[category], ...POPULAR[category], ...(query && category === "indian_stocks" ? nseList ?? [] : [])]) known.set(row.symbol, { ...known.get(row.symbol), ...row });
+    const rank = r => r.symbol.startsWith(query) ? 0 : (r.name ?? "").toUpperCase().startsWith(query) ? 1 : r.symbol.includes(query) ? 2 : (r.name ?? "").toUpperCase().includes(query) ? 3 : 9;
+    const rows = [...known.values()].map(r => [rank(r), r]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 60).map(([, r]) => ({ ...r, exchange: EXCHANGE[category] }));
+    // the free sources have no full crypto or US list here, so any typed symbol can be opened as it is
+    if (/^[A-Z0-9&./-]{1,30}$/.test(query) && !rows.some(r => source.label(r.symbol).split("/")[0] === query || r.symbol === query)) rows[category === "indian_stocks" ? "push" : "unshift"]({ symbol: query, name: "Open this symbol", exchange: EXCHANGE[category] });
+    return rows;
+  },
+  async load({ symbol, tf }) {
+    request?.abort();
+    const controller = request = new AbortController(), frame = FRAMES.find(f => f[0] === tf), span = frame[market === "crypto" ? 4 : 5];
+    const query = new URLSearchParams({ market, symbol, interval: tf });
+    if (typeof span === "number") {
+      const now = Date.now();
+      query.set("range", "custom"); query.set("start", dateIn(now - span * DAY, ZONE[market])); query.set("end", dateIn(now, ZONE[market]));
+    } else query.set("range", span);
+    let response;
+    try { response = await fetch("/api/chart?" + query, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25000)]), cache: "no-store" }); }
+    catch (error) { if (controller.signal.aborted) throw new DOMException("Replaced by a newer request", "AbortError"); throw new Error(error.name === "TimeoutError" ? "The price source took too long. Try again." : "The price source could not be reached."); }
     const body = await response.json();
-    if (request !== controller) return;
     if (!response.ok) throw new Error(apiError(body, response.status));
-    if (!Array.isArray(body.points) || !body.points.length) {
-      throw new Error("No trading bars for these dates. Try a wider range.");
-    }
-    timeFormatters(body);
-    const pinnedTimes = previous ? selection.map(index => previous.points[index].time) : [];
-    const cursorTime = previous && pointIndex !== previous.points.length - 1
-      ? previous.points[pointIndex].time : null;
-    if (!previous) zoom.reset();   // a new symbol or range starts fully zoomed out; refreshes keep the zoom
-    activeChart = body;
-    loadedQuery = query;
-    const moved = body.points.findIndex(point => point.time === cursorTime);
-    pointIndex = moved < 0 ? body.points.length - 1 : moved;
-    selection = pinnedTimes.map(time => body.points.findIndex(point => point.time === time))
-      .filter(index => index >= 0);
-    chartTitle.textContent = market === "crypto"
-      ? body.symbol.replace(/\/?USDT$/, "/USDT")
-      : body.symbol;
-    const source = body.source || (market === "crypto" ? "Binance Spot" : "Yahoo Finance (may be delayed)");
-    const interval = intervalNames[body.interval] || body.interval;
-    chartSource.textContent = [source, interval, body.timezone, body.price_basis]
-      .filter(Boolean).join(" · ");
-    writeSummary(body);
-    showMessage("");
-    showComparison();
-    updateCursor();
-  } catch (error) {
-    if (request !== controller || controller.signal.aborted) return;
-    const message = error.name === "TimeoutError" ? "The chart provider timed out. Try again." : error.message;
-    if (previous) chartSource.textContent = "Chart refresh failed · " + message;
-    else showMessage(message);
-  } finally {
-    if (request === controller) request = null;
-  }
+    if (!body.points?.length) throw new Error("No candles for this symbol. Check the spelling or try another timeframe.");
+    const intraday = frame[3] < 86400;
+    return {
+      bars: body.points.map(x => ({ t: intraday || !x.session_date ? Date.parse(x.time) : Date.parse(x.session_date + "T00:00:00Z"), o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume ?? 0 })),
+      intraday, tz: intraday ? body.timezone || "UTC" : "UTC", clock: ZONE[market], exchange: EXCHANGE[market], fine: market === "crypto", levels: levels(symbol, intraday),
+    };
+  },
+};
+
+const chart = new TVChart(document.getElementById("chart-host"), { ns: "markets", source, symbol: "BTCUSDT", tf: store.get("markets.tf", "5m"), indicators: [["volume"], ["ema", { period: 20 }]], onSymbol: symbol => pickSymbol(market, symbol) });
+const levelButton = Object.assign(document.createElement("button"), { type: "button", id: "chart-levels-toggle", className: "tvc-b", textContent: "Session levels", title: "Show today's VWAP, yesterday's close, high and low, and the opening ranges" });
+chart.slot.append(levelButton);
+let showLevels = store.get("markets.levels", false);
+const markLevels = () => { levelButton.classList.toggle("on", showLevels); levelButton.setAttribute("aria-pressed", showLevels); };
+levelButton.onclick = () => { showLevels = !showLevels; store.set("markets.levels", showLevels); markLevels(); chart.setLevels(levels(chart.symbol, chart.intraday)); };
+markLevels();
+
+function levels(symbol, intraday) {
+  if (!showLevels || !intraday || snapshot?.market !== market || snapshot?.symbol !== symbol || !snapshot.session) return [];
+  const { session, prior } = snapshot;
+  return [
+    ["VWAP", session.vwap, "#ff9800"], ["Prior close", prior?.close, "#5b9cf6"], ["Prior high", prior?.high, "#5b9cf6"], ["Prior low", prior?.low, "#5b9cf6"],
+    ["5m high", session.opening_range_5m?.high, "#089981"], ["5m low", session.opening_range_5m?.low, "#089981"], ["15m high", session.opening_range_15m?.high, "#ab47bc"], ["15m low", session.opening_range_15m?.low, "#ab47bc"],
+  ].filter(([, value]) => Number.isFinite(value) && value > 0).map(([title, value, color]) => ({ title, value, color }));
 }
 
-export function refreshChart() {
-  if (!request) return loadChart(Boolean(activeChart));
-}
-
-export function setSessionLevels(snapshot) {
-  sessionSnapshot = snapshot;
-  drawChart();
-}
-
+export function setSessionLevels(data) { snapshot = data; chart.setLevels(levels(chart.symbol, chart.intraday)); }
+export function onPickSymbol(run) { pickSymbol = run; }
+export function suggest(category, rows) { for (const { symbol, name } of rows ?? []) if (!suggested[category].some(r => r.symbol === symbol)) suggested[category].push({ symbol, name }); }
 export function openChart(nextMarket, nextSymbol, period = null) {
   market = nextMarket;
-  symbol = nextSymbol.trim().toUpperCase();
-  symbolInput.value = symbol;
-  symbolInput.placeholder = {
-    crypto: "e.g. BTC/USDT", indian_stocks: "e.g. RELIANCE.NS", us_stocks: "e.g. AAPL",
-  }[market];
-  if (period?.start && period?.end) {
-    activeRange = "custom";
-    setDateBounds(period.start, period.end);
-    intervalInput.value = "1d";
-  } else {
-    if (activeRange === "custom") activeRange = "1d";
-    intervalInput.value = "auto";
-  }
-  endInput.setCustomValidity("");
-  updateRangeControls();
-  return loadChart();
+  let tf = period ? "1d" : chart.tf;
+  if (!source.timeframes.some(x => x.v === tf)) tf = "1m";
+  const view = period && { from: Date.parse(period.start + "T00:00:00Z"), to: Date.parse(period.end + "T00:00:00Z") };
+  return chart.load({ symbol: nextSymbol.trim().toUpperCase(), tf, view });
 }
-
-function readout(label, value, valueTone = "") {
-  const span = document.createElement("span");
-  const name = document.createElement("span");
-  name.className = "muted";
-  name.textContent = label ? label + " " : "";
-  const amount = document.createElement("strong");
-  amount.className = valueTone;
-  amount.textContent = value;
-  span.append(name, amount);
-  return span;
+export function refreshChart(automatic = false) {
+  if (chart.replay || automatic && !chart.intraday) return;
+  return chart.load({ quiet: true });
 }
-
-function updateCursor() {
-  const point = points()[pointIndex];
-  if (!point) return;
-  const { currency } = activeChart;
-  chartCursor.replaceChildren(
-    readout("", pointTime(point)),
-    readout("Open", priceText(point.open, currency)),
-    readout("High", priceText(point.high, currency)),
-    readout("Low", priceText(point.low, currency)),
-    readout("Close", priceText(point.close, currency)),
-  );
-  if (Number.isFinite(point.day_change_pct)) {
-    chartCursor.append(readout("Day", priceText(point.day_change, currency, true)
-      + " (" + percentText(point.day_change_pct) + ")", tone(point.day_change_pct)));
-  }
-  if (Number.isFinite(point.volume)) chartCursor.append(readout("Volume", integer.format(point.volume)));
-  byId("chart-prev").disabled = pointIndex === 0;
-  byId("chart-next").disabled = pointIndex === points().length - 1;
-  byId("chart-pin").textContent = selection.length === 1 ? "Compare point" : "Pin point";
-  byId("chart-clear").hidden = !selection.length;
-  drawChart();
-}
-
-function choosePoint(index, announce = false) {
-  const next = Math.min(points().length - 1, Math.max(0, index));
-  if (next < 0 || next === pointIndex) return;
-  chartCursor.setAttribute("aria-live", announce ? "polite" : "off");
-  pointIndex = next;
-  updateCursor();
-}
-
-function pinPoint() {
-  if (!activeChart) return;
-  if (selection.length === 2) selection = [];
-  selection.push(pointIndex);
-  showComparison();
-  updateCursor();
-}
-
-function showComparison() {
-  const [first, second] = selection.map(index => points()[index]);
-  chartComparison.hidden = !first;
-  if (!first) return;
-  if (!second) {
-    chartComparison.className = "comparison";
-    chartComparison.textContent = "Pinned " + pointTime(first) + " at "
-      + priceText(first.close, activeChart.currency) + ". Select another point to compare.";
-  } else {
-    const change = second.close - first.close;
-    const percent = first.close ? change / first.close * 100 : null;
-    chartComparison.className = "comparison " + tone(change);
-    chartComparison.textContent = pointTime(first) + " → " + pointTime(second) + " · "
-      + priceText(change, activeChart.currency, true) + " (" + percentText(percent) + ")";
-  }
-}
-
-function resetComparison() {
-  selection = [];
-  chartComparison.hidden = true;
-  updateCursor();
-}
-
-function axisValue(value) {
-  if (Math.abs(value) >= 1000) return decimal(0).format(value);
-  if (Math.abs(value) < 1) return decimal(7).format(value);
-  return decimal(2).format(value);
-}
-
-function drawAxes(width, height, left, right, top, bottom, low, high, y) {
-  context.font = "11px system-ui, sans-serif";
-  context.textBaseline = "middle";
-  context.strokeStyle = colors.grid;
-  context.fillStyle = colors.label;
-  for (let row = 0; row <= 4; row++) {
-    const price = high - (high - low) * row / 4;
-    const at = y(price);
-    context.beginPath();
-    context.moveTo(left, at);
-    context.lineTo(right, at);
-    context.stroke();
-    context.fillText(axisValue(price), right + 6, at);
-  }
-  const bars = points();
-  const [from, to] = zoom.view();
-  const labelCount = Math.min(to - from, width < 400 ? 2 : width < 570 ? 3 : 6);
-  for (let tick = 0; tick < labelCount; tick++) {
-    const index = from + (labelCount === 1 ? 0 : Math.round(tick * (to - 1 - from) / (labelCount - 1)));
-    const label = formatAxisDate.format(new Date(bars[index].time));
-    const labelWidth = context.measureText(label).width;
-    const x = Math.max(left, Math.min(right - labelWidth, geometry.x(index) - labelWidth / 2));
-    context.fillText(label, x, height - 9);
-  }
-  context.beginPath();
-  context.moveTo(left, top);
-  context.lineTo(left, bottom);
-  context.lineTo(right, bottom);
-  context.stroke();
-}
-
-function drawSeries(bars, x, y, bottom, color, candles) {
-  if (candles) {
-    const bodyWidth = Math.max(1, Math.min(12, (geometry.right - geometry.left) / bars.length * 0.64));
-    bars.forEach((point, index) => {
-      const at = x(index);
-      const barColor = point.close >= point.open ? colors.rising : colors.falling;
-      context.strokeStyle = barColor;
-      context.fillStyle = barColor;
-      context.beginPath();
-      context.moveTo(at, y(point.high));
-      context.lineTo(at, y(point.low));
-      context.stroke();
-      context.fillRect(at - bodyWidth / 2, Math.min(y(point.open), y(point.close)), bodyWidth,
-        Math.max(1, Math.abs(y(point.close) - y(point.open))));
-    });
-    return;
-  }
-  const gradient = context.createLinearGradient(0, 14, 0, bottom);
-  const rgb = color === colors.falling ? "255, 130, 149" : "81, 210, 174";
-  gradient.addColorStop(0, "rgba(" + rgb + ", .27)");
-  gradient.addColorStop(1, "rgba(" + rgb + ", .015)");
-  context.beginPath();
-  bars.forEach((point, index) => context.lineTo(x(index), y(point.close)));
-  context.lineTo(x(bars.length - 1), bottom);
-  context.lineTo(x(0), bottom);
-  context.closePath();
-  context.fillStyle = gradient;
-  context.fill();
-  context.beginPath();
-  bars.forEach((point, index) => context.lineTo(x(index), y(point.close)));
-  context.lineWidth = 1.8;
-  context.strokeStyle = color;
-  context.stroke();
-  context.lineWidth = 1;
-}
-
-function drawMarkers(x, y, top, bottom, left, right) {
-  const current = points()[pointIndex];
-  const currentX = x(pointIndex);
-  const currentY = y(current.close);
-  if (selection.length === 2) {
-    const [a, b] = selection.map(x);
-    context.fillStyle = "rgba(157, 187, 250, .09)";
-    context.fillRect(Math.min(a, b), top, Math.abs(b - a), bottom - top);
-  }
-  context.setLineDash([4, 4]);
-  for (const index of selection) {
-    context.beginPath();
-    context.moveTo(x(index), top);
-    context.lineTo(x(index), bottom);
-    context.strokeStyle = colors.pinned;
-    context.stroke();
-  }
-  context.beginPath();
-  context.moveTo(currentX, top);
-  context.lineTo(currentX, bottom);
-  context.moveTo(left, currentY);
-  context.lineTo(right, currentY);
-  context.strokeStyle = colors.cursor;
-  context.stroke();
-  context.setLineDash([]);
-  context.beginPath();
-  context.arc(currentX, currentY, 3.8, 0, 2 * Math.PI);
-  context.fillStyle = "#ffffff";
-  context.fill();
-  drawSelectionOverlay(x, y, top, bottom, left, right);
-}
-
-function drawSelectionOverlay(x, y, top, bottom, left, right) {
-  if (selection.length !== 2) return;
-  const [start, end] = selection.map(index => points()[index]);
-  const change = end.close - start.close;
-  const percent = start.close ? change / start.close * 100 : null;
-  const color = change < 0 ? colors.falling : change > 0 ? colors.rising : colors.label;
-  const label = percentText(percent);
-  const detail = priceText(change, activeChart.currency, true);
-  context.save();
-  // Connect the actual closing prices, preserving the user's selection order.
-  context.strokeStyle = color;
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(x(selection[0]), y(start.close));
-  context.lineTo(x(selection[1]), y(end.close));
-  context.stroke();
-  for (const index of selection) {
-    context.beginPath();
-    context.arc(x(index), y(points()[index].close), 4, 0, Math.PI * 2);
-    context.fillStyle = color;
-    context.fill();
-  }
-  context.font = "600 18px system-ui, sans-serif";
-  const labelWidth = context.measureText(label).width;
-  context.font = "12px system-ui, sans-serif";
-  const badgeWidth = Math.min(right - left, Math.max(labelWidth, context.measureText(detail).width) + 28);
-  const badgeHeight = 58;
-  const center = (x(selection[0]) + x(selection[1])) / 2;
-  const badgeLeft = Math.max(left, Math.min(right - badgeWidth, center - badgeWidth / 2));
-  const badgeTop = Math.min(top + 10, bottom - badgeHeight);
-  context.fillStyle = "rgba(25, 28, 34, .96)";
-  context.strokeStyle = color;
-  context.lineWidth = 1;
-  context.beginPath();
-  context.roundRect(badgeLeft, badgeTop, badgeWidth, badgeHeight, 8);
-  context.fill();
-  context.stroke();
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillStyle = color;
-  context.font = "600 18px system-ui, sans-serif";
-  context.fillText(label, badgeLeft + badgeWidth / 2, badgeTop + 21, badgeWidth - 16);
-  context.fillStyle = "#a0abba";
-  context.font = "12px system-ui, sans-serif";
-  context.fillText(detail, badgeLeft + badgeWidth / 2, badgeTop + 43, badgeWidth - 16);
-  context.restore();
-}
-
-function chartLevels() {
-  if (!byId("chart-levels-toggle").checked || activeRange !== "1d") return [];
-  const match = sessionSnapshot?.market === activeChart.market
-    && sessionSnapshot?.symbol === activeChart.symbol
-    && sessionSnapshot?.session?.date === points().at(-1)?.session_date;
-  if (!match) return [];
-  const { session, prior } = sessionSnapshot;
-  return [
-    ["Latest session VWAP", session.vwap, "#f4c481"],
-    ["Prior close", prior?.close, "#a9ccff"],
-    ["Prior high", prior?.high, "#a9ccff"],
-    ["Prior low", prior?.low, "#a9ccff"],
-    ["5m opening high", session.opening_range_5m?.high, "#5adbb5"],
-    ["5m opening low", session.opening_range_5m?.low, "#5adbb5"],
-    ["15m opening high", session.opening_range_15m?.high, "#c6a5f8"],
-    ["15m opening low", session.opening_range_15m?.low, "#c6a5f8"],
-  ].filter(([, value]) => Number.isFinite(value) && value > 0);
-}
-
-function drawLevels(levels, y, left, right) {
-  const legend = byId("chart-levels-legend");
-  legend.hidden = !byId("chart-levels-toggle").checked;
-  if (!levels.length) {
-    if (!legend.hidden) legend.textContent = "Session levels appear on the 1D chart when matching source data is available.";
-    return;
-  }
-  const summary = levels.map(([label, value]) => label + " " + priceText(value, activeChart.currency)).join(" · ");
-  if (legend.textContent !== summary) legend.textContent = summary;
-  context.save();
-  context.setLineDash([5, 5]);
-  for (const [, value, color] of levels) {
-    context.strokeStyle = color;
-    context.beginPath();
-    context.moveTo(left, y(value));
-    context.lineTo(right, y(value));
-    context.stroke();
-  }
-  context.restore();
-}
-
-function drawChart() {
-  if (!context || !activeChart || plot.hidden) return;
-  const { width, height } = canvas.getBoundingClientRect();
-  if (!width || !height) return;
-  const scale = window.devicePixelRatio || 1;
-  const pixelWidth = Math.round(width * scale);
-  const pixelHeight = Math.round(height * scale);
-  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-  }
-  context.setTransform(scale, 0, 0, scale, 0, 0);
-  context.clearRect(0, 0, width, height);
-  const all = points();
-  const [from, to] = zoom.view();
-  const bars = all.slice(from, to);
-  const levels = chartLevels();
-  const candles = byId("chart-style").value === "candles";
-  const volume = Math.max(0, ...bars.map(point => point.volume ?? 0));
-  const levelValues = levels.map(([, value]) => value);
-  const min = Math.min(...bars.map(point => candles ? point.low : point.close), ...levelValues);
-  const max = Math.max(...bars.map(point => candles ? point.high : point.close), ...levelValues);
-  const pad = Math.max((max - min) * .09, max * .0002, 1e-12);
-  const low = Math.max(0, min - pad);
-  const high = max + pad;
-  const left = 8;
-  const right = width - 65;
-  const top = 12;
-  const volumeBottom = height - 26;
-  const priceBottom = volume ? volumeBottom - height * .16 : volumeBottom;
-  const x = index => bars.length > 1     // index into all points; only [from, to) is on screen
-    ? left + (right - left) * (index - from) / (bars.length - 1)
-    : (left + right) / 2;
-  const y = price => priceBottom - (price - low) * (priceBottom - top) / (high - low);
-  geometry = { x, left, right };
-  drawAxes(width, height, left, right, top, volumeBottom, low, high, y);
-  if (volume) {
-    const volumeWidth = Math.max(1, Math.min(13, (right - left) / bars.length * .75));
-    bars.forEach((point, index) => {
-      const barHeight = (point.volume ?? 0) / volume * (volumeBottom - priceBottom - 4);
-      context.fillStyle = point.close >= point.open ? "rgba(81, 210, 174, .32)" : "rgba(255, 130, 149, .32)";
-      context.fillRect(x(index + from) - volumeWidth / 2, volumeBottom - barHeight, volumeWidth, barHeight);
-    });
-  }
-  drawSeries(bars, index => x(index + from), y, priceBottom, activeChart.change < 0 ? colors.falling : colors.rising, candles);
-  drawLevels(levels, y, left, right);
-  context.save();
-  context.beginPath(); context.rect(left - 6, 0, right - left + 12, height); context.clip();  // markers outside the zoom stay hidden
-  drawMarkers(x, y, top, volumeBottom, left, right);
-  context.restore();
-}
-
-function pointAt(event) {
-  if (!geometry) return pointIndex;
-  const pos = event.clientX - canvas.getBoundingClientRect().left;
-  const [from, to] = zoom.view();
-  return from + Math.round((pos - geometry.left) * (to - from - 1) / (geometry.right - geometry.left));
-}
-
-for (const button of rangeButtons) {
-  button.addEventListener("click", () => {
-    activeRange = button.dataset.range;
-    updateRangeControls();
-    if (activeRange === "custom") {
-      if (!startInput.value || !endInput.value) suggestDates();
-      startInput.focus();
-      return;
-    }
-    intervalInput.value = "auto";
-    loadChart();
-  });
-}
-dateForm.addEventListener("submit", event => {
-  event.preventDefault();
-  loadChart();
-});
-for (const input of [startInput, endInput]) {
-  input.addEventListener("input", () => endInput.setCustomValidity(""));
-}
-intervalInput.addEventListener("change", () => loadChart());
-byId("chart-style").addEventListener("change", drawChart);
-byId("chart-levels-toggle").addEventListener("change", drawChart);
-const zoom = attachZoom(canvas, {
-  total: () => points().length,
-  plotBounds: () => geometry ?? { left: 8, right: canvas.getBoundingClientRect().width - 65 },
-  redraw: drawChart,
-  host: plot,
-  onDoubleClick: resetComparison,   // the double-click's two clicks would otherwise pin points
-});
-new ResizeObserver(drawChart).observe(plot);
-canvas.addEventListener("pointermove", event => {
-  if (event.pointerType !== "touch") choosePoint(pointAt(event));
-});
-canvas.addEventListener("click", event => {
-  choosePoint(pointAt(event), true);
-  pinPoint();
-});
-canvas.addEventListener("keydown", event => {
-  const actions = {
-    ArrowLeft: () => choosePoint(pointIndex - 1, true),
-    ArrowRight: () => choosePoint(pointIndex + 1, true),
-    Home: () => choosePoint(0, true),
-    End: () => choosePoint(points().length - 1, true),
-    Enter: pinPoint,
-    " ": pinPoint,
-    Escape: resetComparison,
-  };
-  if (!actions[event.key]) return;
-  event.preventDefault();
-  actions[event.key]();
-});
-byId("chart-prev").addEventListener("click", () => choosePoint(pointIndex - 1, true));
-byId("chart-next").addEventListener("click", () => choosePoint(pointIndex + 1, true));
-byId("chart-pin").addEventListener("click", pinPoint);
-byId("chart-clear").addEventListener("click", resetComparison);

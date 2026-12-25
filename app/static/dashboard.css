@@ -1,16 +1,15 @@
 :root {
-  color-scheme: dark;
-  --bg: #0a111a;
-  --panel: #101b28;
-  --raised: #152231;
-  --line: #263649;
-  --text: #ebf1fa;
-  --muted: #9aadc2;
-  --green: #5adbb5;
-  --red: #ff999e;
-  --amber: #f4c481;
-  --focus: #a9ccff;
-  font: 14px system-ui, sans-serif;
+  --bg: var(--tv-gap);
+  --panel: var(--tv-panel);
+  --raised: var(--tv-raise);
+  --line: var(--tv-line);
+  --text: var(--tv-text);
+  --muted: var(--tv-muted);
+  --green: var(--tv-up);
+  --red: var(--tv-down);
+  --amber: #f5a623;
+  --focus: var(--tv-link);
+  font: 13px var(--tv-font);
 }
 
 * { box-sizing: border-box; }
@@ -31,7 +30,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-vi
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-button[aria-pressed="true"] { background: #214438; color: #abf1d8; border-color: #376b58; }
+button[aria-pressed="true"] { background: var(--tv-raise); color: var(--tv-up); border-color: var(--tv-line); }
 h1, h2, h3, p { margin: 0; }
 p { line-height: 1.5; }
 strong { font-weight: 650; }
@@ -61,8 +60,8 @@ strong { font-weight: 650; }
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #215144;
-  color: #b4f5e0;
+  background: var(--tv-raise);
+  color: var(--tv-up);
   font-size: 13px;
   font-weight: 750;
 }
@@ -87,7 +86,7 @@ strong { font-weight: 650; }
 .chart-toolbar { padding: 10px 0; border-top: 1px solid var(--line); }
 .ranges { flex-wrap: wrap; gap: 4px; }
 .ranges button { min-height: 32px; min-width: 34px; padding: 4px 8px; border-color: transparent; background: transparent; color: var(--muted); }
-.ranges button[aria-pressed="true"] { background: #214438; color: #abf1d8; border-color: #376b58; }
+.ranges button[aria-pressed="true"] { background: var(--tv-raise); color: var(--tv-up); border-color: var(--tv-line); }
 .chart-toolbar select { min-height: 32px; padding: 4px 8px; font-size: 12px; }
 .date-form { margin: 4px 0 12px; }
 .date-form label { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
@@ -147,7 +146,7 @@ tbody tr:last-child td { border-bottom: 0; }
   border-color: transparent;
 }
 .symbol-button:hover:not(:disabled) { color: var(--green); border-color: transparent; text-decoration: underline; }
-.score { color: var(--green); background: #173e39; padding: 4px 7px; border-radius: 4px; }
+.score { color: var(--green); background: var(--tv-raise); padding: 4px 7px; border-radius: 4px; }
 .signals { white-space: normal; min-width: 160px; color: var(--muted); }
 .empty { padding: 18px 0 6px; color: var(--muted); }
 

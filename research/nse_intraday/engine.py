@@ -434,27 +434,36 @@ def price_trades(t, slip=0.0004, risk=0.005 * CAPITAL, cap_pos=0.33 * CAPITAL):
     out = t.copy(); out['qty'] = qty; out['pnl'] = np.where(qty > 0, gross - fee, 0.0); out['fees'] = fee
     return out[qty > 0]
 
-def portfolio(t, max_pos=3, day_stop=-0.015 * CAPITAL):
+# brief = the staged brief (no leverage). 5x = the /nse shortlist account the owner trades with.
+ACCOUNTS = {
+    'brief': dict(price=dict(risk=0.005 * CAPITAL, cap_pos=0.33 * CAPITAL), port=dict(max_pos=3, day_stop=-0.015 * CAPITAL)),
+    '5x': dict(price=dict(risk=0.01 * CAPITAL, cap_pos=5 / 4 * CAPITAL), port=dict(max_pos=4, day_stop=-0.02 * CAPITAL, max_trades=4)),
+}
+
+def portfolio(t, max_pos=3, day_stop=-0.015 * CAPITAL, max_trades=None):
     """Shared-capital day simulation. Candidates at the same time are taken in order of
-    relative volume. A new entry is refused if 3 positions are open or the day's realised
-    P&L has reached -1.5% of capital. Exits at time T are released before entries at T."""
+    relative volume. A new entry is refused if max_pos positions are open, the day's realised
+    P&L has reached day_stop, the day's max_trades are used, or the stock was already traded today.
+    Exits at an open are released before entries at that open; a stop or target hit inside a
+    candle is released from the next candle."""
     if len(t) == 0: return t
     t = t.sort_values(['day', 'eslot', 'rank'], ascending=[True, True, False])
     keep = np.zeros(len(t), bool)
-    day = t['day'].values; es = t['eslot'].values; xs = t['xslot'].values; pnl = t['pnl'].values
+    day = t['day'].values; es = t['eslot'].values; pnl = t['pnl'].values
+    xs = t['xslot'].values + (t['reason'].values <= 1)          # first slot whose open can reuse the place
     sym = t['sym'].values
-    cur = None; open_ = []; real = 0.0
+    cur = None; open_ = []; real = 0.0; done = set()
     for r in range(len(t)):
         if day[r] != cur:
-            cur = day[r]; open_ = []; real = 0.0
+            cur = day[r]; open_ = []; real = 0.0; done = set()
         still = []
         for (x, p, sy) in open_:
             if x <= es[r]: real += p
             else: still.append((x, p, sy))
         open_ = still
-        if real <= day_stop or len(open_) >= max_pos or any(sy == sym[r] for _, _, sy in open_):
+        if real <= day_stop or len(open_) >= max_pos or sym[r] in done or (max_trades and len(done) >= max_trades):
             continue
-        keep[r] = True; open_.append((xs[r], pnl[r], sym[r]))
+        keep[r] = True; open_.append((xs[r], pnl[r], sym[r])); done.add(sym[r])
     return t[keep]
 
 def metrics(tr, days):

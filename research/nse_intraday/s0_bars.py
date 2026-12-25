@@ -28,7 +28,7 @@ def months_needed(daily, sym):
 def fetch_month(sess, key, p):
     a = p.start_time.date(); b = min(p.end_time.normalize(), END).date()
     url = f'https://api.upstox.com/v3/historical-candle/{quote(key, safe="")}/minutes/1/{b}/{a}'
-    for i in range(5):
+    for i in range(9):          # the provider sometimes refuses for a minute or two
         try:
             r = sess.get(url, timeout=30)
             if r.status_code == 200:
@@ -36,7 +36,7 @@ def fetch_month(sess, key, p):
             if r.status_code == 429: time.sleep(5 * (i + 1)); continue
         except requests.RequestException:
             pass
-        time.sleep(2)
+        time.sleep(2 + 5 * i)
     raise RuntimeError(f'fetch failed {key} {p}')
 
 def clean_5m(rows):
@@ -61,7 +61,7 @@ def clean_5m(rows):
 def run(item):
     sym, key = item
     out = BARS / f'{sym}.npz'
-    if out.exists(): return sym, 'cached', []
+    if out.exists(): return sym, 'cached', [int(x) for x in np.load(out)['frozen']]          # carry on from an earlier download
     sess = requests.Session(); sess.headers['Accept'] = 'application/json'
     rows = []
     for p in MONTHS[sym]:
@@ -69,7 +69,7 @@ def run(item):
     if not rows: return sym, 'empty', []
     b, frozen = clean_5m(rows)
     np.savez(out, day=b.day.values.astype(np.int32), slot=b.slot.values.astype(np.int8),
-             o=b.o.values, h=b.h.values, l=b.l.values, c=b.c.values, v=b.v.values.astype(np.float64))
+             o=b.o.values, h=b.h.values, l=b.l.values, c=b.c.values, v=b.v.values.astype(np.float64), frozen=np.array(frozen, np.int64))
     return sym, len(b), frozen
 
 if __name__ == '__main__':

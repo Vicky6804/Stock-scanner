@@ -1,5 +1,5 @@
 // NSE Algo Studio front end: Chart, Algo, Screener and Backtest tabs.
-import { attachZoom } from './chart-zoom.js';
+import { TVChart, menu, icon, store } from './tv/chart.js';
 import { chargesForm, readCharges, DEFAULT_CHARGES } from './charges-ui.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,7 +15,7 @@ const SECONDS = new Set(['15s', '30s', '45s']), SHORTLIST_TF = new Set(['3m', '5
 let REC = null;
 const HISTORY = {'1m': 7, '3m': 7, '5m': 59, '15m': 59, '1d': null};
 let META = {universe: []}, ALGOS = [], SCREENERS = [], SCREEN_ROWS = [], DASH = {};
-let ALL_NSE = [], WATCH_ALL = false, WATCH_DEFAULTED = false;  // every NSE-listed equity, for search and the "All NSE" list
+let NAMES = {}, ALL_NSE = [], WATCH_ALL = false, WATCH_DEFAULTED = false;  // every NSE-listed equity, for search and the "All NSE" list
 
 async function api(path, opts = {}) {
   const r = await fetch('/api/nse' + path, {headers: {'Content-Type': 'application/json'}, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined});
@@ -29,17 +29,32 @@ async function api(path, opts = {}) {
 function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2600); }
 function busy(btn, on, text) { if (on) { btn._t = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>${text || 'Working…'}`; } else { btn.disabled = false; btn.innerHTML = btn._t; } }
 
-// ------------------------------------------------------------ tabs, theme
+// ------------------------------------------------------------ page tabs
+const TABS = [...document.querySelectorAll('.tabs [data-tab]')];
 function showTab(name) {
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
-  location.hash = name;
-  if (name === 'chart') drawChart();
+  TABS.forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+  history.replaceState(null, '', name === 'chart' ? location.pathname : '#' + name); scrollTo({top: 0, behavior: 'instant'});
 }
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-const theme = localStorage.getItem('nse.theme') || 'dark';
-document.documentElement.dataset.theme = theme;
-$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('nse.theme', t); drawChart(); };
+TABS.forEach(b => { b.setAttribute('role', 'tab'); b.onclick = () => showTab(b.dataset.tab); });
+
+// ------------------------------------------------------------ overview tables
+const symCell = s => `<td><button type="button" class="sym-btn" data-s="${esc(s)}">${esc(s)}</button></td>`;
+const wireRows = el => el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => chartSymbol(b.dataset.s));
+let GAINERS = 'dash-session', SHORT = null;
+function renderGainers() {
+  const rows = DASH[GAINERS] || [], el = $('o-gainers');
+  el.innerHTML = '<thead><tr><th>Symbol</th><th>Company</th><th>Price</th><th>Change</th></tr></thead><tbody>' + (rows.map(r => `<tr>${symCell(r.symbol)}<td class="name">${esc(NAMES[r.symbol] || '')}</td><td>${fmt(r.price)}</td><td class="${cls(r.change_pct)}">${r.change_pct > 0 ? '+' : ''}${fmt(r.change_pct)}%</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No list yet. It fills in after the first market scan.</td></tr>') + '</tbody>'; wireRows(el);
+}
+document.querySelectorAll('#o-pick button').forEach(b => b.onclick = () => { GAINERS = b.dataset.v; document.querySelectorAll('#o-pick button').forEach(x => x.classList.toggle('active', x === b)); renderGainers(); });
+async function loadShortlist() {
+  let scanning = false;
+  try { const d = await fetch('/api/scan', {cache: 'no-store'}).then(r => r.json()); SHORT = d.indian_stocks || []; scanning = d.loading; } catch (e) { SHORT ??= []; }
+  if (scanning) setTimeout(() => { loadShortlist(); loadDashboard(); }, 5000);
+  const el = $('o-short'), yes = (ok, a, b) => `<td class="${ok ? 'up' : 'muted'}">${ok ? a : b}</td>`;
+  el.innerHTML = '<thead><tr><th>Symbol</th><th>Price</th><th>Change</th><th>Volume vs usual</th><th>VWAP</th><th>EMA 9 / 20</th><th>Breakout</th><th>Turnover ₹ Cr</th><th>Score</th></tr></thead><tbody>' + (SHORT.map(r => `<tr>${symCell(r.symbol)}<td>${fmt(r.price)}</td><td class="${cls(r.change_pct)}">${r.change_pct > 0 ? '+' : ''}${fmt(r.change_pct)}%</td><td>${r.tod_rvol == null ? '—' : fmt(r.tod_rvol, 1) + 'x'}</td>${yes(r.vwap_gap_pct > 0, 'Above', 'Below')}${yes(r.ema_fast > r.ema_slow, '9 above 20', '9 below 20')}<td class="${r.breakout ? 'up' : 'muted'}">${esc(r.breakout ? r.breakout.kind : 'None')}</td><td>${fmt(r.turnover)}</td><td><b>${fmt(r.score, 0)}</b></td></tr>`).join('') || '<tr><td colspan="9" class="muted">' + (scanning ? 'Scanning NSE stocks. This takes about a minute after a start.' : 'No stock meets the rules right now.') + '</td></tr>') + '</tbody>'; wireRows(el);
+}
+$('o-desk').onclick = () => showTab('desk');
 
 // ------------------------------------------------------------ indicator rule builder (shared)
 const KINDS = [['price', 'Close price'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'], ['change_pct', 'Change %'], ['sma', 'SMA'], ['ema', 'EMA'],
@@ -431,20 +446,23 @@ function renderScreenerPick() {
   $('s-pick').innerHTML = SCREENERS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   if (keep && SCREENERS.some(s => s.id === keep)) $('s-pick').value = keep;
   if (!WATCH_DEFAULTED && SCREENERS.some(s => s.id === 'dash-scanner') && (DASH['dash-scanner'] || []).length) { $('s-pick').value = 'dash-scanner'; WATCH_DEFAULTED = true; }
-  $('watch-lists').innerHTML = SCREENERS.map(s => `<button data-id="${s.id}" title="${s.live ? 'Live from the trading dashboard' : 'Saved screener'}">${s.live ? '● ' : ''}${esc(s.name.replace('Dashboard: ', ''))}${s.live ? ` (${(DASH[s.id] || []).length})` : ''}</button>`).join('')
-    + `<button data-id="all-nse" title="Every NSE-listed equity">All NSE${ALL_NSE.length ? ` (${ALL_NSE.length.toLocaleString('en-IN')})` : ''}</button>`;
-  $('watch-lists').querySelectorAll('button').forEach(b => b.onclick = () => { WATCH_DEFAULTED = true; WATCH_ALL = b.dataset.id === 'all-nse'; if (!WATCH_ALL) $('s-pick').value = b.dataset.id; renderWatch(); });
+  const count = x => x.live ? (DASH[x.id] || []).length : x.symbols.length, title = x => x.name.replace('Dashboard: ', '').replace(/^all/, 'All');
+  $('watch-pick').innerHTML = `<b>${esc(WATCH_ALL ? 'All NSE stocks' : title(currentScreener() || {name: 'Watchlist'}))}</b>${icon('down')}`;
+  const use = id => { WATCH_DEFAULTED = true; WATCH_ALL = id === 'all-nse'; if (!WATCH_ALL) $('s-pick').value = id; $('watch-search').value = ''; renderScreenerPick(); renderWatch(); };
+  const row = x => ({ label: title(x), hint: String(count(x)), active: !WATCH_ALL && currentScreener()?.id === x.id, run: () => use(x.id) });
+  $('watch-pick').onclick = () => menu($('watch-pick'), [{ head: 'Live lists' }, ...SCREENERS.filter(x => x.live).map(row), { head: 'My screeners' }, ...SCREENERS.filter(x => !x.live).map(row), '-', { label: 'All NSE stocks', hint: ALL_NSE.length.toLocaleString('en-IN'), active: WATCH_ALL, run: () => use('all-nse') }, { label: 'New screener…', icon: 'plus', run: () => { showTab('screener'); openScreener(null); } }]);
 }
 async function loadScreeners() { SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); }
 async function loadRecorder() {
   try {
     REC = await api('/recorder'); const el = $('rec');
     el.classList.toggle('on', REC.market_open && !!REC.last_poll);
-    el.textContent = REC.market_open ? `● Recording ${REC.symbols.length} symbols · ${REC.samples_today.toLocaleString('en-IN')} readings today` : `○ Recorder idle (market closed) · ${REC.days_recorded} day(s) of seconds data`;
+    el.textContent = REC.market_open ? `Recording ${REC.symbols.length}` : 'Market closed';
+    el.title = REC.market_open ? `Recording 15, 30 and 45-second candles for ${REC.symbols.length} symbols. ${REC.samples_today.toLocaleString('en-IN')} readings today.` : `The recorder for 15, 30 and 45-second candles starts when the market opens. ${REC.days_recorded} day(s) saved so far.`;
   } catch (e) { $('rec').textContent = ''; }
 }
 async function loadDashboard() {
-  try { const d = await api('/dashboard-lists'); DASH = d.lists; SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); } catch (e) { /* dashboard lists are optional */ }
+  try { const d = await api('/dashboard-lists'); DASH = d.lists; renderGainers(); SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); } catch (e) { /* dashboard lists are optional */ }
 }
 const currentScreener = () => SCREENERS.find(s => s.id === $('s-pick').value);
 function openScreener(s) {
@@ -457,7 +475,7 @@ function openScreener(s) {
 $('s-new').onclick = () => openScreener(null);
 $('s-edit').onclick = () => { const s = currentScreener(); if (s?.live) { openScreener({...s, id: null, name: s.name.replace('Dashboard: ', '') + ' copy'}); toast('Dashboard lists update themselves; this saves your own copy'); } else openScreener(s); };
 $('s-cancel').onclick = () => $('s-form').hidden = true;
-$('s-pick').onchange = () => { $('s-form').hidden = true; renderWatch(); runScreen(); };
+$('s-pick').onchange = () => { WATCH_ALL = false; $('s-form').hidden = true; renderScreenerPick(); renderWatch(); runScreen(); };
 $('s-del').onclick = async () => { if (!confirm('Delete this screener?')) return; await api('/screeners/' + $('s-id').value, {method: 'DELETE'}); $('s-form').hidden = true; await loadScreeners(); };
 $('s-form').onsubmit = async e => {
   e.preventDefault();
@@ -508,7 +526,6 @@ $('s-csv').onclick = () => csv('screener.csv', ['symbol', 'match', 'close', 'cha
 // ------------------------------------------------------------ watchlist
 function renderWatch() {
   const s = currentScreener(); const q = $('watch-search').value.trim().toUpperCase();
-  $('watch-lists').querySelectorAll('button').forEach(b => b.classList.toggle('active', WATCH_ALL ? b.dataset.id === 'all-nse' : b.dataset.id === s?.id));
   const universe = ALL_NSE.length ? ALL_NSE.map(r => r.symbol) : META.universe;
   let syms = WATCH_ALL ? universe : s ? s.symbols : META.universe;
   if (q) {
@@ -520,11 +537,11 @@ function renderWatch() {
   const byS = Object.fromEntries([...Object.values(DASH).flat().map(r => [r.symbol, r]), ...SCREEN_ROWS.filter(r => !r.error).map(r => [r.symbol, r])]);
   $('watch-rows').innerHTML = syms.map(x => { const r = byS[x];
     const px = r && !r.error ? (r.close ?? r.price) : null;
-    return `<div class="watch-row${x === $('c-symbol').value.toUpperCase() ? ' active' : ''}" data-s="${esc(x)}"><div><b>${esc(x)}</b><small>NSE</small></div>
-      <div class="watch-px" style="text-align:right">${px != null ? `${fmt(px)}<small class="${cls(r.change_pct)}">${fmt(r.change_pct)}%</small>` : ''}</div>
+    const chg = px != null && r.change_pct != null ? px - px / (1 + r.change_pct / 100) : null, k = cls(r?.change_pct);
+    return `<div class="watch-row${x === $('c-symbol').value.toUpperCase() ? ' active' : ''}" data-s="${esc(x)}" tabindex="0" title="${esc(NAMES[x] || x)}"><b>${esc(x)}</b><span>${px != null ? fmt(px) : ''}</span><span class="${k}">${chg != null ? (chg > 0 ? '+' : '') + fmt(chg) : ''}</span><span class="${k}">${chg != null ? (chg > 0 ? '+' : '') + fmt(r.change_pct) + '%' : ''}</span>
       <span class="trade-btns"><button type="button" class="tb-buy" data-side="BUY" title="Paper buy ${esc(x)}">B</button><button type="button" class="tb-sell" data-side="SELL" title="Paper sell ${esc(x)}">S</button></span></div>`; }).join('')
     + (total > syms.length ? `<div class="watch-more">Showing 250 of ${total.toLocaleString('en-IN')} — type to search all NSE stocks</div>` : '');
-  $('watch-rows').querySelectorAll('.watch-row').forEach(d => d.onclick = () => chartSymbol(d.dataset.s));
+  $('watch-rows').querySelectorAll('.watch-row').forEach(d => { d.onclick = () => chartSymbol(d.dataset.s); d.onkeydown = e => { const to = e.key === 'ArrowDown' ? d.nextElementSibling : e.key === 'ArrowUp' ? d.previousElementSibling : null; if (to?.dataset.s) { e.preventDefault(); chartSymbol(to.dataset.s); document.querySelector(`.watch-row[data-s="${CSS.escape(to.dataset.s)}"]`)?.focus(); } }; });
   $('watch-rows').querySelectorAll('.trade-btns button').forEach(b => b.onclick = e => {
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('paper:order', {detail: {symbol: b.closest('.watch-row').dataset.s, side: b.dataset.side}}));
@@ -532,109 +549,77 @@ function renderWatch() {
 }
 $('watch-search').oninput = renderWatch;
 $('watch-search').onkeydown = e => { if (e.key === 'Enter') chartSymbol($('watch-search').value.trim().toUpperCase().replace(/\.NS$/, '')); };
-function chartSymbol(s) { if (!/^[A-Z0-9&-]{1,30}$/.test(s)) return toast('Use an NSE symbol such as TCS'); $('c-symbol').value = s; showTab('chart'); loadChart(); renderWatch(); }
+function chartSymbol(s) { if (!/^[A-Z0-9&-]{1,30}$/.test(s)) return toast('Use an NSE symbol such as TCS'); $('c-symbol').value = s; if (!$('tab-chart').classList.contains('active')) showTab('chart'); else if ($('c-host').getBoundingClientRect().top < 60) $('c-host').scrollIntoView({block: 'start'}); loadChart(); renderWatch(); }
 
 // ------------------------------------------------------------ CHART
-let CH = null, hover = null;
-const jsSma = (xs, n) => xs.map((_, i) => i < n - 1 ? null : xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
-function jsEma(xs, n) { const out = []; let prev = null, seed = []; const k = 2 / (n + 1);
-  for (const x of xs) { if (x == null) { out.push(null); continue; } if (prev == null) { seed.push(x); if (seed.length === n) { prev = seed.reduce((a, b) => a + b, 0) / n; out.push(prev); } else out.push(null); } else { prev += k * (x - prev); out.push(prev); } } return out; }
-function jsRsi(c, n = 14) { const out = [null]; let g = 0, l = 0;
-  for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
-    if (i <= n) { g += up / n; l += dn / n; out.push(i < n ? null : (l ? 100 - 100 / (1 + g / l) : 100)); } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out.push(l ? 100 - 100 / (1 + g / l) : 100); } } return out; }
-async function loadChart() {
+let CH = null;
+const FULL = {'15s': 5, '30s': 5, '45s': 5, '1m': 7, '3m': 7, '5m': 59, '15m': 59, '1d': 3650};        // days of free history to load
+const SECS = {'15s': 15, '30s': 30, '45s': 45, '1m': 60, '3m': 180, '5m': 300, '15m': 900, '1d': 86400};
+const istNow = () => new Date(Date.now() + 19800000);
+const marketOpen = () => { const d = istNow(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return d.getUTCDay() % 6 !== 0 && m >= 555 && m < 931; };
+const chartUrl = (symbol, tf, days, algo) => `/chart?symbol=${encodeURIComponent(symbol)}&timeframe=${tf}&days=${days}${algo ? '&algo_id=' + algo : ''}`;
+const NSE_SOURCE = {
+  timeframes: Object.entries(TF).map(([v, label]) => ({v, label, s: {'1d': 'D'}[v] || v, sec: SECS[v], fav: ['1m', '3m', '5m', '15m', '1d'].includes(v)})),
+  ranges: [{label: '1D', tf: '1m', sessions: 1, title: 'Last session, 1-minute candles'}, {label: '5D', tf: '5m', sessions: 5, title: 'Last 5 sessions, 5-minute candles'}, {label: '1M', tf: '15m', days: 30, title: '1 month, 15-minute candles'}, {label: '3M', tf: '1d', days: 91, title: '3 months, daily candles'}, {label: '6M', tf: '1d', days: 182, title: '6 months, daily candles'}, {label: 'YTD', tf: '1d', ytd: true, title: 'This year'}, {label: '1Y', tf: '1d', days: 365, title: '1 year'}, {label: '5Y', tf: '1d', days: 1826, title: '5 years'}, {label: 'All', tf: '1d', all: true, title: 'Everything loaded'}],
+  async search(q) {
+    const u = q.toUpperCase(); if (!u) { const live = [...new Set(Object.values(DASH).flat().map(r => r.symbol))]; return (live.length ? live : META.universe).slice(0, 60).map(s => ({symbol: s, name: NAMES[s], exchange: 'NSE'})); }
+    const rank = r => r.symbol === u ? 0 : r.symbol.startsWith(u) ? 1 : r.name.toUpperCase().startsWith(u) ? 2 : r.symbol.includes(u) ? 3 : r.name.toUpperCase().includes(u) ? 4 : 9;
+    return ALL_NSE.map(r => [rank(r), r]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].symbol.localeCompare(b[1].symbol)).slice(0, 80).map(([, r]) => ({symbol: r.symbol, name: r.name, exchange: r.series === 'EQ' ? 'NSE' : 'NSE ' + r.series}));
+  },
+  async load({symbol, tf}) {
+    const url = chartUrl(symbol, tf, FULL[tf], $('c-algo').value), again = () => new Promise(done => setTimeout(done, 1500)).then(() => api(url));   // the free price source sometimes refuses one request
+    const d = await api(url).catch(e => /no .*(candles|data|bars)/i.test(e.message) ? Promise.reject(e) : again()); CH = d;
+    const lines = Object.fromEntries(Object.entries(d.overlays).map(([k, values]) => [k, {values}])), css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
+    return {bars: d.bars, intraday: tf !== '1d', tz: tf === '1d' ? 'UTC' : 'Asia/Kolkata', clock: 'Asia/Kolkata', exchange: 'NSE', overlays: lines, panes: d.panes,
+      markers: d.markers.map(m => { const up = (m.kind === 'entry') === (m.side === 'long'); return {t: m.t, up, text: m.kind === 'exit' ? 'Exit' : up ? 'Buy' : 'Short', color: m.kind === 'exit' ? col('--muted') : up ? col('--tv-link') : col('--down')}; })};
+  },
+};
+if (window.practice) NSE_SOURCE.timeframes = NSE_SOURCE.timeframes.filter(x => !SECONDS.has(x.v));      // past days have 1-minute prices, not seconds
+const chart = new TVChart($('c-host'), {ns: window.practice ? 'practice' : 'nse', source: NSE_SOURCE, symbol: 'RELIANCE', tf: store.get('nse.tf', '5m'), indicators: [['volume'], ['ema', {period: 20}], ['macd']], keys: 'always',
+  onSymbol: s => chartSymbol(s), onTf: tf => { $('c-tf').value = tf; }, onTrade: (symbol, side) => window.dispatchEvent(new CustomEvent('paper:order', {detail: {symbol, side}})),
+  onLoad: () => { $('c-tf').value = chart.tf; store.set('nse.symbol', chart.symbol); renderChartTrades(); renderDetail(); dailyCloses(chart.symbol); }, onError: () => { CH = null; renderChartTrades(); renderDetail(); }});
+{ const box = document.createElement('label'); box.className = 'algo-pick'; box.title = "Draw an algo's lines, entries and exits on the chart"; box.innerHTML = '<span>Algo</span><select id="c-algo" class="tvc-in"><option value="">None</option></select>'; chart.slot.append(box); }
+// practice day: the clock moved, so every list and the last candles are read again
+addEventListener('practice:tick', () => { loadShortlist(); loadDashboard(); runScreen(); refreshBars(); });
+function loadChart() {
   const sym = $('c-symbol').value.trim().toUpperCase().replace(/\.NS$/, ''); $('c-symbol').value = sym;
-  const tf = $('c-tf').value; let days = Number($('c-days').value);
-  if (HISTORY[tf] && days > HISTORY[tf]) { days = HISTORY[tf]; }
-  $('c-info').innerHTML = '<span class="spinner"></span>Loading…';
-  try {
-    const algo = $('c-algo').value;
-    const extras = [...document.querySelectorAll('[data-extra]:checked')].map(x => x.dataset.extra).join(',');
-    CH = await api(`/chart?symbol=${encodeURIComponent(sym)}&timeframe=${tf}&days=${days}${algo ? '&algo_id=' + algo : ''}&extras=${extras}`);
-    const n = CH.bars.length; CZ.reset(); if (n > 160) CZ.set(n - 160, n);   // open on the latest 160 candles
-    const last = CH.bars[n - 1], prev = CH.bars[n - 2] || last, ch = (last.c / prev.c - 1) * 100;
-    $('c-info').innerHTML = `<b>${esc(sym)}</b> · NSE · ${TF[tf]} · ${n} candles · last ${fmt(last.c)} <span class="${cls(ch)}">${fmt(ch)}%</span> · ${when(last.t, tf)} IST` +
-      (HISTORY[tf] && Number($('c-days').value) > HISTORY[tf] ? ` · free ${TF[tf]} data only covers ${HISTORY[tf]} days` : '') + ' · scroll or pinch to zoom, drag to pan, double-click to reset';
-    renderChartTrades(); drawChart(); renderWatch();
-  } catch (e) { $('c-info').innerHTML = `<span class="down">${esc(e.message)}</span>`; CH = null; drawChart(); }
+  return chart.load({symbol: sym, tf: $('c-tf').value});
+}
+$('c-load').onclick = loadChart; $('c-algo').onchange = loadChart;
+// live prices: only the newest day is read again, and only while the market is open and the page is visible
+setInterval(async () => {
+  if (document.hidden || !marketOpen() || chart.replay || !chart.bars.length) return;
+  const {symbol, tf} = chart, algo = $('c-algo').value; if (algo) return Date.now() - (chart._algoAt || 0) > 60000 && (chart._algoAt = Date.now(), chart.load({quiet: true}));
+  refreshBars();
+}, 10000);
+async function refreshBars() {
+  const {symbol, tf} = chart; if (chart.replay || !chart.bars.length) return;
+  try { const d = await api(chartUrl(symbol, tf, 1)); if (chart.symbol === symbol && chart.tf === tf) { chart.merge(d.bars); renderDetail(); } } catch (e) { /* the next reading tries again */ }
+}
+// official daily closes: the last 5-minute candle can differ from the exchange's closing price
+const DAILY = {};
+async function dailyCloses(symbol) {
+  const today = istNow().toISOString().slice(0, 10); if (DAILY[symbol]?.on === today) return;
+  DAILY[symbol] = {on: today, bars: []};
+  try { DAILY[symbol].bars = (await api(chartUrl(symbol, '1d', 15))).bars; if (chart.symbol === symbol) renderDetail(); } catch (e) { delete DAILY[symbol]; }
+}
+function renderDetail() {
+  const el = $('watch-detail'), b = chart.bars, last = b.at(-1); if (!last) { el.innerHTML = ''; return; }
+  const day = x => new Date(x.t + (chart.tf === '1d' ? 0 : 19800000)).toISOString().slice(0, 10), today = b.filter(x => day(x) === day(last)), prev = DAILY[chart.symbol]?.bars.findLast(x => new Date(x.t).toISOString().slice(0, 10) < day(last)) || b[b.length - today.length - 1], open = today[0].o, hi = Math.max(...today.map(x => x.h)), lo = Math.min(...today.map(x => x.l)), ch = prev ? last.c - prev.c : null, sym = chart.symbol;
+  el.innerHTML = `<div class="wd-head"><b>${esc(sym)}</b><span>${esc(NAMES[sym] || 'NSE')}</span></div><div class="wd-px"><b>${fmt(last.c)}</b><small>INR</small>${ch == null ? '' : `<span class="${cls(ch)}">${ch > 0 ? '+' : ''}${fmt(ch)} (${ch > 0 ? '+' : ''}${fmt(ch / prev.c * 100)}%)</span>`}</div>
+    <div class="muted small">${marketOpen() ? '<i class="live"></i>Market open' : 'Market closed'} · ${new Date(last.t).toLocaleDateString('en-IN', {timeZone: chart.tf === '1d' ? 'UTC' : 'Asia/Kolkata', day: 'numeric', month: 'short'})}</div>
+    <div class="wd-range"><span>${fmt(lo)}</span><i><u style="left:${hi > lo ? (last.c - lo) / (hi - lo) * 100 : 50}%"></u></i><span>${fmt(hi)}</span></div><div class="wd-cap">Day's range</div>
+    <dl><dt>Open</dt><dd>${fmt(open)}</dd><dt>Previous close</dt><dd>${prev ? fmt(prev.c) : '—'}</dd><dt>Volume</dt><dd>${fmt(today.reduce((a, x) => a + x.v, 0), 0)}</dd></dl>
+    <div class="wd-btns"><button class="btn buy">Paper buy</button><button class="btn sell">Paper sell</button></div>`;
+  [['.buy', 'BUY'], ['.sell', 'SELL']].forEach(([q, side]) => el.querySelector(q).onclick = () => window.dispatchEvent(new CustomEvent('paper:order', {detail: {symbol: sym, side}})));
 }
 function renderChartTrades() {
   const t = CH?.trades; if (!t) { $('c-trades').innerHTML = ''; return; }
   const net = t.reduce((a, x) => a + x.net, 0), wins = t.filter(x => x.net > 0).length;
-  $('c-trades').innerHTML = `<div class="card" style="margin-top:10px"><div class="bar"><b>${CH.trades_from === 'shortlist' ? 'Trades from this algo\'s latest shortlist backtest' : 'Algo trades on this chart'}</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
-    <div class="table-scroll" style="max-height:260px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
+  $('c-trades').innerHTML = `<div class="card table-card"><div class="bar"><b>${CH.trades_from === 'shortlist' ? 'Trades from this algo\'s latest shortlist backtest' : 'Algo trades on this chart'}</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
+    <div class="table-scroll" style="max-height:360px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
     ${t.slice().reverse().map(x => `<tr><td>${x.side}</td><td>${when(x.entry_time, CH.timeframe)}</td><td>${when(x.exit_time, CH.timeframe)}</td><td>${x.qty}</td><td>${fmt(x.entry)}</td><td>${fmt(x.exit)}</td>${whyCell(x)}<td>${fmt(x.charges)}</td><td class="${cls(x.net)}">${money(x.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
-const COLORS = ['#f59e0b', '#3b82f6', '#ec4899', '#10b981', '#8b5cf6', '#06b6d4'];
-function drawChart() {
-  const cv = $('c-canvas'); if (!cv || !cv.offsetWidth) return;
-  const dpr = devicePixelRatio || 1, W = cv.offsetWidth, H = cv.offsetHeight;
-  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const css = getComputedStyle(document.documentElement), col = v => css.getPropertyValue(v).trim();
-  g.fillStyle = col('--panel'); g.fillRect(0, 0, W, H);
-  if (!CH || !CH.bars.length) { g.fillStyle = col('--muted'); g.font = '14px system-ui'; g.fillText('Enter an NSE symbol and press Load', 20, 30); return; }
-  const bars = CH.bars, closes = bars.map(b => b.c);
-  const over = {...CH.overlays, ...(CH.levels || {})};
-  if ($('ci-ema').checked) over[`EMA ${$('ci-ema-n').value}`] = jsEma(closes, Number($('ci-ema-n').value) || 20);
-  if ($('ci-sma').checked) over[`SMA ${$('ci-sma-n').value}`] = jsSma(closes, Number($('ci-sma-n').value) || 50);
-  if ($('ci-vwap').checked && CH.timeframe !== '1d') { let d = null, pv = 0, v = 0; over.VWAP = bars.map(b => { const day = new Date(b.t).toLocaleDateString('en-IN', IST); if (day !== d) { d = day; pv = 0; v = 0; } const tp = (b.h + b.l + b.c) / 3; pv += tp * b.v; v += b.v; return v ? pv / v : tp; }); }
-  const panes = [];
-  if ($('ci-macd').checked || CH.panes.MACD) { const m = CH.panes.MACD || (() => { const f = jsEma(closes, 12), s = jsEma(closes, 26), line = f.map((x, i) => x == null || s[i] == null ? null : x - s[i]), sig = jsEma(line, 9); return {macd: line, signal: sig, hist: line.map((x, i) => x == null || sig[i] == null ? null : x - sig[i])}; })(); panes.push(['MACD', m]); }
-  if ($('ci-rsi').checked || CH.panes.RSI) panes.push(['RSI', CH.panes.RSI || {rsi: jsRsi(closes)}]);
-  for (const [name, p] of Object.entries(CH.panes)) if (!['MACD', 'RSI'].includes(name)) panes.push([name, p]);
-  const padR = 70, padB = 22, paneH = 110, mainH = H - padB - panes.length * paneH, plotW = W - padR;
-  const [from, to] = CZ.view(), vis = bars.slice(from, to), n = vis.length, step = plotW / n, bw = Math.max(1, step * 0.7);
-  let hi = Math.max(...vis.map(b => b.h)), lo = Math.min(...vis.map(b => b.l));
-  for (const s of Object.values(over)) for (let i = from; i < to; i++) if (s[i] != null) { hi = Math.max(hi, s[i]); lo = Math.min(lo, s[i]); }
-  const pad = (hi - lo) * 0.06 || 1; hi += pad; lo -= pad;
-  const volH = mainH * 0.18, y = p => 8 + (hi - p) / (hi - lo) * (mainH - 16 - volH), x = i => (i - from) * step + step / 2;
-  g.font = '11px system-ui'; g.strokeStyle = col('--line'); g.fillStyle = col('--muted'); g.lineWidth = 1;
-  for (let k = 0; k <= 5; k++) { const p = lo + (hi - lo) * k / 5, yy = y(p); g.beginPath(); g.moveTo(0, yy); g.lineTo(plotW, yy); g.stroke(); g.fillText(fmt(p), plotW + 6, yy + 4); }
-  const vmax = Math.max(...vis.map(b => b.v)) || 1;
-  vis.forEach((b, j) => { const i = from + j, up = b.c >= b.o; g.fillStyle = up ? 'rgba(22,163,74,.25)' : 'rgba(220,38,38,.25)'; const vh = b.v / vmax * volH; g.fillRect(x(i) - bw / 2, mainH - vh, bw, vh); });
-  vis.forEach((b, j) => { const i = from + j, up = b.c >= b.o; g.strokeStyle = g.fillStyle = up ? col('--up') : col('--down');
-    g.beginPath(); g.moveTo(x(i), y(b.h)); g.lineTo(x(i), y(b.l)); g.stroke(); g.fillRect(x(i) - bw / 2, y(Math.max(b.o, b.c)), bw, Math.max(1, Math.abs(y(b.o) - y(b.c)))); });
-  let ci = 0, legend = 10;
-  for (const [name, s] of Object.entries(over)) { const c = COLORS[ci++ % COLORS.length]; g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); let on = false;
-    const step = name in (CH.levels || {});  // day levels: flat segments, no joins between days
-    for (let i = from; i < to; i++) { if (s[i] == null) { on = false; continue; } if (step && on && s[i] !== s[i - 1]) on = false; on ? g.lineTo(x(i), y(s[i])) : g.moveTo(x(i), y(s[i])); on = true; } g.stroke();
-    g.fillStyle = c; g.fillText(name, legend, 14); legend += g.measureText(name).width + 14; }
-  const idx = new Map(bars.map((b, i) => [b.t, i]));
-  for (const m of CH.markers || []) { const i = idx.get(m.t); if (i == null || i < from || i >= to) continue;
-    const buy = (m.kind === 'entry') === (m.side === 'long'), yy = buy ? y(bars[i].l) + 12 : y(bars[i].h) - 12;
-    g.fillStyle = m.kind === 'entry' ? (buy ? col('--up') : col('--down')) : col('--muted'); g.beginPath();
-    if (buy) { g.moveTo(x(i), yy - 8); g.lineTo(x(i) - 5, yy); g.lineTo(x(i) + 5, yy); } else { g.moveTo(x(i), yy + 8); g.lineTo(x(i) - 5, yy); g.lineTo(x(i) + 5, yy); } g.fill(); }
-  panes.forEach(([name, p], k) => {
-    const top = mainH + k * paneH, keys = Object.keys(p); let ph = -Infinity, pl = Infinity;
-    keys.forEach(key => { for (let i = from; i < to; i++) if (p[key][i] != null) { ph = Math.max(ph, p[key][i]); pl = Math.min(pl, p[key][i]); } });
-    if (name === 'RSI') { ph = 100; pl = 0; } if (!isFinite(ph)) return; if (ph === pl) { ph += 1; pl -= 1; }
-    const yy = v => top + 6 + (ph - v) / (ph - pl) * (paneH - 12);
-    g.strokeStyle = col('--line'); g.beginPath(); g.moveTo(0, top); g.lineTo(W, top); g.stroke();
-    g.fillStyle = col('--muted'); g.fillText(name, 8, top + 14);
-    if (name === 'RSI') [30, 70].forEach(v => { g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, yy(v)); g.lineTo(plotW, yy(v)); g.stroke(); g.setLineDash([]); g.fillText(v, plotW + 6, yy(v) + 4); });
-    else { g.fillText(fmt(ph), plotW + 6, top + 14); g.fillText(fmt(pl), plotW + 6, top + paneH - 4); }
-    if (p.hist) for (let i = from; i < to; i++) { const v = p.hist[i]; if (v == null) continue; g.fillStyle = v >= 0 ? 'rgba(22,163,74,.5)' : 'rgba(220,38,38,.5)'; g.fillRect(x(i) - bw / 2, Math.min(yy(0), yy(v)), bw, Math.abs(yy(v) - yy(0))); }
-    keys.filter(key => key !== 'hist').forEach((key, j) => { g.strokeStyle = ['#3b82f6', '#f59e0b'][j] || '#888'; g.lineWidth = 1.3; g.beginPath(); let on = false;
-      for (let i = from; i < to; i++) { const v = p[key][i]; if (v == null) { on = false; continue; } on ? g.lineTo(x(i), yy(v)) : g.moveTo(x(i), yy(v)); on = true; } g.stroke(); });
-  });
-  g.fillStyle = col('--muted'); const every = Math.max(1, Math.ceil(90 / step));
-  for (let i = from; i < to; i += every) g.fillText(when(bars[i].t, CH.timeframe).replace(',', ''), x(i) - 20, H - 6);
-  if (hover != null && hover >= from && hover < to) { g.strokeStyle = col('--muted'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x(hover), 0); g.lineTo(x(hover), H - padB); g.stroke(); g.setLineDash([]); }
-}
-document.querySelectorAll('[data-extra]').forEach(x => x.onchange = loadChart);
-const cv = $('c-canvas');
-cv.tabIndex = 0;
-const CZ = attachZoom(cv, {total: () => CH?.bars.length || 0, plotBounds: () => ({left: 0, right: cv.offsetWidth - 70}), redraw: drawChart, minBars: 15});
-cv.onmousemove = e => { if (!CH) return; const r = cv.getBoundingClientRect(), [from, to] = CZ.view(), step = (r.width - 70) / (to - from);
-  hover = from + Math.floor((e.clientX - r.left) / step); const b = CH.bars[hover];
-  const tip = $('c-tip'); if (b) { tip.hidden = false; tip.innerHTML = `${when(b.t, CH.timeframe)} · O ${fmt(b.o)} H ${fmt(b.h)} L ${fmt(b.l)} C <b>${fmt(b.c)}</b> · Vol ${fmt(b.v, 0)}`; }
-  drawChart(); };
-cv.onmouseleave = () => { hover = null; $('c-tip').hidden = true; drawChart(); };
-window.addEventListener('resize', drawChart);
-$('c-load').onclick = loadChart; $('c-symbol').onkeydown = e => { if (e.key === 'Enter') loadChart(); };
-['c-tf', 'c-days', 'c-algo'].forEach(id => $(id).onchange = loadChart);
-['ci-ema', 'ci-sma', 'ci-macd', 'ci-rsi', 'ci-vwap', 'ci-ema-n', 'ci-sma-n'].forEach(id => $(id).addEventListener('input', drawChart));
-
 // ------------------------------------------------------------ BACKTEST
 const iso = d => d.toISOString().slice(0, 10);
 function setPeriod(days) { const to = new Date(), from = new Date(Date.now() - days * 86400000); $('b-from').value = iso(from); $('b-to').value = iso(to);
@@ -750,8 +735,7 @@ function showReport(r) {
       `<tr><td><span class="sym-link" data-s="${esc(s.symbol)}">NSE:${esc(s.symbol)}</span></td><td>${s.trades}</td><td class="${cls(s.total_pnl)}">${money(s.total_pnl)}</td><td class="${cls(s.return_pct)}">${fmt(s.return_pct)}%</td><td class="down">${fmt(s.max_drawdown_pct)}</td><td>${s.win_streak}</td><td>${s.lose_streak}</td><td>${fmt(s.win_rate, 1)}%</td><td>${fmt(s.sharpe)}</td><td>${s.profit_factor == null ? '—' : fmt(s.profit_factor)}</td><td>${fmt(s.charges)}</td></tr>`).join('')}</tbody>`;
     $('r-sym').querySelectorAll('th').forEach(th => th.onclick = () => { sd = sk === th.dataset.k ? -sd : -1; sk = th.dataset.k; drawSym(); });
     el.querySelectorAll('.sym-link, .day-names .chip').forEach(x => x.onclick = () => { $('c-tf').value = r.timeframe; if (ALGOS.some(z => z.id === a.id)) $('c-algo').value = a.id;
-      if (r.days) { const back = (Date.now() - new Date(r.period[0])) / 86400000; $('c-days').value = back <= 5 ? '5' : back <= 20 ? '20' : '60'; }
-      chartSymbol(x.dataset.s); }); };
+      showTab('chart'); chartSymbol(x.dataset.s); }); };
   drawSym();
   el.querySelectorAll('.day-row').forEach(tr => tr.onclick = () => { const names = tr.nextElementSibling; names.hidden = !names.hidden; tr.classList.toggle('open', !names.hidden); if (!names.hidden) names.scrollIntoView({block: 'nearest'}); });
   $('r-back').onclick = showHistory; $('r-new').onclick = showSetup;
@@ -776,17 +760,19 @@ function drawEquity(cv, curve, base) {
 
 // ------------------------------------------------------------ init
 (async function init() {
+  // the chart opens first and does not wait for the lists below
+  const params = new URLSearchParams(location.search), want = params.get('symbol') || store.get('nse.symbol', 'RELIANCE'), tab = location.hash.slice(1);
+  if (['desk', 'algo', 'screener', 'backtest', 'paper'].includes(tab)) showTab(tab);
+  $('c-symbol').value = want.toUpperCase().replace(/\.NS$/, ''); $('c-tf').value = chart.tf;
+  loadChart(); renderGainers(); loadShortlist(); setInterval(() => document.hidden || loadShortlist(), 60000);
   fetch('/api/nse/paper/symbols').then(r => r.ok ? r.json() : null).then(d => { if (d?.symbols?.length) {
-    ALL_NSE = d.symbols; renderScreenerPick(); renderWatch();
+    ALL_NSE = d.symbols; NAMES = Object.fromEntries(ALL_NSE.map(r => [r.symbol, r.name])); renderScreenerPick(); renderWatch(); renderGainers();
     // every NSE stock in the symbol suggestions (algo, chart, screener inputs), with the company name
     $('sym-list').innerHTML = ALL_NSE.map(r => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join('');
   } }).catch(() => {});
   META = await api('/meta');
   if (!ALL_NSE.length) $('sym-list').innerHTML = META.universe.map(s => `<option value="${s}">`).join('');
-  await loadScreeners(); try { DASH = (await api('/dashboard-lists')).lists; renderScreenerPick(); } catch (e) {} await loadAlgos(); setPeriod(30);
-  const tab = location.hash.slice(1); showTab(['desk', 'chart', 'algo', 'screener', 'backtest', 'paper'].includes(tab) ? tab : (new URLSearchParams(location.search).get('symbol') ? 'chart' : 'desk'));
-  const want = new URLSearchParams(location.search).get('symbol');
-  if (want) { $('c-symbol').value = want.toUpperCase().replace(/\.NS$/, ''); if (!location.hash || location.hash === '#chart') showTab('chart'); }
+  await loadScreeners(); try { DASH = (await api('/dashboard-lists')).lists; renderScreenerPick(); renderGainers(); } catch (e) {} await loadAlgos(); setPeriod(30);
   if (!$('s-pick').value || !location.hash) $('s-pick').value = (DASH['dash-scanner'] || []).length ? 'dash-scanner' : 'dash-all';
-  renderWatch(); loadChart(); runScreen(); loadDashboard(); setInterval(loadDashboard, 60000); loadRecorder(); setInterval(loadRecorder, 15000);
+  renderScreenerPick(); renderWatch(); runScreen(); loadDashboard(); setInterval(loadDashboard, 60000); loadRecorder(); setInterval(loadRecorder, 15000);
 })().catch(e => toast(e.message));

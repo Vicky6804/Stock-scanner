@@ -44,6 +44,8 @@ _calendar_lock = Lock()
 def trading_days():
     """Observed NSE trading dates, taken from the NIFTY 50 index (^NSEI) daily history.
     Returns (dates, last_known_date); empty if the index history is unavailable."""
+    if monotonic() < _calendar['expires']:            # called once per candle: a loaded calendar is read without queueing for the lock
+        return _calendar['days'], _calendar['last']
     with _calendar_lock:
         if monotonic() < _calendar['expires']:
             return _calendar['days'], _calendar['last']

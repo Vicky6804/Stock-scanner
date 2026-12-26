@@ -257,9 +257,14 @@ th,td{padding:7px 10px}th{font-weight:400;border-bottom:1px solid var(--line)}td
 @media(max-width:1250px){#o-gainers th:nth-child(2),#o-gainers td:nth-child(2){display:none}}
 .index h2{white-space:nowrap}
 /* practice day */
-.practice-link{margin-left:auto;color:var(--accent);text-decoration:none;font-weight:500;white-space:nowrap;padding:0 12px;flex:none}.practice-link:hover{text-decoration:underline}.tabs [hidden],#o-pick [hidden],.practice-bar[hidden]{display:none}
+.practice-link{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:4px;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap;flex:none}.practice-link::before{content:"";width:7px;height:7px;border-radius:50%;background:#f7931a}.practice-link:hover{background:var(--tv-hover);color:var(--text)}.practice-link.active{background:var(--accent-soft);color:var(--accent)}.tabs [hidden],#o-pick [hidden],.practice-bar[hidden]{display:none}
 .practice-bar{position:sticky;top:84px;z-index:39;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-bottom:2px solid #f7931a;flex-wrap:wrap}.practice-bar label{display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin:0}.practice-bar select,.practice-bar input{height:30px;padding:2px 6px;width:auto}
 .practice-bar a.btn{text-decoration:none;color:var(--text)}.pr-tag{background:#f7931a;color:#1a1200;border-radius:4px;padding:2px 8px;font-size:12px}#pr-time{font-size:16px;font-variant-numeric:tabular-nums;min-width:76px;color:var(--tv-strong)}#pr-play{min-width:84px}
 .practice-dialog{width:min(820px,94vw);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);padding:20px 22px}.practice-dialog::backdrop{background:rgba(0,0,0,.55)}.practice-dialog h2{margin:0 0 6px;font-size:18px}.practice-dialog h3{font-size:14px;margin:18px 0 6px}.practice-dialog a.btn{text-decoration:none;color:var(--text)}
 .practice-page #c-host{scroll-margin-top:140px}.practice-page .algo-pick,.practice-page .rec{display:none!important}.practice-page .chart-row{height:clamp(460px,calc(100vh - 218px),820px)}.level-in{width:92px;padding:3px 6px;text-align:right}.toast{white-space:pre-line}
 @media(max-width:1000px){.practice-page .chart-row{height:auto}}@media(max-width:640px){.practice-bar{position:static}}
+/* one symbol's trades in a pop-up */
+.sym-row{cursor:pointer}.sym-row:hover td{background:var(--tv-hover)}.sym-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.practice-dialog.wide{width:min(1180px,96vw);padding:0}.st-body{padding:18px 20px}.st-body h2{margin:0}
+th.why{text-align:left}#b-report>.bar{flex-wrap:wrap}@media(max-width:640px){#b-report .table-card{overflow-x:auto}}
+.amount{display:flex;gap:6px}.amount input{flex:1;min-width:0}.amount select{width:auto;flex:none}.limits-note{display:block;margin-top:10px;line-height:1.5}
+.lv.arm .chk{padding-left:22px}#a-arm-note{line-height:1.5}

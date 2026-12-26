@@ -431,11 +431,11 @@ def follow(algo, rows, sig, entry, lot, upto, why):
         if m in sig.leave and m > sig.at:
             text = f"{sig.side.title()} exit rule: {why[sig.side + '_exit']}" if sig.leave[m] == 'exit rule' else f"Opposite signal: {why['short' if s > 0 else 'long']}"
             return m, slipped(o), sig.leave[m], f'{text} · sold at the {_clock(m)} open' if s > 0 else f'{text} · bought back at the {_clock(m)} open'
-        trail = best - s * A._dist(algo.trailing_stop, best, lot) if algo.trailing_stop.enabled else None
+        trail = A.trail_stop(algo, entry, best, s, lot)
         stops = [x for x in (stop0, trail) if x is not None]; stop = (max(stops) if s > 0 else min(stops)) if stops else None
         if stop is not None and (l <= stop if s > 0 else h >= stop):
             gap = o < stop if s > 0 else o > stop; price = slipped(o if gap else stop); trailing = trail is not None and stop == trail and stop != stop0
-            text = (f'Trailing stop {A._lvl(algo.trailing_stop)} from the best price {best:,.2f}' if trailing else f'Stop loss {A._lvl(algo.stop_loss)} from entry {entry:,.2f}') + f' = {stop:,.2f}'
+            text = (f'{A.trail_text(algo)} from the best price {best:,.2f}' if trailing else f'Stop loss {A._lvl(algo.stop_loss)} from entry {entry:,.2f}') + f' = {stop:,.2f}'
             return m, price, 'trailing stop' if trailing else 'stop loss', text + (f' · price jumped past it to {o:,.2f}' if gap else '') + f' · filled {price:,.2f} after slippage'
         if target is not None and (h > target if s > 0 else l < target):
             gap = o > target if s > 0 else o < target
@@ -451,7 +451,7 @@ SKIPS = dict(stock='stock already traded today', open='all position slots in use
 
 def trade(F, algo, signals):
     """Takes the signals in time order in one account. Returns trades and, per day, how many signals were skipped and why."""
-    trades, skipped, state, power = [], {d: {} for d in F.test}, None, algo.capital * algo.leverage
+    trades, skipped, state, power = [], {d: {} for d in F.test}, None, algo.capital * algo.leverage; max_loss, max_profit = A.day_limits(algo)
     for x in signals:
         if state is None or state.d != x.d: state = SimpleNamespace(d=x.d, open=[], done=set(), real=0.0, minutes=F.minutes(x.d))
         by = getattr(x, 'algo', algo); why = A.signal_texts(by.strategy)                       # in a team: the member that gave the signal
@@ -459,8 +459,8 @@ def trade(F, algo, signals):
 
         def skip(k): skipped[x.d][SKIPS[k]] = skipped[x.d].get(SKIPS[k], 0) + 1
         if x.at >= F.upto[x.d]: continue                                                   # the next minute has not traded yet
-        if algo.max_loss_day and state.real <= -algo.max_loss_day: skip('loss'); continue
-        if algo.max_profit_day and state.real >= algo.max_profit_day: skip('profit'); continue
+        if max_loss and state.real <= -max_loss: skip('loss'); continue
+        if max_profit and state.real >= max_profit: skip('profit'); continue
         if algo.max_trades_day and len(state.done) >= algo.max_trades_day: skip('trades'); continue
         if x.i in state.done: skip('stock'); continue
         if len(state.open) >= algo.max_open: skip('open'); continue
@@ -527,14 +527,18 @@ def by_strategy(algo, team, signals, trades, days):
     return out
 
 
-def backtest(algo, start, end, now=None, team=()):
-    """The whole test for one algo, or for a team of algos in one account; called by app.nse_algo.backtest, which names and saves the report."""
+def backtest(algo, start, end, now=None, team=(), cut=None):
+    """The whole test for one algo, or for a team of algos in one account; called by app.nse_algo.backtest, which names and saves the report.
+    cut = a practice clock: that day is read only up to this moment."""
     now = now or datetime.now(IST)
     if algo.timeframe not in CANDLES: raise HTTPException(422, 'The shortlist is rebuilt every 5 minutes, so test it on 3, 5 or 15-minute candles.')
     if (end - start).days > MAX_DAYS: raise HTTPException(422, 'Test at most 6 months of shortlists at a time.')
+    if cut and end >= cut.date() and cut.hour * 60 + cut.minute - 555 < 5:                 # the first 5-minute scan has not happened yet
+        end = cut.date() - timedelta(days=1)
+        if start > end: raise HTTPException(422, 'The first shortlist of the day appears at 09:20. Move the practice clock on, or start the test on an earlier day.')
     if not _busy.acquire(blocking=False): raise HTTPException(409, 'Another shortlist backtest is still running. Wait for it to finish.')
     try:
-        _progress.update(running=True); _step('Reading the trading calendar'); F, notes = prepare(start, min(end, now.date()), CANDLES[algo.timeframe], now)
+        _progress.update(running=True); _step('Reading the trading calendar'); F, notes = prepare(start, min(end, now.date()), CANDLES[algo.timeframe], now, **(dict(cut=cut) if cut else {}))
         replay(F); signals = team_signals(F, algo, team) if team else find_signals(F, algo)
         trades, skipped = trade(F, algo, signals); report = summarise(F, algo, signals, trades, skipped)
         if team: report['strategies'] = by_strategy(algo, team, signals, trades, len(F.test))
@@ -549,7 +553,7 @@ def backtest(algo, start, end, now=None, team=()):
     return report
 
 
-def prepare(start, end, tf, now):
+def prepare(start, end, tf, now, cut=None):
     """Downloads what is missing and returns the arrays for the replay plus notes for the report."""
     calendar = trading_days(start - timedelta(days=50), end, now); test = [d for d in calendar if d >= start]
     if not test: raise HTTPException(422, 'NSE had no session on these dates.' + (f' The last one before them was {calendar[-1]:%d %b %Y}.' if calendar else ''))
@@ -560,12 +564,14 @@ def prepare(start, end, tf, now):
     days = [d for d in chosen if _live.get('day') == d or _stored(d)]; kept = [d for d in test if d in days]
     if not kept: raise HTTPException(422, 'No 1-minute candles are available for these dates yet.')
     minute = now.hour * 60 + now.minute - 555; upto = {now.date(): max(5, min(MINUTES, minute))} if _live.get('day') == now.date() and now.date() in kept else {}
+    if cut and cut.date() in kept: upto[cut.date()] = min(upto.get(cut.date(), MINUTES), max(0, cut.hour * 60 + cut.minute - 555))
     F = build(symbols, days, kept, tf, lambda d: load_session(d, symbols), daily, upto)
     if np.isnan(F.prev[:, F.test[-1]]).mean() > 0.5: raise HTTPException(503, "Yesterday's official closing prices are not published yet. Try again later, or end the test one day earlier.")
     for d in F.test: F.member[:, d] = [s in lists[days[d]][0] for s in symbols]
     gone = len(members) - len(symbols); old = [w for d, (_, w) in lists.items() if abs((w - d).days) > 120]
     if gone: notes.append(f'{gone} of {len(members)} index stocks have no free price data and were left out.')
     if old: notes.append(f'The index members come from a list dated {old[0]:%d %b %Y}. Stocks that joined or left between then and the test can make past results look slightly better.')
-    if upto: notes.append(f"Today's session is still running: this covers it up to {_clock(upto[now.date()])}.")
+    if cut and cut.date() in kept: notes[:0] = A.practice_note(cut)
+    elif upto: notes.append(f"Today's session is still running: this covers it up to {_clock(upto[now.date()])}.")
     notes.append('The scanner also skips stocks with a wide bid/ask spread. Past order books are not published, so this test could not apply that check.')
     return F, notes

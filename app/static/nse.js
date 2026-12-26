@@ -8,7 +8,8 @@ const money = n => n == null ? '—' : (n > 0 ? '+' : '') + fmt(n);
 const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
 const IST = {timeZone: 'Asia/Kolkata'};
 const when = (t, tf) => new Date(t).toLocaleString('en-IN', tf === '1d' ? {...IST, day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'} : {...IST, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
-const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+const ago = iso => { const s = ((window.realNow?.() ?? Date.now()) - new Date(iso)) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+const armText = a => a.trail_arm?.enabled ? ` after ${levelText(a.trail_arm)} profit` : '';
 const TF = {'15s': '15 seconds', '30s': '30 seconds', '45s': '45 seconds', '1m': '1 minute', '3m': '3 minutes', '5m': '5 minutes', '15m': '15 minutes', '1d': '1 day'};
 const TF_ADJ = Object.fromEntries(Object.entries(TF).map(([k, v]) => [k, v.replace(' ', '-').replace(/s$/, '')]));   // "5-minute" candles
 const SECONDS = new Set(['15s', '30s', '45s']), SHORTLIST_TF = new Set(['3m', '5m', '15m']);
@@ -146,19 +147,20 @@ function exitSummary(a) {
   const c = a.charges || DEFAULT_CHARGES;
   const ch = !c.enabled ? 'no charges' : c.brokerage === 'discount' && c.statutory ? '' : 'custom charges';
   if (a.strategy.template === 'team') return ['each strategy has its own stop and target', `square-off ${a.squareoff}`, ch].filter(Boolean).join(' · ');
-  return [lv(a.take_profit, 'TP'), lv(a.stop_loss, 'SL'), lv(a.trailing_stop, 'TSL'), a.intraday && a.timeframe !== '1d' ? `square-off ${a.squareoff}` : 'delivery', ch].filter(Boolean).join(' · ');
+  return [lv(a.take_profit, 'TP'), lv(a.stop_loss, 'SL'), lv(a.trailing_stop, 'TSL') && lv(a.trailing_stop, 'TSL') + armText(a), a.intraday && a.timeframe !== '1d' ? `square-off ${a.squareoff}` : 'delivery', ch].filter(Boolean).join(' · ');
 }
 // one strategy of a team in a line, and the table that shows how each of them works
 const sideRules = a => (a.direction === 'short' ? a.strategy.short_entry : a.direction === 'long' ? a.strategy.long_entry : a.strategy.long_entry.concat(a.strategy.short_entry)).map(c => describeRule(c).replace(/ \([<>]\)/, ''));
 const memberSummary = a => `${{long: 'Buys', short: 'Shorts', both: 'Buys and shorts'}[a.direction]} · ${a.strategy.template === 'custom' ? sideRules(a).join(', ') : strategySummary(a)}`;
 const shortName = n => n.replace(/^Team: /, '');
 function membersTable(rows) {
-  const out = a => [a.stop_loss.enabled ? `Stop ${levelText(a.stop_loss)}` : 'No stop', a.take_profit.enabled ? `target ${levelText(a.take_profit)}` : '', a.trailing_stop.enabled ? `trailing stop ${levelText(a.trailing_stop)}` : ''].filter(Boolean).join(', ');
+  const out = a => [a.stop_loss.enabled ? `Stop ${levelText(a.stop_loss)}` : 'No stop', a.take_profit.enabled ? `target ${levelText(a.take_profit)}` : '', a.trailing_stop.enabled ? `trailing stop ${levelText(a.trailing_stop)}${armText(a)}` : ''].filter(Boolean).join(', ');
   return `<div class="table-scroll"><table class="how"><thead><tr><th>Strategy</th><th>Side</th><th>Enters when all of these are true at a candle close</th><th>Entry hours</th><th>On the shortlist</th><th>Exit</th></tr></thead><tbody>${rows.map(a =>
     `<tr><td><b>${esc(shortName(a.name))}</b>${a.tested?.about ? `<div class="muted">${esc(a.tested.about)}</div>` : ''}</td><td>${{long: 'Buy', short: 'Short', both: 'Both'}[a.direction]}</td><td>${a.strategy.template === 'custom' ? sideRules(a).map(r => `<div>${esc(r)}</div>`).join('') : esc(strategySummary(a))}</td><td>${a.time_filter ? `${a.time_from}–${a.time_to}` : 'All day'}</td><td>${a.list_within ? `now or in the last ${a.list_within} min` : 'now'}</td><td>${esc(out(a))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 // every setting a backtest ran with, so a report can be checked against the algo
 function settingsUsed(a) {
+  const shared = a.symbol_source === 'shortlist' || a.limits_scope === 'all', each = a.symbol_source === 'shortlist' ? '' : shared ? ' for all symbols together' : ' per symbol', cap = (v, unit) => !v ? 'off' : (unit === 'percent' ? `${v}% of capital = ₹${fmt(a.capital * v / 100, 0)}` : '₹' + fmt(v, 0)) + each;
   const lv = l => l.enabled ? levelText(l) : 'off';
   const intraday = a.intraday && a.timeframe !== '1d', daily = a.symbol_source === 'shortlist', team = a.strategy.template === 'team', own = new Set(['Exit on opposite signal', 'Direction', 'Entry time filter', 'Take profit', 'Stop loss', 'Trailing stop']);
   const rows = [
@@ -168,12 +170,12 @@ function settingsUsed(a) {
     ['Symbols', daily ? symbolsSummary(a) : a.symbol_source === 'screener' ? symbolsSummary(a) + (DASH_IDS.has(a.screener_id) ? ' (live list at run time)' : '') : `${a.symbols.length}: ${a.symbols.join(', ')}`],
     ['Timeframe', TF[a.timeframe]], ['Direction', {both: 'Long & short', long: 'Long only', short: 'Short only'}[a.direction] + (!intraday && a.direction !== 'long' ? ' (shorts skipped: not intraday)' : '')],
     ['Quantity', a.qty_mode === 'shares' ? `${a.quantity} shares per entry` : a.qty_mode === 'risk' ? `lose ${a.risk_pct}% of ₹${fmt(a.capital, 0)} if the stop is hit, up to ${a.leverage}x leverage` : `${a.allocation_pct}% of ₹${fmt(a.capital, 0)}${intraday ? ` × ${a.leverage}x leverage` : ''} per entry`],
-    [daily ? 'Account capital' : 'Capital per symbol', '₹' + fmt(a.capital, 0)], ...(daily ? [['Positions open at once', a.max_open]] : []),
+    [shared ? 'Account capital' : 'Capital per symbol', '₹' + fmt(a.capital, 0)], ...(shared ? [['Positions open at once', a.max_open]] : []),
     ['Entry time filter', a.time_filter ? `${a.time_from}–${a.time_to} IST` : 'off'],
-    ['Take profit', lv(a.take_profit)], ['Stop loss', lv(a.stop_loss)], ['Trailing stop', lv(a.trailing_stop)],
+    ['Take profit', lv(a.take_profit)], ['Stop loss', lv(a.stop_loss)], ['Trailing stop', lv(a.trailing_stop) + (a.trailing_stop.enabled ? armText(a) : '')],
     ['Intraday square-off', intraday ? a.squareoff + ' IST (MIS)' : 'off (delivery)'],
-    ['Max loss / day', a.max_loss_day ? '₹' + fmt(a.max_loss_day, 0) : 'off'], ['Max profit / day', a.max_profit_day ? '₹' + fmt(a.max_profit_day, 0) : 'off'],
-    ['Max trades / day', a.max_trades_day ?? 'off'], ...(daily ? [['Trades per stock', 'one a day']] : [['Re-entry block', a.reentry_block ? a.reentry_block + ' candles' : 'off'],
+    ['Max loss / day', cap(a.max_loss_day, a.max_loss_unit)], ['Max profit / day', cap(a.max_profit_day, a.max_profit_unit)],
+    ['Max trades / day', a.max_trades_day ? a.max_trades_day + each : 'off'], ...(daily ? [['Trades per stock', 'one a day']] : [['Re-entry block', a.reentry_block ? a.reentry_block + ' candles' : 'off'],
     ['Pyramid', a.pyramid ? `${a.pyramid} extra entr${a.pyramid > 1 ? 'ies' : 'y'}` : 'single position']]),
     ['Slippage entry / exit', `${lv(a.entry_slippage)} / ${lv(a.exit_slippage)}`],
     ['Charges', chargesText(a.charges)]];
@@ -229,7 +231,7 @@ function renderAlgos() {
       <div><h3>${esc(a.name)}</h3><div class="meta"><span class="pill">${TF[a.timeframe]}</span>${a.tested ? '' : `<span>${esc(strategySummary(a))}</span>`}</div>
       <div class="meta"><span>${esc(symbolsSummary(a))}</span><span>${esc(a.direction === 'both' ? 'Long & short' : a.direction === 'long' ? 'Long only' : 'Short only')}</span><span>${esc(exitSummary(a))}</span><span>Last updated: ${new Date(a.updated).toLocaleString('en-IN', {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})}</span></div>${a.tested ? testedHtml(a.tested) : ''}${team ? `<details class="how-box"><summary>How each strategy works</summary>${membersTable(team)}</details>` : ''}</div>
       <div class="menu"><button class="icon-btn" title="More">⋮</button><div class="menu-list" hidden>
-        <button data-act="edit">Edit</button><button data-act="chart">Show on chart</button><button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div></div>`;
+        <button data-act="edit">Edit</button>${window.practice ? '' : '<button data-act="chart">Show on chart</button>'}<button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div></div>`;
     card.querySelector('.play').onclick = () => { showTab('backtest'); showSetup(); $('b-algo').value = a.id; algoPicked(); };
     const list = card.querySelector('.menu-list');
     card.querySelector('.menu .icon-btn').onclick = e => { e.stopPropagation(); document.querySelectorAll('.menu-list').forEach(m => m !== list && (m.hidden = true)); list.hidden = !list.hidden; };
@@ -255,6 +257,7 @@ let chips = [];
 function renderChips() {
   $('a-chips').innerHTML = chips.map(s => `<span class="chip">${esc(s)}<button type="button" data-s="${esc(s)}" title="Remove">✕</button></span>`).join('') || '<span class="muted small">No symbols yet</span>';
   $('a-chips').querySelectorAll('button').forEach(b => b.onclick = () => { chips = chips.filter(x => x !== b.dataset.s); renderChips(); });
+  syncLimits();
 }
 const MAX_ALGO_SYMBOLS = 200;
 function addSymbols(list) {
@@ -317,7 +320,7 @@ function syncSource() {
   $('a-size-note').textContent = {capital: 'Quantity = capital × allocation × leverage ÷ price, in whole shares.', shares: 'Every entry buys or sells this many shares.',
     risk: `Quantity = risk in rupees ÷ distance to the stop, so every trade loses about the same when stopped out. Leverage only caps the size. ${team ? 'Every strategy in the team needs a stop loss.' : 'Needs a stop loss.'}`}[mode]
     + (daily ? ' All stocks share one account; each position can use an equal part of its buying power.' : '');
-  $('a-tf').onchange();
+  $('a-tf').onchange(); syncLimits();
 }
 seg('a-source', syncSource);
 $('a-qmode').onchange = syncSource;
@@ -327,8 +330,39 @@ $('a-tf').onchange = () => {
   if ($('a-source').dataset.value === 'shortlist') { $('a-tf-note').textContent = SHORTLIST_TF.has(tf) ? 'Signals are read when these candles close. Fills, stops and targets are followed on 1-minute candles.' : 'The shortlist needs 3, 5 or 15-minute candles.'; return; }
   $('a-tf-note').textContent = SECONDS.has(tf) ? `Second candles come from the free live recorder (prices read every ${REC?.poll_seconds ?? 4} s while NSE is open). History starts the day recording began${REC?.days_recorded ? ` — ${REC.days_recorded} day(s) recorded so far` : ''}; highs/lows between readings can be missed. Add this algo's symbols manually so they get recorded.` : HISTORY[tf] ? `Free data keeps ${TF[tf]} candles for the last ${HISTORY[tf]} days, so backtests on this timeframe cover at most that.` : 'Daily candles have many years of free history. Intraday square-off does not apply; trades are delivery (long only).';
 };
-document.querySelectorAll('.lv').forEach(lv => { const c = lv.querySelector('input[type=checkbox]'); if (c) { const f = () => lv.classList.toggle('off', !c.checked); c.onchange = f; } });
-document.querySelectorAll('[data-opt]').forEach(c => { const f = () => $(c.dataset.opt).disabled = !c.checked; c.onchange = f; });
+document.querySelectorAll('.lv').forEach(lv => { const c = lv.querySelector('input[type=checkbox]'); if (c) { c.onchange = () => { lv.classList.toggle('off', !c.checked); syncArm(); }; } });
+// the trailing stop's own start: greyed out while the trailing stop is off
+function syncArm() {
+  const row = k => document.querySelector(`.lv[data-lv="${k}"]`), on = k => row(k).querySelector('input[type=checkbox]').checked, arm = row('trail_arm'), trail = on('trailing_stop');
+  arm.querySelectorAll('input, select').forEach(x => x.disabled = !trail); arm.classList.toggle('off', !trail || !on('trail_arm')); const note = $('a-arm-note'); note.hidden = !trail || !on('trail_arm'); if (note.hidden) return;
+  const a = getLevel('trail_arm'), t = getLevel('trailing_stop'), stop = on('stop_loss');
+  note.textContent = `The trailing stop starts only after a trade has moved ${levelText(a)} in profit. ${stop ? 'Until then only your stop loss protects it.' : 'Until then nothing protects it, because Stop Loss is off.'}`
+    + (a.unit === t.unit && a.value < t.value ? ` It trails ${levelText(t)} behind the best price, so it starts below your entry. Make it smaller than ${levelText(a)} to lock in a profit.` : '');
+}
+document.querySelectorAll('.lv[data-lv=trail_arm], .lv[data-lv=trailing_stop], .lv[data-lv=stop_loss]').forEach(x => x.addEventListener('input', syncArm));
+document.querySelectorAll('[data-opt]').forEach(c => { c.onchange = () => { $(c.dataset.opt).disabled = !c.checked; syncLimits(); }; });
+// daily limits: ₹ or % of the capital, and a line that says in rupees what they mean for the chosen symbols
+const LIMITS = ['a-maxloss', 'a-maxprofit'], limitOn = id => !$(id).disabled, inr0 = n => '₹' + fmt(n, n % 1 ? 2 : 0);
+function syncLimits() {
+  const src = $('a-source').dataset.value, list = src === 'shortlist', all = list || $('a-scope').value === 'all', cap = Number($('a-cap').value) || 0, n = src === 'manual' ? chips.length : SCREENERS.find(x => x.id === $('a-screener').value)?.symbols.length || 0;
+  for (const id of LIMITS) $(id + '-unit').disabled = !limitOn(id);
+  const pct = LIMITS.some(id => limitOn(id) && $(id + '-unit').value === 'percent'), box = $('a-cap').closest('[data-q]');
+  box.hidden = !all && !pct && !box.dataset.q.split(' ').includes($('a-qmode').value);        // a percentage needs the capital it is taken from
+  $('a-cap-label').textContent = all ? 'Account capital (₹)' : 'Capital per symbol (₹)'; $('a-maxopen-box').hidden = !all;
+  const rupees = id => { const v = Number($(id).value) || 0; return $(id + '-unit').value === 'percent' ? `${v}% of ${inr0(cap)} = ${inr0(cap * v / 100)}` : inr0(v); }, parts = [], many = !all && n > 1;
+  if (limitOn('a-maxtrades')) { const t = Number($('a-maxtrades').value) || 0; parts.push(all ? `At most ${t} trades a day in total.` : `At most ${t} trades a day in each symbol${many ? `, so up to ${t * n} a day across your ${n} symbols` : ''}.`); }
+  if (limitOn('a-maxloss')) parts.push(list ? `After losing ${rupees('a-maxloss')} in a day, no new trades open.` : all ? `When all symbols together lose ${rupees('a-maxloss')} in a day, everything is closed and trading stops until the next day.` : `A symbol that loses ${rupees('a-maxloss')} in a day is closed and stops until the next day${many ? '; the others carry on' : ''}.`);
+  if (limitOn('a-maxprofit')) parts.push(list ? `After making ${rupees('a-maxprofit')} in a day, no new trades open.` : all ? `When all symbols together make ${rupees('a-maxprofit')} in a day, everything is closed and trading stops until the next day.` : `A symbol that makes ${rupees('a-maxprofit')} in a day is closed and stops until the next day.`);
+  if (all && !list) {
+    const slots = Number($('a-maxopen').value) || 1, share = Number($('a-alloc').value) || 0, fit = Math.floor(100 / share);
+    parts.unshift(`All symbols share one account of ${inr0(cap)}, with at most ${slots} position${slots === 1 ? '' : 's'} open at once.`);
+    if ($('a-qmode').value === 'capital' && share > 0 && fit < slots) parts.push(`Allocation per entry is ${share}%, so the money is used up after ${fit} open position${fit === 1 ? '' : 's'}. Set it to ${Math.floor(100 / slots)}% to hold ${slots}.`);
+  }
+  $('a-limits').textContent = (all ? '' : 'These limits work for each symbol separately, not for all symbols together. ') + parts.join(' ');
+}
+for (const id of LIMITS) $(id + '-unit').onchange = e => {                      // the same amount, written the other way
+  const cap = Number($('a-cap').value), v = Number($(id).value); if (cap > 0 && v > 0) $(id).value = Number((e.target.value === 'percent' ? v / cap * 100 : cap * v / 100).toFixed(2)) || 0.01; syncLimits(); };
+['a-maxloss', 'a-maxprofit', 'a-maxtrades', 'a-cap', 'a-maxopen', 'a-alloc', 'a-scope'].forEach(id => $(id).addEventListener('input', syncLimits)); $('a-screener').addEventListener('change', syncLimits);
 function setLevel(name, l) {
   const lv = document.querySelector(`.lv[data-lv="${name}"]`); const c = lv.querySelector('input[type=checkbox]');
   if (c) { c.checked = !!l.enabled; lv.classList.toggle('off', !l.enabled); }
@@ -341,8 +375,8 @@ function getLevel(name) {
 function setOpt(id, v, dflt) { const c = document.querySelector(`[data-opt="${id}"]`); c.checked = v != null; $(id).disabled = v == null; $(id).value = v ?? dflt; }
 const DEFAULT_ALGO = {name: '', timeframe: '5m', direction: 'both', qty_mode: 'capital', quantity: 1, capital: 100000, allocation_pct: 100, leverage: 5, risk_pct: 1, max_open: 3, list_within: 0,
   symbol_source: 'manual', screener_id: null, symbols: ['RELIANCE'], time_filter: false, time_from: '09:30', time_to: '14:45',
-  take_profit: {enabled: true, unit: 'percent', value: 1}, stop_loss: {enabled: true, unit: 'percent', value: 0.5}, trailing_stop: {enabled: false, unit: 'percent', value: 0.5},
-  intraday: true, squareoff: '15:15', max_loss_day: null, max_profit_day: null, max_trades_day: null, reentry_block: null, pyramid: 0,
+  take_profit: {enabled: true, unit: 'percent', value: 1}, stop_loss: {enabled: true, unit: 'percent', value: 0.5}, trailing_stop: {enabled: false, unit: 'percent', value: 0.5}, trail_arm: {enabled: false, unit: 'percent', value: 0.4},
+  intraday: true, squareoff: '15:15', max_loss_day: null, max_profit_day: null, max_loss_unit: 'rupees', max_profit_unit: 'rupees', limits_scope: 'symbol', max_trades_day: null, reentry_block: null, pyramid: 0,
   entry_slippage: {enabled: true, unit: 'points', value: 0.05}, exit_slippage: {enabled: true, unit: 'points', value: 0.05}, charges: DEFAULT_CHARGES,
   strategy: {template: 'macd_cross', ma_type: 'ema', fast: 9, slow: 21, macd_fast: 12, macd_slow: 26, macd_signal: 9, macd_zero_filter: false,
     trend_filter: false, trend_type: 'sma', trend_period: 200, rsi_filter: false, rsi_period: 14, rsi_long_max: 70, rsi_short_min: 30,
@@ -378,10 +412,11 @@ function openAlgo(a) {
   $('a-dir').value = a.direction; $('a-qmode').value = a.qty_mode; syncTemplate();
   $('a-qty').value = a.quantity; $('a-cap').value = a.capital; $('a-alloc').value = a.allocation_pct; $('a-lev').value = String(a.leverage);
   $('a-tfilter').checked = a.time_filter; $('a-tfilter').onchange(); $('a-from').value = a.time_from; $('a-to').value = a.time_to;
-  ['take_profit', 'stop_loss', 'trailing_stop', 'entry_slippage', 'exit_slippage'].forEach(k => setLevel(k, a[k]));
+  ['take_profit', 'stop_loss', 'trailing_stop', 'trail_arm', 'entry_slippage', 'exit_slippage'].forEach(k => setLevel(k, a[k])); syncArm();
   $('a-intraday').checked = a.intraday; $('a-sq').value = a.squareoff;
+  $('a-maxloss-unit').value = a.max_loss_unit; $('a-maxprofit-unit').value = a.max_profit_unit;
   setOpt('a-maxloss', a.max_loss_day, 2000); setOpt('a-maxprofit', a.max_profit_day, 3000); setOpt('a-maxtrades', a.max_trades_day, 4); setOpt('a-reentry', a.reentry_block, 3);
-  $('a-pyr').value = String(a.pyramid);
+  $('a-pyr').value = String(a.pyramid); $('a-scope').value = a.limits_scope; syncLimits();
   chargesForm($('a-charges'), a.charges);
   showTab('algo'); $('a-name').focus();
 }
@@ -401,8 +436,8 @@ function readAlgo() {
     symbol_source: $('a-source').dataset.value, screener_id: $('a-screener').value || null, symbols: chips.length ? chips : ['RELIANCE'],
     timeframe: $('a-tf').value, direction: team ? 'both' : $('a-dir').value, qty_mode: $('a-qmode').value, quantity: num('a-qty'), capital: num('a-cap'),
     risk_pct: num('a-risk'), max_open: num('a-maxopen'), list_within: num('a-within'), allocation_pct: num('a-alloc'), leverage: num('a-lev'), time_filter: $('a-tfilter').checked, time_from: $('a-from').value, time_to: $('a-to').value,
-    take_profit: getLevel('take_profit'), stop_loss: getLevel('stop_loss'), trailing_stop: getLevel('trailing_stop'),
-    intraday: $('a-intraday').checked, squareoff: $('a-sq').value, max_loss_day: opt('a-maxloss'), max_profit_day: opt('a-maxprofit'),
+    take_profit: getLevel('take_profit'), stop_loss: getLevel('stop_loss'), trailing_stop: getLevel('trailing_stop'), trail_arm: getLevel('trail_arm'),
+    intraday: $('a-intraday').checked, squareoff: $('a-sq').value, max_loss_day: opt('a-maxloss'), max_profit_day: opt('a-maxprofit'), max_loss_unit: $('a-maxloss-unit').value, max_profit_unit: $('a-maxprofit-unit').value, limits_scope: $('a-scope').value,
     max_trades_day: opt('a-maxtrades'), reentry_block: opt('a-reentry'), pyramid: num('a-pyr'),
     entry_slippage: getLevel('entry_slippage'), exit_slippage: getLevel('exit_slippage'), charges: readCharges($('a-charges'))};
 }
@@ -450,7 +485,7 @@ function renderScreenerPick() {
   $('watch-pick').innerHTML = `<b>${esc(WATCH_ALL ? 'All NSE stocks' : title(currentScreener() || {name: 'Watchlist'}))}</b>${icon('down')}`;
   const use = id => { WATCH_DEFAULTED = true; WATCH_ALL = id === 'all-nse'; if (!WATCH_ALL) $('s-pick').value = id; $('watch-search').value = ''; renderScreenerPick(); renderWatch(); };
   const row = x => ({ label: title(x), hint: String(count(x)), active: !WATCH_ALL && currentScreener()?.id === x.id, run: () => use(x.id) });
-  $('watch-pick').onclick = () => menu($('watch-pick'), [{ head: 'Live lists' }, ...SCREENERS.filter(x => x.live).map(row), { head: 'My screeners' }, ...SCREENERS.filter(x => !x.live).map(row), '-', { label: 'All NSE stocks', hint: ALL_NSE.length.toLocaleString('en-IN'), active: WATCH_ALL, run: () => use('all-nse') }, { label: 'New screener…', icon: 'plus', run: () => { showTab('screener'); openScreener(null); } }]);
+  $('watch-pick').onclick = () => menu($('watch-pick'), [{ head: 'Live lists' }, ...SCREENERS.filter(x => x.live && !x.other).map(row), ...(window.practice ? [] : [{ head: 'My screeners' }, ...SCREENERS.filter(x => !x.live).map(row)]), '-', { label: 'All NSE stocks', hint: ALL_NSE.length.toLocaleString('en-IN'), active: WATCH_ALL, run: () => use('all-nse') }, ...(window.practice ? [] : [{ label: 'New screener…', icon: 'plus', run: () => { showTab('screener'); openScreener(null); } }])]);
 }
 async function loadScreeners() { SCREENERS = await api('/screeners'); renderScreenerPick(); renderWatch(); }
 async function loadRecorder() {
@@ -616,8 +651,8 @@ function renderDetail() {
 function renderChartTrades() {
   const t = CH?.trades; if (!t) { $('c-trades').innerHTML = ''; return; }
   const net = t.reduce((a, x) => a + x.net, 0), wins = t.filter(x => x.net > 0).length;
-  $('c-trades').innerHTML = `<div class="card table-card"><div class="bar"><b>${CH.trades_from === 'shortlist' ? 'Trades from this algo\'s latest shortlist backtest' : 'Algo trades on this chart'}</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
-    <div class="table-scroll" style="max-height:360px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
+  $('c-trades').innerHTML = `<div class="card table-card"><div class="bar"><b>${CH.trades_from === 'shortlist' ? 'Trades from this algo\'s latest saved backtest' : 'Algo trades on this chart'}</b><span class="muted">${t.length} trades · win rate ${t.length ? fmt(wins / t.length * 100, 1) : 0}% · net <span class="${cls(net)}">${money(net)}</span> after charges</span></div>
+    <div class="table-scroll" style="max-height:360px"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th class="why">Why it exited</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>
     ${t.slice().reverse().map(x => `<tr><td>${x.side}</td><td>${when(x.entry_time, CH.timeframe)}</td><td>${when(x.exit_time, CH.timeframe)}</td><td>${x.qty}</td><td>${fmt(x.entry)}</td><td>${fmt(x.exit)}</td>${whyCell(x)}<td>${fmt(x.charges)}</td><td class="${cls(x.net)}">${money(x.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 // ------------------------------------------------------------ BACKTEST
@@ -635,7 +670,7 @@ function periodNote() {
   const days = Math.round((new Date($('b-to').value) - new Date($('b-from').value)) / 86400000) + 1;
   $('b-dur').textContent = days > 0 ? `Backtest duration: ${days} days` : 'To Date must be after From Date';
   const a = ALGOS.find(x => x.id === $('b-algo').value), daily = a?.symbol_source === 'shortlist', lim = daily ? 190 : a && HISTORY[a.timeframe];
-  $('b-limit').hidden = !(lim && days > lim); $('b-daily').hidden = $('b-last-day').hidden = !daily;
+  $('b-limit').hidden = !(lim && days > lim); $('b-daily').hidden = !daily; $('b-last-day').hidden = !daily && !window.practice;
   const fresh = a?.tested?.fresh; $('b-new-days').hidden = !fresh; if (fresh) { $('b-new-days').dataset.from = fresh; $('b-new-days').textContent = `New days since ${new Date(fresh + 'T00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'})}`; $('b-new-days').title = 'Days that were not used to choose these rules'; }
   if (daily) {
     $('b-daily').textContent = `Every test day trades only the stocks that were on that day's momentum shortlist, on ${TF_ADJ[a.timeframe]} candles. The first test of a period downloads its 1-minute candles (about a minute per month); later tests of the same dates take seconds.`;
@@ -705,7 +740,19 @@ function dailyKpis(r, k) {
     ${d.low == null ? '' : `<div class="muted small">${d.days} days is a small sample: chance alone can move this average by about ${fmt((d.high - d.low) / 2)}% either way${d.low <= 0 ? ', so this result does not show an edge.' : '. Rules chosen because they did well on these same days look better here than they will later, so check them on other dates.'}</div>`}
     ${r.tested ? testedHtml(r.tested) : ''}`;
 }
+const tradeRow = (t, tf, name) => `<tr>${name ? `<td><span class="sym-link" data-s="${esc(t.symbol)}">${esc(t.symbol)}</span></td>` : ''}<td>${t.side}</td><td>${when(t.entry_time, tf)}</td><td>${when(t.exit_time, tf)}</td><td>${t.qty}</td><td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td>${whyCell(t)}<td class="${cls(t.gross)}">${money(t.gross)}</td><td>${fmt(t.charges)}</td><td class="${cls(t.net)}">${money(t.net)}</td></tr>`;
+// one symbol's trades from a report, in a pop-up; closes with ✕, Esc or a click outside
+function symbolTrades(r, s, openChart) {
+  const list = r.trades.filter(t => t.symbol === s.symbol).reverse(); let d = $('sym-trades');
+  if (!d) { d = document.createElement('dialog'); d.id = 'sym-trades'; d.className = 'practice-dialog wide'; d.setAttribute('aria-labelledby', 'st-title'); document.body.append(d); d.onclick = e => { if (e.target === d) d.close(); }; }
+  d.innerHTML = `<div class="st-body"><div class="bar"><h2 id="st-title">${esc(s.symbol)}</h2><span class="muted">${esc(NAMES[s.symbol] || '')}</span><span class="grow"></span><button class="btn ghost sm" id="st-chart">Open chart</button><button class="btn ghost sm" id="st-close" aria-label="Close">✕</button></div>
+    <p><b class="${cls(s.total_pnl)}" style="font-size:20px">${money(s.total_pnl)}</b> <span class="${cls(s.return_pct)}">${fmt(s.return_pct)}%</span> <span class="muted">· ${s.trades} trade${s.trades === 1 ? '' : 's'} · win rate ${fmt(s.win_rate, 1)}% · charges ₹${fmt(s.charges)}</span></p>
+    ${list.length < s.trades ? `<p class="muted small">Showing the latest ${list.length} of ${s.trades} trades. A report keeps its last 2,000 trades.</p>` : ''}
+    ${list.length ? `<div class="table-scroll" style="max-height:60vh"><table><thead><tr><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th class="why">Why it exited</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead><tbody>${list.map(t => tradeRow(t, r.timeframe)).join('')}</tbody></table></div>` : s.trades ? '' : '<p class="muted">This symbol had no trades in the test.</p>'}</div>`;
+  $('st-close').onclick = () => d.close(); $('st-chart').onclick = () => { d.close(); openChart(s.symbol); }; d.showModal();
+}
 function showReport(r) {
+  r.notes = r.notes.filter(x => !x.startsWith('Practice day: the whole of'));       // reports saved before this note was dropped
   $('b-setup').hidden = true; $('b-history').hidden = true; const el = $('b-report'); el.hidden = false;
   const o = r.overall, a = r.algo;
   const k = (label, v, c = '') => `<div class="kpi"><span>${label}</span><b class="${c}">${v}</b></div>`;
@@ -718,24 +765,25 @@ function showReport(r) {
       ${k('Profit Factor', o.profit_factor == null ? '—' : fmt(o.profit_factor))}${k('Charges paid', fmt(o.charges))}${k('Gross P&L', money(o.gross_pnl), cls(o.gross_pnl))}${k('Avg P&L / day', money(o.avg_pnl_day), cls(o.avg_pnl_day))}
       ${k('Avg win', money(o.avg_win), 'up')}${k('Avg loss', money(o.avg_loss), 'down')}${k('Long / Short', `${o.long_trades} / ${o.short_trades}`)}${k('Trading days', o.trading_days)}</div>
       ${dailyKpis(r, k)}
-      <div class="muted small">${r.days ? `One account of ₹${fmt(a.capital, 0)}, shared by all stocks. ${esc(r.method)}` : `Capital ₹${fmt(o.capital ?? a.capital, 0)} (₹${fmt(a.capital, 0)} per symbol).`} ${esc(r.source)}</div>
+      <div class="muted small">${r.days ? `One account of ₹${fmt(a.capital, 0)}, shared by all stocks. ${esc(r.method)}` : r.shared ? `One account of ₹${fmt(a.capital, 0)}, shared by all symbols. When several give a signal at the same moment, they are taken in the order of the symbol list.` : `Capital ₹${fmt(o.capital ?? a.capital, 0)} (₹${fmt(a.capital, 0)} per symbol).`} ${esc(r.source)}</div>
       ${r.notes.length ? `<div class="warn">${r.notes.map(esc).join('<br>')}</div>` : ''}
       <canvas class="eq" id="r-eq"></canvas></div>
     ${strategiesTable(r)}${r.days ? dayTable(r) : ''}${chargesBreakdown(r)}
     <div class="desk-grid"><div class="card table-card"><b>Why trades exited</b>${reasonBreakdown(r.trades) || '<div class="muted small">No trades.</div>'}</div>
       ${''}<div class="card"><b>Settings used in this backtest</b><div class="muted small">A snapshot taken when the test ran; later edits to the algo do not change it.</div>${settingsUsed(a)}</div></div>
-    <div class="card table-card"><div class="bar"><b>Symbols</b><span class="muted">Showing ${r.symbols.length} symbols</span></div><div class="table-scroll" style="max-height:420px"><table id="r-sym"></table></div></div>
+    <div class="card table-card"><div class="bar"><b>Symbols</b><span class="muted">Showing ${r.symbols.length} symbols. Click one to see its trades.</span></div><div class="table-scroll" style="max-height:420px"><table id="r-sym"></table></div></div>
     <div class="card table-card"><div class="bar"><b>Trades</b><span class="muted">${r.trades.length} trades (latest first)</span></div><div class="table-scroll" style="max-height:480px"><table>
-      <thead><tr><th>Symbol</th><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th>Why it exited</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead>
-      <tbody>${r.trades.slice().reverse().slice(0, 1500).map(t => `<tr><td><span class="sym-link" data-s="${esc(t.symbol)}">${esc(t.symbol)}</span></td><td>${t.side}</td><td>${when(t.entry_time, r.timeframe)}</td><td>${when(t.exit_time, r.timeframe)}</td><td>${t.qty}</td><td>${fmt(t.entry)}</td><td>${fmt(t.exit)}</td>${whyCell(t)}<td class="${cls(t.gross)}">${money(t.gross)}</td><td>${fmt(t.charges)}</td><td class="${cls(t.net)}">${money(t.net)}</td></tr>`).join('')}</tbody></table></div></div>`;
+      <thead><tr><th>Symbol</th><th>Side</th><th>Entry time</th><th>Exit time</th><th>Qty</th><th>Entry ₹</th><th>Exit ₹</th><th class="why">Why it exited</th><th>Gross</th><th>Charges</th><th>Net P&amp;L</th></tr></thead>
+      <tbody>${r.trades.slice().reverse().slice(0, 1500).map(t => tradeRow(t, r.timeframe, true)).join('')}</tbody></table></div></div>`;
   let sk = 'total_pnl', sd = -1;
   const COLS = [['symbol', 'Symbol'], ['trades', 'Total Trades'], ['total_pnl', 'Total P&L'], ['return_pct', 'Perc %'], ['max_drawdown_pct', 'Max DD %'], ['win_streak', 'Win Streak'], ['lose_streak', 'Lose Streak'], ['win_rate', 'Win Rate %'], ['sharpe', 'Sharpe'], ['profit_factor', 'Profit Factor'], ['charges', 'Charges']];
   const drawSym = () => { const rows = [...r.symbols].sort((x, y) => ((x[sk] ?? -1e18) > (y[sk] ?? -1e18) ? 1 : -1) * sd);
     $('r-sym').innerHTML = `<thead><tr>${COLS.map(([c, t]) => `<th data-k="${c}">${t}${sk === c ? (sd > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>${rows.map(s => s.error ? `<tr><td>${esc(s.symbol)}</td><td colspan="10" class="muted" style="text-align:left">${esc(s.error)}</td></tr>` :
-      `<tr><td><span class="sym-link" data-s="${esc(s.symbol)}">NSE:${esc(s.symbol)}</span></td><td>${s.trades}</td><td class="${cls(s.total_pnl)}">${money(s.total_pnl)}</td><td class="${cls(s.return_pct)}">${fmt(s.return_pct)}%</td><td class="down">${fmt(s.max_drawdown_pct)}</td><td>${s.win_streak}</td><td>${s.lose_streak}</td><td>${fmt(s.win_rate, 1)}%</td><td>${fmt(s.sharpe)}</td><td>${s.profit_factor == null ? '—' : fmt(s.profit_factor)}</td><td>${fmt(s.charges)}</td></tr>`).join('')}</tbody>`;
+      `<tr class="sym-row" data-s="${esc(s.symbol)}" tabindex="0" title="Show the trades of ${esc(s.symbol)}"><td><span class="sym-link">NSE:${esc(s.symbol)}</span></td><td>${s.trades}</td><td class="${cls(s.total_pnl)}">${money(s.total_pnl)}</td><td class="${cls(s.return_pct)}">${fmt(s.return_pct)}%</td><td class="down">${fmt(s.max_drawdown_pct)}</td><td>${s.win_streak}</td><td>${s.lose_streak}</td><td>${fmt(s.win_rate, 1)}%</td><td>${fmt(s.sharpe)}</td><td>${s.profit_factor == null ? '—' : fmt(s.profit_factor)}</td><td>${fmt(s.charges)}</td></tr>`).join('')}</tbody>`;
     $('r-sym').querySelectorAll('th').forEach(th => th.onclick = () => { sd = sk === th.dataset.k ? -sd : -1; sk = th.dataset.k; drawSym(); });
-    el.querySelectorAll('.sym-link, .day-names .chip').forEach(x => x.onclick = () => { $('c-tf').value = r.timeframe; if (ALGOS.some(z => z.id === a.id)) $('c-algo').value = a.id;
-      showTab('chart'); chartSymbol(x.dataset.s); }); };
+    $('r-sym').querySelectorAll('.sym-row').forEach(tr => { const open = () => symbolTrades(r, r.symbols.find(x => x.symbol === tr.dataset.s), openChart); tr.onclick = open; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }; }); };
+  const openChart = symbol => { $('c-tf').value = r.timeframe; if (!window.practice && ALGOS.some(z => z.id === a.id)) $('c-algo').value = a.id; showTab('chart'); chartSymbol(symbol); };
+  el.querySelectorAll('.sym-link[data-s], .day-names .chip').forEach(x => x.onclick = () => openChart(x.dataset.s));
   drawSym();
   el.querySelectorAll('.day-row').forEach(tr => tr.onclick = () => { const names = tr.nextElementSibling; names.hidden = !names.hidden; tr.classList.toggle('open', !names.hidden); if (!names.hidden) names.scrollIntoView({block: 'nearest'}); });
   $('r-back').onclick = showHistory; $('r-new').onclick = showSetup;

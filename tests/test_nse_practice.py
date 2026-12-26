@@ -144,3 +144,47 @@ def test_the_clock_only_moves_forward_and_closed_days_are_explained(desk):
 
 def test_the_paper_account_is_not_touched(monkeypatch, desk):
     candles(monkeypatch, desk, []); buy(); assert P.snapshot({}, P.DB_PATH)['trades'] == []
+
+
+@pytest.mark.parametrize('tf', ['1m', '5m', '1d'])
+def test_strategy_tester_ignores_everything_after_the_clock(monkeypatch, desk, tmp_path, tf):
+    from datetime import datetime
+    from app import nse_algo as A
+    monkeypatch.setattr(A, 'STORE', tmp_path / 'studio.json'); R.api_start(R.Start(day=DAY, time='10:30')); m = R._row()['minute']; clock = int(R.at(DAY, m).timestamp() * 1000); asked = []
+    size = {'1m': 1, '5m': 5}.get(tf); days = DAYS if size else [DAY - timedelta(days=i) for i in range(90, -1, -1)]
+
+    def bars(shift):
+        out = []
+        for d in days:
+            for k in range(0, N.MINUTES if size else 1, size or 1):
+                t = int(R.at(d, k).timestamp() * 1000); end = t + (size or N.MINUTES) * 60000 - 1; c = 100 + 5 * np.sin(len(out) / 7) + (shift if end >= clock else 0)
+                out.append(dict(t=t, end=end, o=c, h=c + .5, l=c - .5, c=c, v=1000))
+        return out
+    algo = A.Algo(name='check', timeframe=tf, symbols=['S01'], intraday=bool(size), strategy=A.StrategyConfig(template='ma_cross', fast=3, slow=8))
+    def run(shift):
+        monkeypatch.setattr(A, 'backtest_candles', lambda s, i, a, b: (asked.append(b), (bars(shift), 'x'))[1]); r = R.api_backtest(R.PracticeRun(whole_day=False, algo=algo, start=days[-6] if size else days[20], end=DAY + timedelta(days=9), save=False))
+        return r['trades'], r['overall'], r['period'], r['notes']
+    one = run(0); assert one[0] and one == run(50) and max(asked) <= clock and one[2][1] == DAY.isoformat() and 'Practice day' in one[3][0]
+    assert all(t['exit_time'] <= clock for t in one[0])
+    monkeypatch.setattr(A, 'backtest_candles', lambda s, i, a, b: (asked.append(b), (bars(0), 'x'))[1]); full = R.api_backtest(R.PracticeRun(algo=algo, start=DAY, end=DAY + timedelta(days=9), save=False))
+    assert full['notes'] == [] and full['period'][1] == DAY.isoformat() and max(asked) == int(R.at(DAY, N.MINUTES).timestamp() * 1000)       # all of the day, never the next one
+    if size: assert max(t['exit_time'] for t in full['trades']) > clock
+    with pytest.raises(HTTPException, match='practice day is'): R.api_backtest(R.PracticeRun(whole_day=False, algo=algo, start=DAY + timedelta(days=1), end=DAY + timedelta(days=1), save=False))
+    live = algo.model_copy(update=dict(symbol_source='screener', screener_id='dash-gainers'))
+    with pytest.raises(HTTPException, match="today's prices"): R.api_backtest(R.PracticeRun(whole_day=False, algo=live, start=DAY, end=DAY, save=False))
+
+
+def test_shortlist_test_on_a_practice_day_stops_at_the_clock(monkeypatch, tmp_path):
+    from datetime import datetime
+    from app import nse_algo as A
+    table = market(); cut = R.at(DAY, 120); daily = {}
+    for i, s in enumerate(NAMES):
+        daily[s] = np.array([N._num(d) for d in DAYS[:-1]]), np.array([[table[d][i, 0, 0], table[d][i, :, 1].max(), table[d][i, :, 2].min(), table[d][i, -1, 3], table[d][i, :, 4].sum()] for d in DAYS[:-1]])
+    monkeypatch.setattr(N, 'trading_days', lambda a, b, now: [d for d in DAYS if a <= d <= b]); monkeypatch.setattr(N, 'membership', lambda days, now: {d: (set(NAMES), d) for d in days})
+    monkeypatch.setattr(N.archive_nse, 'instrument_keys', lambda now: {s: s for s in NAMES}); monkeypatch.setattr(N, 'ensure_minutes', lambda *a: set()); monkeypatch.setattr(N, '_stored', lambda d: set(NAMES))
+    monkeypatch.setattr(N, 'daily_candles', lambda *a: daily); monkeypatch.setattr(N, 'load_session', lambda d, names: table[d][[NAMES.index(s) for s in names]].copy())
+    algo = A.Algo(name='check', timeframe='5m', symbol_source='shortlist', strategy=A.StrategyConfig(template='ma_cross', fast=3, slow=8)); now = datetime(2026, 12, 26, 12, tzinfo=N.IST)
+    run = lambda: {k: v for k, v in N.backtest(algo, DAY, DAY, now=now, cut=cut).items() if k in ('trades', 'overall', 'days', 'notes')}
+    one = run(); table[DAY][:, 120:, :4] *= 1.2; table[DAY][:, 120:, 4] *= 9; assert one == run() and '11:15' in one['notes'][0] and one['days'][0]['live']
+    assert all(t['exit_time'] <= cut.timestamp() * 1000 for t in one['trades'])
+    with pytest.raises(HTTPException, match='09:20'): N.backtest(algo, DAY, DAY, now=now, cut=R.at(DAY, 2))

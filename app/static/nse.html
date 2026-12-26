@@ -27,8 +27,8 @@
   <button data-tab="screener">Stock screener</button>
   <button data-tab="algo">Algos</button>
   <button data-tab="backtest">Strategy tester</button>
+  <a href="/nse/practice" class="practice-link" title="Trade a past market day as if it were live">Practice past day</a>
   <button data-tab="paper">Paper trading</button>
-  <a href="/nse/practice" class="practice-link" title="Trade a past market day as if it were live">Practice a past day</a>
 </nav>
 <div id="practice-bar" class="practice-bar" hidden></div>
 <main class="main">
@@ -183,7 +183,7 @@
             <label data-q="capital risk"><span id="a-cap-label">Capital per symbol (₹)</span><input id="a-cap" type="number" min="1" value="100000"></label>
             <label data-q="capital">Allocation per entry (%)<input id="a-alloc" type="number" min="1" max="100" value="100"></label>
             <label>Intraday leverage (MIS)<select id="a-lev"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
-            <label data-src="shortlist">Positions open at once<input id="a-maxopen" type="number" min="1" max="20" value="3"></label>
+            <label id="a-maxopen-box">Positions open at once<input id="a-maxopen" type="number" min="1" max="20" value="3"></label>
           </div>
           <small id="a-size-note"></small>
           <div data-noteam><label class="chk"><input type="checkbox" id="a-tfilter"> Entry Time Filter (IST)</label>
@@ -196,6 +196,8 @@
             <div class="lv" data-lv="take_profit"><label class="chk"><input type="checkbox"> Take Profit</label><select><option value="percent">%</option><option value="points">Points</option><option value="atr">× ATR</option><option value="r">× risk</option></select><input type="number" step="any" min="0" value="1"></div>
             <div class="lv" data-lv="stop_loss"><label class="chk"><input type="checkbox"> Stop Loss</label><select><option value="percent">%</option><option value="points">Points</option><option value="atr">× ATR</option></select><input type="number" step="any" min="0" value="0.5"></div>
             <div class="lv" data-lv="trailing_stop"><label class="chk"><input type="checkbox"> Trailing Stop</label><select><option value="percent">%</option><option value="points">Points</option><option value="atr">× ATR</option></select><input type="number" step="any" min="0" value="0.5"></div>
+            <div class="lv arm" data-lv="trail_arm"><label class="chk"><input type="checkbox"> Arm at profit</label><select><option value="percent">%</option><option value="points">Points</option><option value="atr">× ATR</option></select><input type="number" step="any" min="0" value="0.4"></div>
+            <small id="a-arm-note" hidden></small>
           </div>
           <label class="chk"><input type="checkbox" id="a-intraday" checked> Intraday Trading (MIS): square off every position at <input id="a-sq" type="time" value="15:15" class="inline-time"> IST</label>
           <small>Without intraday, positions are delivery (CNC): long only overnight, delivery charges apply.</small>
@@ -203,12 +205,14 @@
 
         <fieldset class="card"><legend>Risk Management</legend>
           <div class="grid">
-            <label><span><input type="checkbox" data-opt="a-maxloss"> Max Loss Per Day (₹)</span><input id="a-maxloss" type="number" min="1" value="2000"></label>
-            <label><span><input type="checkbox" data-opt="a-maxprofit"> Max Profit Per Day (₹)</span><input id="a-maxprofit" type="number" min="1" value="3000"></label>
+            <label data-notsrc="shortlist">Limits apply to<select id="a-scope"><option value="symbol">Each symbol separately</option><option value="all">All symbols together</option></select></label>
+            <label><span><input type="checkbox" data-opt="a-maxloss"> Max Loss Per Day</span><span class="amount"><input id="a-maxloss" type="number" step="any" min="0.01" value="2000"><select id="a-maxloss-unit" aria-label="Rupees or percent of capital"><option value="rupees">₹</option><option value="percent">% of capital</option></select></span></label>
+            <label><span><input type="checkbox" data-opt="a-maxprofit"> Max Profit Per Day</span><span class="amount"><input id="a-maxprofit" type="number" step="any" min="0.01" value="3000"><select id="a-maxprofit-unit" aria-label="Rupees or percent of capital"><option value="rupees">₹</option><option value="percent">% of capital</option></select></span></label>
             <label><span><input type="checkbox" data-opt="a-maxtrades"> Max Trades Per Day</span><input id="a-maxtrades" type="number" min="1" value="4"></label>
             <label data-notsrc="shortlist"><span><input type="checkbox" data-opt="a-reentry"> Re-entry Block (candles)</span><input id="a-reentry" type="number" min="1" value="3"></label>
             <label data-notsrc="shortlist">Pyramid<select id="a-pyr"><option value="0">0 - Single Position</option><option value="1">1 extra entry</option><option value="2">2 extra entries</option><option value="3">3 extra entries</option></select></label>
           </div>
+          <small id="a-limits" class="limits-note"></small>
           <small data-src="shortlist">With the shortlist these limits cover the whole account. Each stock is traded at most once a day, and after the daily loss limit no new trades open while open ones keep their own stops.</small>
         </fieldset>
 
@@ -269,6 +273,8 @@
           </div>
           <div class="grid2"><label>From Date<input id="b-from" type="date"></label><label>To Date<input id="b-to" type="date"></label></div>
           <div id="b-dur" class="muted small"></div>
+          <label id="b-until-box" hidden>Test the practice day until<select id="b-until"><option value="day">End of the day (15:30)</option><option value="clock">My practice clock</option></select></label>
+          <small id="b-until-note" hidden></small>
           <div id="b-limit" class="warn small" hidden></div>
           <div id="b-daily" class="muted small" hidden></div>
           <div class="grid2"><label>Name (optional)<input id="b-name" maxlength="60"></label><label>Note (optional)<input id="b-note" maxlength="200" placeholder="e.g. TP 1%, 5 min"></label></div>

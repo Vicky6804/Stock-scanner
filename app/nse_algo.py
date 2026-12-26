@@ -18,6 +18,7 @@ import math
 import statistics
 import threading
 import uuid
+from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -114,7 +115,7 @@ class Algo(BaseModel):
     symbol_source: Literal['screener', 'manual', 'shortlist'] = 'manual'   # shortlist = each day's own momentum list (app.nse_shortlist)
     screener_id: Optional[str] = None
     list_within: int = Field(0, ge=0, le=375)                  # shortlist: listed right now (0) or within the last N minutes
-    max_open: int = Field(3, ge=1, le=20)                      # shortlist: positions open at once in the shared account
+    max_open: int = Field(3, ge=1, le=20)                      # shortlist or limits_scope 'all': positions open at once in the shared account
     symbols: list[str] = Field(default_factory=lambda: ['RELIANCE'], max_length=200)
     timeframe: Literal['15s', '30s', '45s', '1m', '3m', '5m', '15m', '1d'] = '5m'
     direction: Literal['long', 'short', 'both'] = 'both'
@@ -130,16 +131,26 @@ class Algo(BaseModel):
     take_profit: Level = Level()
     stop_loss: Level = Level(value=0.5)
     trailing_stop: Level = Level(value=0.5)
+    trail_arm: Level = Level(value=0.4)                        # the trailing stop starts only once price has moved this far in profit
     intraday: bool = True
     squareoff: str = Field('15:15', pattern=r'^\d\d:\d\d$')
     max_loss_day: Optional[float] = Field(None, gt=0)
     max_profit_day: Optional[float] = Field(None, gt=0)
+    max_loss_unit: Literal['rupees', 'percent'] = 'rupees'       # percent = of the capital (per symbol; the whole account for the shortlist), before leverage
+    max_profit_unit: Literal['rupees', 'percent'] = 'rupees'
+    limits_scope: Literal['symbol', 'all'] = 'symbol'           # all = one account for every symbol: shared capital, trade count and daily loss / profit
     max_trades_day: Optional[int] = Field(None, ge=1, le=500)
     reentry_block: Optional[int] = Field(None, ge=1, le=500)   # bars to wait after an exit
     pyramid: int = Field(0, ge=0, le=10)                         # extra same-side entries allowed
     entry_slippage: Level = Level(enabled=True, unit='points', value=0.05)
     exit_slippage: Level = Level(enabled=True, unit='points', value=0.05)
     charges: ChargesConfig = ChargesConfig()
+
+
+def day_limits(algo):
+    """(max loss, max profit) for a day in rupees; None = off."""
+    rupees = lambda v, unit: v and (algo.capital * v / 100 if unit == 'percent' else v)
+    return rupees(algo.max_loss_day, algo.max_loss_unit), rupees(algo.max_profit_day, algo.max_profit_unit)
 
 
 class Screener(BaseModel):
@@ -304,10 +315,11 @@ def _deep_candles(symbol, start_ms, end_ms):
     while a <= min(last, today - timedelta(days=1)):                 # one request covers at most a month
         b = min(a + timedelta(days=27), last, today - timedelta(days=1)); rows += nse_shortlist._candles(f'/{k}/minutes/1/{b}/{a}'); a = b + timedelta(days=1)
     if last >= today and today.weekday() < 5: rows += nse_shortlist._candles(f'/intraday/{k}/minutes/1')
-    out = {}
+    out, opened, limit = {}, {}, min(end_ms, now.timestamp() * 1000 - 59999)
     for r in rows:
-        t = int(datetime.fromisoformat(r[0]).timestamp() * 1000)
-        if start_ms <= t < end_ms and t + 60000 <= now.timestamp() * 1000 and in_session(t, '1m'): out[t] = dict(t=t, end=t + 59999, o=float(r[1]), h=float(r[2]), l=float(r[3]), c=float(r[4]), v=float(r[5]))
+        t = int(datetime.fromisoformat(r[0]).timestamp() * 1000); day, minute = r[0][:10], int(r[0][11:13]) * 60 + int(r[0][14:16])
+        if day not in opened: opened[day] = in_session(int(datetime.fromisoformat(day + 'T09:15:00+05:30').timestamp() * 1000), '1m')      # the calendar is asked once a day
+        if start_ms <= t < limit and 555 <= minute < 930 and opened[day]: out[t] = dict(t=t, end=t + 59999, o=float(r[1]), h=float(r[2]), l=float(r[3]), c=float(r[4]), v=float(r[5]))
     bars = [out[t] for t in sorted(out)]
     if len(_cache) > 300: _cache.clear()
     _cache[key] = bars; return bars
@@ -815,7 +827,7 @@ def check_exits(algo):
         raise HTTPException(422, 'A target in multiples of risk needs a stop loss: risk is the distance to the stop.')
     if algo.qty_mode == 'risk' and not algo.stop_loss.enabled:
         raise HTTPException(422, 'Risk-based position size needs a stop loss: quantity = risk in rupees / distance to the stop.')
-    if algo.stop_loss.unit == 'r' or algo.trailing_stop.unit == 'r':
+    if 'r' in (algo.stop_loss.unit, algo.trailing_stop.unit, algo.trail_arm.unit):
         raise HTTPException(422, 'Only the take profit can be a multiple of risk.')
 
 
@@ -832,6 +844,17 @@ def _px(x):
     return f'{x:,.2f}'
 
 
+def trail_stop(algo, entry, best, s, lot):
+    """The trailing stop's price now, or None while it is off or not armed yet. best = best price before this candle, s = 1 long / -1 short."""
+    if not algo.trailing_stop.enabled: return None
+    if algo.trail_arm.enabled and s * (best - entry) < _dist(algo.trail_arm, entry, lot) - 1e-9: return None
+    return best - s * _dist(algo.trailing_stop, best, lot)
+
+
+def trail_text(algo):
+    return f'Trailing stop {_lvl(algo.trailing_stop)}' + (f' (armed at {_lvl(algo.trail_arm)} profit)' if algo.trail_arm.enabled else '')
+
+
 def _lvl(level: Level):
     return f'{level.value:g}' + {'percent': '%', 'points': ' pts', 'atr': ' × ATR', 'r': ' × risk'}[level.unit]
 
@@ -842,14 +865,56 @@ def risk_qty(algo, price, stop_dist, room):
 
 
 def run_symbol(algo: Algo, bars, interval, start_ms=None):
-    """Simulate the algo on one symbol. Signals are read at a candle's close and filled at the next candle's open.
+    """One symbol in its own account. Returns trades, equity curve, overlays, panes and chart markers."""
+    return run_account(algo, [bars], interval, start_ms, shared=False)[0][0]
+
+
+SKIPPED = {'money': 'the money was already in other positions', 'open': 'the most positions allowed were already open', 'trades': 'the trades for the day were used up'}
+
+
+def run_account(algo, books, interval, start_ms=None, shared=True):
+    """Runs one list of candles per symbol through one account, candle by candle in time order. Returns ([run_symbol's result per symbol], {why: entries skipped}).
+    At every candle time: all exits at the open, then new entries (in the order of the symbols), then stops and targets, then the daily limits on the whole
+    account, then new signals. Money freed inside a candle can therefore only be used from the next candle on."""
+    intraday = algo.intraday and interval != '1d'; max_loss, max_profit = day_limits(algo)
+    acct = SimpleNamespace(shared=shared, day=None, pnl=0.0, trades=0, halted=None, books=[], skipped={}, power=algo.capital * (algo.leverage if intraday else 1))
+    limit_text = lambda rupees, v, unit: f'{v:g}% (₹{rupees:,.0f})' if unit == 'percent' else f'₹{rupees:,.0f}'
+    runs = [(_steps(algo, bars, interval, start_ms, acct, out := SimpleNamespace()), bars, out) for bars in books]
+    for gen, _, _ in runs: next(gen, None)                               # indicators; stops before the first candle
+    at = {}
+    for gen, bars, _ in runs:
+        for b in bars: at.setdefault(b['t'], []).append(gen)
+    for t in sorted(at):
+        when = _ist(t)
+        if when.date() != acct.day:
+            if intraday:
+                for book in acct.books: book.end_session()
+            acct.day, acct.pnl, acct.trades, acct.halted = when.date(), 0.0, 0, None
+        for _ in range(3):
+            for gen in at[t]: next(gen, None)
+        # daily limits: realized P&L today plus the open positions marked at their last close
+        live = acct.pnl + sum(book.open_pnl() for book in acct.books); whole = ' for all symbols together' if shared else ''
+        for kind, hit, rupees, v, unit in (('loss', max_loss and live <= -max_loss, max_loss, algo.max_loss_day, algo.max_loss_unit),
+                                           ('profit', max_profit and live >= max_profit, max_profit, algo.max_profit_day, algo.max_profit_unit)):
+            if hit and acct.halted != kind:
+                acct.halted = kind
+                for book in acct.books: book.flatten(f'max {kind} per day', f'Max {kind} per day {limit_text(rupees, v, unit)}{whole} reached (day P&L ₹{live:,.0f} at the {when:%H:%M} close)')
+                break
+        if algo.max_trades_day and acct.trades >= algo.max_trades_day and not acct.halted: acct.halted = 'trades'
+        for gen in at[t]: next(gen, None)
+    for gen, _, _ in runs: next(gen, None)                               # what is still open is valued at the last close
+    return [out.result for _, _, out in runs], acct.skipped
+
+
+def _steps(algo, bars, interval, start_ms, acct, out):
+    """One symbol, advanced by run_account four times a candle. Signals are read at a candle's close and filled at the next candle's open.
     start_ms: no new position is opened before this time (earlier candles only warm up the indicators).
     Every trade carries reason (short category), exit_detail (which setting fired, its level and price) and entry_detail."""
     n = len(bars)
     info = {}
     le, se, lx, sx, overlays, panes = strategy_signals(bars, algo.strategy, interval, info)
     why = signal_texts(algo.strategy)
-    atr = wilder(true_range(bars), 14) if bars and 'atr' in (algo.stop_loss.unit, algo.trailing_stop.unit, algo.take_profit.unit) else [0.0] * n
+    atr = wilder(true_range(bars), 14) if bars and 'atr' in (algo.stop_loss.unit, algo.trailing_stop.unit, algo.take_profit.unit, algo.trail_arm.unit) else [0.0] * n
     daily = interval == '1d'
     intraday = algo.intraday and not daily
     product = 'intraday' if intraday else 'delivery'
@@ -857,7 +922,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
     allow_short = algo.direction in ('short', 'both') and intraday   # cash-equity shorts cannot be carried overnight
     t_from, t_to, sq = _hm(algo.time_from), _hm(algo.time_to), _hm(algo.squareoff)
     lots, trades, pending = [], [], None
-    realized = 0.0; day = None; day_pnl = 0.0; day_trades = 0; halted = None; last_exit_bar = -10 ** 9
+    realized = 0.0; last_exit_bar = -10 ** 9; i = -1
     curve = []
 
     def slip(price, buy, level):
@@ -866,7 +931,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
         return _tick(price + d if buy else price - d)
 
     def close(lot, raw, i, reason, detail, slipped=True):
-        nonlocal realized, day_pnl, last_exit_bar
+        nonlocal realized, last_exit_bar
         s = 1 if lot['side'] == 'long' else -1
         price = slip(raw, s < 0, algo.exit_slippage) if slipped else _tick(raw)
         if slipped and algo.exit_slippage.enabled and price != _tick(raw):
@@ -878,7 +943,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
         gross = s * lot['qty'] * (price - lot['entry'])
         net = gross - ch - lot['charges']
         parts = {k: round(lot['parts'][k] + exit_parts[k], 2) for k in PARTS}
-        realized += net; day_pnl += net; last_exit_bar = i
+        realized += net; acct.pnl += net; last_exit_bar = i
         trades.append(dict(side=lot['side'], entry_time=lot['t'], exit_time=bars[i]['t'], entry=lot['entry'], exit=price,
                            qty=lot['qty'], gross=round(gross, 2), charges=round(ch + lot['charges'], 2), net=round(net, 2),
                            charges_parts=parts, reason=reason, exit_detail=detail, entry_detail=lot['why'], bars=i - lot['i']))
@@ -886,31 +951,44 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
     def open_pnl(price):
         return sum((1 if x['side'] == 'long' else -1) * x['qty'] * (price - x['entry']) - x['charges'] for x in lots)
 
+    def end_session():      # data ended early the previous session
+        nonlocal pending
+        for lot in lots: close(lot, bars[i]['c'], i, 'session end',
+                               f"Data for {_ist(bars[i]['t']):%d %b} ended before the {algo.squareoff} square-off; closed at the last close {_px(bars[i]['c'])}", False)
+        lots.clear(); pending = None
+
+    def flatten(reason, text):
+        for lot in lots: close(lot, bars[i]['c'], i, reason, f"{text}; closed at {_px(bars[i]['c'])}, no more trades today")
+        lots.clear()
+
+    def skip(k): acct.skipped[SKIPPED[k]] = acct.skipped.get(SKIPPED[k], 0) + 1
+    acct.books.append(SimpleNamespace(lots=lots, end_session=end_session, flatten=flatten, open_pnl=lambda: open_pnl(bars[i]['c']) if lots else 0.0))
+    yield
     for i, b in enumerate(bars):
         when = _ist(b['t']); minute = when.hour * 60 + when.minute
-        if when.date() != day:
-            if lots and intraday:  # data ended early the previous session
-                for lot in lots: close(lot, bars[i - 1]['c'], i - 1, 'session end',
-                                       f"Data for {_ist(bars[i - 1]['t']):%d %b} ended before the {algo.squareoff} square-off; closed at the last close {_px(bars[i - 1]['c'])}", False)
-                lots = []
-            day, day_pnl, day_trades, halted = when.date(), 0.0, 0, None
-            if intraday: pending = None
         # 1. square-off
         if intraday and lots and minute >= sq:
             late = f' (the first {TIMEFRAMES[interval]} candle at or after {algo.squareoff})' if minute > sq else ''
             for lot in lots: close(lot, b['o'], i, 'square-off', f'Intraday square-off at {algo.squareoff} IST: closed at the {when:%H:%M} candle open {_px(b["o"])}{late}')
-            lots = []; pending = None
+            lots.clear(); pending = None
         # 2. pending orders at the open
+        kind = None
         if pending:
             kind, side, text = pending; pending = None
             if kind == 'exit':
                 for lot in [x for x in lots if x['side'] == side]: close(lot, b['o'], i, text[0], f'{text[1]} at the previous candle close; exited at this open {_px(b["o"])}')
-                lots = [x for x in lots if x['side'] != side]
+                lots[:] = [x for x in lots if x['side'] != side]
             elif kind == 'reverse':
                 for lot in lots: close(lot, b['o'], i, 'opposite signal',
                                        f'Reversed: {side} entry signal ({why[side]}) at the previous close; exited at this open {_px(b["o"])}')
-                lots = []; kind = 'entry'
-            if kind == 'entry' and not halted and not (intraday and minute >= sq):
+                lots.clear(); kind = 'entry'
+        yield                                                                # every symbol's exits come before any entry
+        if kind == 'entry':
+            full = acct.shared and ('trades' if algo.max_trades_day and acct.trades >= algo.max_trades_day else
+                                    'open' if not lots and sum(1 for x in acct.books if x.lots) >= algo.max_open else None)
+            free = acct.power - sum(x['qty'] * x['entry'] for book in acct.books for x in book.lots) if acct.shared else math.inf
+            if full and not acct.halted: skip(full)
+            if not full and not acct.halted and not (intraday and minute >= sq):
                 buy = side == 'long'
                 price = slip(b['o'], buy, algo.entry_slippage)
                 levels = dict(atr=atr[i - 1])                        # ATR at the signal candle
@@ -918,8 +996,9 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
                 levels['risk'] = _dist(algo.stop_loss, price, levels) if known and algo.stop_loss.enabled else 0.0
                 if not known: qty = 0
                 elif algo.qty_mode == 'shares': qty = algo.quantity
-                elif algo.qty_mode == 'risk': qty = risk_qty(algo, price, levels['risk'], algo.capital * (algo.leverage if intraday else 1) / (1 + algo.pyramid))
+                elif algo.qty_mode == 'risk': qty = risk_qty(algo, price, levels['risk'], min(free, acct.power / (algo.max_open if acct.shared else 1) / (1 + algo.pyramid)))
                 else: qty = int(algo.capital * algo.allocation_pct / 100 * (algo.leverage if intraday else 1) / price / (1 + algo.pyramid))
+                if qty * price > free + 1e-6 or not qty and free < price: skip('money'); qty = 0
                 if qty >= 1:
                     parts = _charges('buy' if buy else 'sell', qty, price, product, algo.charges); ch = parts['total']
                     filters = why[f'{side}_filters']
@@ -929,12 +1008,13 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
                               f"{f' / {1 + algo.pyramid} pyramid slots' if algo.pyramid else ''}")
                     text = (f"{'Add-on ' if lots else ''}{side} entry: {why[side]}{' · filters: ' + ', '.join(filters) if filters else ''}"
                             f" · filled {_px(price)} (open {_px(b['o'])}) · {sizing}")
-                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, parts=parts, best=price, why=text, **levels)); day_trades += 1
+                    lots.append(dict(side=side, qty=qty, entry=price, t=b['t'], i=i, charges=ch, parts=parts, best=price, why=text, **levels)); acct.trades += 1
+        yield
         # 3. protective exits on this candle's range (stop is assumed to fill before target when both are inside one candle)
         for lot in list(lots):
             s = 1 if lot['side'] == 'long' else -1
             fixed = lot['entry'] - s * _dist(algo.stop_loss, lot['entry'], lot) if algo.stop_loss.enabled else None
-            trail = lot['best'] - s * _dist(algo.trailing_stop, lot['best'], lot) if algo.trailing_stop.enabled else None
+            trail = trail_stop(algo, lot['entry'], lot['best'], s, lot)
             stops = [x for x in (fixed, trail) if x is not None]
             stop = (max(stops) if s > 0 else min(stops)) if stops else None
             target = lot['entry'] + s * _dist(algo.take_profit, lot['entry'], lot) if algo.take_profit.enabled else None
@@ -944,7 +1024,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
                 gap = (b['o'] < stop) if s > 0 else (b['o'] > stop)
                 by_trail = trail is not None and (fixed is None or (trail > fixed if s > 0 else trail < fixed))
                 if by_trail:
-                    reason, text = 'trailing stop', (f"Trailing stop {_lvl(algo.trailing_stop)} from the best price {_px(lot['best'])} "
+                    reason, text = 'trailing stop', (f"{trail_text(algo)} from the best price {_px(lot['best'])} "
                                                      f"since entry = {_px(stop)}")
                 else:
                     reason, text = 'stop loss', f"Stop loss {_lvl(algo.stop_loss)} from entry {_px(lot['entry'])} = {_px(stop)}"
@@ -958,19 +1038,7 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
                 close(lot, b['o'] if gap else target, i, 'take profit', text, slipped=gap); lots.remove(lot)
             else:
                 lot['best'] = max(lot['best'], b['h']) if s > 0 else min(lot['best'], b['l'])
-        # daily limits: realized P&L today plus the open position marked at this close
-        live = day_pnl + open_pnl(b['c']) if lots else day_pnl
-        if algo.max_loss_day and live <= -algo.max_loss_day and halted != 'loss':
-            halted = 'loss'
-            for lot in lots: close(lot, b['c'], i, 'max loss per day',
-                                   f'Max loss per day ₹{algo.max_loss_day:,.0f} reached (day P&L ₹{live:,.0f} at the {when:%H:%M} close); closed at {_px(b["c"])}, no more trades today')
-            lots = []
-        elif algo.max_profit_day and live >= algo.max_profit_day and halted != 'profit':
-            halted = 'profit'
-            for lot in lots: close(lot, b['c'], i, 'max profit per day',
-                                   f'Max profit per day ₹{algo.max_profit_day:,.0f} reached (day P&L ₹{live:,.0f} at the {when:%H:%M} close); closed at {_px(b["c"])}, no more trades today')
-            lots = []
-        if algo.max_trades_day and day_trades >= algo.max_trades_day and not halted: halted = 'trades'
+        yield                                                                # run_account checks the daily limits here
         # 4. signals at the close -> next open
         if i < n - 1:
             nxt = _ist(bars[i + 1]['t']); nmin = nxt.hour * 60 + nxt.minute
@@ -983,22 +1051,23 @@ def run_symbol(algo: Algo, bars, interval, start_ms=None):
                                ('opposite signal', f'Opposite {other} signal: {why[other]}'))
             want = 'long' if le[i] and allow_long else 'short' if se[i] and allow_short else None
             in_window = daily or not algo.time_filter or t_from <= nmin <= t_to
-            can_open = (want and not halted and in_window and (start_ms is None or bars[i + 1]['t'] >= start_ms)
+            can_open = (want and not acct.halted and in_window and (start_ms is None or bars[i + 1]['t'] >= start_ms)
                         and (daily or not intraday or (same_day and nmin < sq))
                         and (algo.reentry_block is None or i + 1 - last_exit_bar > algo.reentry_block)
-                        and not (algo.max_trades_day and day_trades >= algo.max_trades_day))
+                        and not (algo.max_trades_day and acct.trades >= algo.max_trades_day))
             if can_open:
                 if side_now is None or (pending and pending[0] == 'exit' and pending[1] == side_now and side_now != want):
                     pending = ('reverse', want, None) if side_now and side_now != want else ('entry', want, None)
                 elif side_now == want and len(lots) <= algo.pyramid:
                     pending = pending or ('entry', want, None)
         curve.append([b['t'], round(algo.capital + realized + open_pnl(b['c']), 2)])
+        yield
     for lot in lots:
         close(lot, bars[-1]['c'], n - 1, 'end of test', f"Still open when the test period ended; valued at the last close {_px(bars[-1]['c'])}", False)
     if curve: curve[-1][1] = round(algo.capital + realized, 2)
     markers = [dict(t=x['entry_time'], side=x['side'], kind='entry', price=x['entry']) for x in trades] + \
               [dict(t=x['exit_time'], side=x['side'], kind='exit', price=x['exit'], reason=x['reason']) for x in trades]
-    return trades, curve, overlays, panes, markers
+    out.result = trades, curve, overlays, panes, markers
 
 
 def metrics(trades, curve, capital):
@@ -1085,7 +1154,11 @@ def dashboard_screeners():
                  live=True, updated=_now()) for k, name in DASH_LISTS.items()]
 
 
-def _symbols(algo: Algo, data):
+def _symbols(algo: Algo, data, lists=None):
+    if lists is not None and algo.symbol_source == 'screener':      # practice day: only what was known at the practice clock
+        if algo.screener_id in lists: return [r['symbol'] for r in lists[algo.screener_id]]
+        scr = next((s for s in data['screeners'] if s['id'] == algo.screener_id), None)
+        if algo.screener_id in DASH_LISTS or scr and scr.get('conditions'): raise HTTPException(422, 'This screener reads today\'s prices, so it cannot run on a practice day. Choose the symbols yourself, the momentum shortlist, or a dashboard list that practice has.')
     if algo.symbol_source == 'shortlist':     # live use: what the scanner shows now (a backtest rebuilds each day's own list)
         return [r['symbol'] for r in dashboard_lists()[0]['dash-scanner']]
     if algo.symbol_source == 'screener' and algo.screener_id in DASH_LISTS:
@@ -1100,7 +1173,16 @@ def _symbols(algo: Algo, data):
     return algo.symbols
 
 
-def backtest(req: BacktestRun):
+def practice_note(until):
+    """Said only when the test stopped at the practice clock; a whole day needs no note."""
+    return [] if (until.hour, until.minute) >= (15, 30) else [f'Practice day: tested up to {until:%H:%M} on {until:%d %b %Y}. Nothing after your practice clock was used.']
+
+
+def backtest(req: BacktestRun, until=None, lists=None):
+    """until (a practice clock) hides every price from that moment on; lists are the dashboard lists as they stood then."""
+    if until:
+        if req.start > until.date(): raise HTTPException(422, f'Your practice day is {until:%d %b %Y}. Choose dates up to that day.')
+        req = req.model_copy(update=dict(end=min(req.end, until.date())))
     data = db()
     if req.algo_id:
         raw = next((a for a in data['algos'] if a['id'] == req.algo_id), None)
@@ -1115,31 +1197,38 @@ def backtest(req: BacktestRun):
     if not team: check_exits(algo)
     if algo.symbol_source == 'shortlist':
         from app import nse_shortlist
-        return _keep(req, algo, nse_shortlist.backtest(algo, req.start, req.end, team=team), team)
-    symbols = [s.upper() for s in _symbols(algo, data)]
+        return _keep(req, algo, nse_shortlist.backtest(algo, req.start, req.end, team=team, **(dict(cut=until) if until else {})), team)
+    symbols = [s.upper() for s in _symbols(algo, data, lists)]
     if not symbols: raise HTTPException(422, 'No symbols: the screener matched nothing today, or the list is empty.')
     if len(symbols) > 60: raise HTTPException(422, 'Backtest at most 60 symbols at a time.')
     start_ms = int(datetime(req.start.year, req.start.month, req.start.day, tzinfo=IST).timestamp() * 1000)
     end_ms = int((datetime(req.end.year, req.end.month, req.end.day, tzinfo=IST) + timedelta(days=1)).timestamp() * 1000)
+    if until: end_ms = min(end_ms, int(until.timestamp() * 1000))
     tf = algo.timeframe; warmup = {'15s': 1, '30s': 1, '45s': 1, '1m': 2, '3m': 3, '5m': 7, '15m': 15, '1d': 420}[tf] * 86400000
-    notes = []
+    notes = practice_note(until) if until and req.end == until.date() else []
     history = sorted(label(o) for o in {o.kind: o for c in _conditions(algo.strategy) for o in (c.left, c.right) if o.kind in MULTI_DAY}.values())
     if history and tf in DEEP_DAYS: warmup = 35 * 86400000
     elif history and tf != '1d':
         notes.append(f"{', '.join(history)} need two to four weeks of earlier candles, which free {TIMEFRAMES[tf]} data does not cover, so these rules can never be true here. Use 1 minute or longer, or the momentum shortlist as the symbols.")
 
-    def one(sym):
+    def load(sym):
         try:
             bars, source = backtest_candles(sym, tf, start_ms - warmup, end_ms)
         except Exception as exc:
             return dict(symbol=sym, error=str(exc)[:160])
+        if until:                                                    # only candles that had closed; a day's candle closes at 15:30
+            open_day = until.date() if (until.hour, until.minute) < (15, 30) else None
+            bars = [b for b in bars if (_ist(b['t']).date() != open_day if tf == '1d' else b['end'] < end_ms)]
         if len(bars) < 30:
             if tf in nse_recorder.SECONDS:
                 return dict(symbol=sym, error=f'only {len(bars)} {TIMEFRAMES[tf]} candles recorded so far; the live recorder adds them while NSE is open (09:15-15:30 IST)')
             return dict(symbol=sym, error=f'only {len(bars)} {TIMEFRAMES[tf]} candles available for these dates; the test needs at least 30')
         first = next((i for i, b in enumerate(bars) if b['t'] >= start_ms), None)
         if first is None: return dict(symbol=sym, error='no candles in the chosen period')
-        trades, curve, overlays, panes, markers = run_symbol(algo, bars, tf, start_ms)
+        return dict(symbol=sym, candles=bars, first=first, source=source)
+
+    def report(x, ran):
+        sym, bars, first, source = x['symbol'], x['candles'], x['first'], x['source']; trades, curve = ran[:2]
         trades = [t for t in trades if t['entry_time'] >= start_ms]
         curve = curve[first:]
         base = curve[0][1] if curve else algo.capital
@@ -1155,7 +1244,12 @@ def backtest(req: BacktestRun):
                     first=first, bars=len(bars) - first)
 
     with ThreadPoolExecutor(8) as pool:
-        results = list(pool.map(one, symbols))
+        results = list(pool.map(load, symbols))
+        together = algo.limits_scope == 'all'; good = [x for x in results if 'error' not in x]
+        if together: ran, missed = run_account(algo, [x['candles'] for x in good], tf, start_ms)
+        else: ran, missed = list(pool.map(lambda x: run_symbol(algo, x['candles'], tf, start_ms), good)), {}
+        done = {x['symbol']: report(x, y) for x, y in zip(good, ran)}; results = [done.get(x['symbol'], x) for x in results]
+        if missed: notes.append('Entries not taken: ' + ', '.join(f'{n} because {why}' for why, n in missed.items()) + '.')
     ok = [r for r in results if 'error' not in r]
     for r in results:
         if 'error' in r: notes.append(f"{r['symbol']}: {r['error']}")
@@ -1166,19 +1260,19 @@ def backtest(req: BacktestRun):
             notes.append(f"{r['symbol']}: free data only goes back to {r['covered'][0]:%d %b %Y} for {TIMEFRAMES[tf]} candles, "
                          f"so the test covers {r['covered'][0]:%d %b %Y} to {r['covered'][1]:%d %b %Y}.")
     all_trades = sorted([dict(t, symbol=r['symbol']) for r in ok for t in r['trades']], key=lambda t: t['exit_time'])
-    base = algo.capital * max(len(ok), 1)   # every symbol trades its own capital
+    base = algo.capital * (1 if together else max(len(ok), 1))   # one shared account, or every symbol with its own capital
     eq, curve = base, []
     for t in all_trades:
         eq += t['net']; curve.append([t['exit_time'], round(eq, 2)])
     overall = metrics(all_trades, curve or [[start_ms, base]], base)
     overall['capital'] = base
-    report = dict(overall=overall, notes=notes,
+    out = dict(overall=overall, notes=notes, shared=together,
                   symbols=[dict(symbol=r['symbol'], **({'error': r['error']} if 'error' in r else r['metrics'])) for r in results],
                   trades=all_trades[-2000:], curve=curve,
                   charges_breakdown={k: round(sum(t['charges_parts'][k] for t in all_trades), 2) for k in PARTS},
                   charges_used=describe_charges(algo.charges),
                   source='Data: ' + (' and '.join(sorted({r['source'] for r in ok})) or 'none') + '. Charges: ' + describe_charges(algo.charges) + '.')
-    return _keep(req, algo, report)
+    return _keep(req, algo, out)
 
 
 def _conditions(s: StrategyConfig):
@@ -1421,7 +1515,7 @@ def chart(symbol: str, timeframe: Literal['15s', '30s', '45s', '1m', '3m', '5m',
         raw = next((a for a in db()['algos'] if a['id'] == algo_id), None)
         if raw:
             algo = Algo(**{k: v for k, v in raw.items() if k in Algo.model_fields}); algo.timeframe = timeframe
-            if algo.symbol_source == 'shortlist':
+            if algo.symbol_source == 'shortlist' or algo.limits_scope == 'all':       # what one stock did depends on the others, so show the last report
                 overlays, panes = strategy_signals(bars, algo.strategy, timeframe)[4:]
                 trades, markers = _report_trades(symbol.upper(), algo_id, bars); out['trades_from'] = 'shortlist'
             else:
@@ -1435,8 +1529,8 @@ def chart(symbol: str, timeframe: Literal['15s', '30s', '45s', '1m', '3m', '5m',
 
 
 def _report_trades(symbol, algo_id, bars):
-    """This stock's trades in the algo's newest saved shortlist backtest, with markers placed on the candles they happened in."""
-    rep = next((b for b in db()['backtests'] if b.get('mode') == 'shortlist' and b['algo'].get('id') == algo_id), None)
+    """This stock's trades in the algo's newest saved backtest in a shared account (shortlist, or all symbols together), with markers placed on the candles they happened in."""
+    rep = next((b for b in db()['backtests'] if (b.get('mode') == 'shortlist' or b.get('shared')) and b['algo'].get('id') == algo_id), None)
     trades = [t for t in rep['trades'] if t['symbol'] == symbol] if rep else []
     candle = lambda t: next((b['t'] for b in bars if b['t'] <= t <= b['end']), t)
     return trades, [dict(t=candle(x[f'{kind}_time']), side=x['side'], kind=kind, price=x[kind]) for x in trades for kind in ('entry', 'exit')]

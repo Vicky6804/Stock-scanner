@@ -196,10 +196,24 @@ Alerts, comparing two symbols on one chart, and several charts side by side are 
 
 **Overview** shows NIFTY 50, BANK NIFTY, INDIA VIX, breadth and the market mood, then the chart with the watchlist beside it, and below them the top gainers, live setups and momentum shortlist. Select any symbol to open it on the chart. Choose a watchlist from its title, or search all NSE stocks. The other tabs open the intraday desk, stock screener, algos, strategy tester and paper trading. Choose an algo in the chart's toolbar to draw its lines, entries and exits; its trades are listed under the chart.
 
+### Arm the trailing stop at a profit
+
+In **Algos**, tick **Arm at profit** under **Trailing Stop** to start trailing only after a trade has moved that far in profit, for example 0.4%. The distance is the price move from your entry, before leverage and charges. Until then only the stop loss protects the trade. Arming is read from finished candles, so the trailing stop works from the candle after the one that reached the profit.
+
+### Risk limits for several symbols
+
+In **Algos**, **Limits apply to** decides how the capital and the daily limits work when an algo has more than one symbol:
+
+- **Each symbol separately:** every symbol has its own full capital, trade count, and daily loss and profit limits.
+- **All symbols together:** all symbols share one account. The capital, **Positions open at once**, trades per day, and daily loss and profit limits cover everything. When a daily loss or profit limit is reached, every position is closed and trading stops until the next day. An entry that does not fit in the money left is skipped, and the report counts the skipped entries. Signals at the same moment are taken in the order of the symbol list.
+
+Daily loss and profit limits can be set in rupees or as a percentage of the capital, before leverage. They are checked when each candle closes. The momentum shortlist always uses one shared account.
+
 ### Practice a past day
 
-Select **Practice a past day** on the NSE page, then choose a day, a start time and a practice balance. The scanner, session gainers, setups, index cards and charts show only what was known at the practice clock. **Play** runs the day at 1x to 30x; **+1 min**, **+5 min** and **Go to** move it by hand.
+Select the **Practice past day** tab on the NSE page, then choose a day, a start time and a practice balance. The scanner, session gainers, setups, index cards and charts show only what was known at the practice clock. **Play** runs the day at 1x to 30x; **+1 min**, **+5 min** and **Go to** move it by hand.
 
+- **Algos** and **Strategy tester** stay in the tabs while you practice, and the clock keeps running when you switch. In the tester, **Test the practice day until** chooses the end of the day (the default) or your practice clock.
 - A market order fills at the first price traded from the practice clock on, plus 0.02% slippage (or the slippage set on the paper admin page).
 - Prices are known minute by minute. If one minute touches both your stop and your target, the stop counts. A limit or target fills only when price trades through it.
 - Open positions are closed at 15:20. **My trades** shows each trade after charges.

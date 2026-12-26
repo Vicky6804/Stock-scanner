@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from app.nse_algo import Algo, Condition, Level, Operand, StrategyConfig, ema, evaluate, macd, metrics, rsi, run_symbol, sma
+from app.nse_algo import SKIPPED, run_account, Algo, Condition, Level, Operand, StrategyConfig, ema, evaluate, macd, metrics, rsi, run_symbol, sma
 
 IST = ZoneInfo('Asia/Kolkata')
 
@@ -178,6 +178,18 @@ class SettingsAndExitReasonTests(unittest.TestCase):
         self.assertEqual(t['reason'], 'trailing stop'); self.assertEqual(t['exit'], 104.6)   # best high 106.1 - 1.5
         self.assertIn('best price 106.10', t['exit_detail'])
 
+    def test_trailing_stop_waits_until_armed(self):
+        b = bars([99, 99, 100.1, 100.3, 100.0, 100.0, 100.0]); pt = lambda v: Level(enabled=True, unit='points', value=v)            # entry 100.1, best high 100.4
+        run = lambda book, **k: run_symbol(self.algo(trailing_stop=pt(0.2), **k), book, '5m')[0]
+        self.assertEqual(run(b)[0]['reason'], 'trailing stop')                                       # without arming it is stopped out
+        self.assertEqual([t['reason'] for t in run(b, trail_arm=pt(0.4))], ['end of test'])           # best profit 0.3: never armed
+        t = run(b, trail_arm=pt(0.3))[0]; self.assertEqual((t['reason'], t['exit']), ('trailing stop', 100.2)); self.assertIn('armed at 0.3 pts profit', t['exit_detail'])     # reached exactly
+        self.assertEqual(run(b, trail_arm=pt(0.4), stop_loss=pt(0.15))[0]['reason'], 'stop loss')     # the fixed stop works before arming
+        jump = bars([99, 99, 100.1, 100.1, 100.1]); jump[3].update(h=101, l=100)                       # arms and falls back inside one candle: only the next candle can use it
+        self.assertEqual(run(jump, trail_arm=pt(0.4))[0]['exit_time'], jump[4]['t'])
+        short = bars([101, 101, 99.9, 99.7, 100.0, 100.0]); sell = StrategyConfig(template='custom', short_entry=[Condition(left=Operand(kind='price'), op='crosses_below', right=Operand(kind='number', value=100))])
+        got = [run(short, direction='short', strategy=sell, trail_arm=pt(v))[0]['reason'] for v in (0.3, 0.4)]; self.assertEqual(got, ['trailing stop', 'end of test'])
+
     def test_take_profit_detail(self):
         t = run_symbol(self.algo(take_profit=Level(enabled=True, unit='percent', value=1)), bars([99, 99, 101, 101, 103, 103]), '5m')[0][0]
         self.assertEqual(t['reason'], 'take profit'); self.assertIn('Take profit 1% from entry 101.00 = 102.01', t['exit_detail'])
@@ -203,6 +215,35 @@ class SettingsAndExitReasonTests(unittest.TestCase):
         t = run_symbol(self.algo(quantity=10, max_loss_day=40), b, '5m')[0]
         self.assertEqual(t[0]['reason'], 'max loss per day')          # open loss ~ -50 at the 96 close, nothing closed yet
         self.assertEqual(len(t), 1)                                    # no more trades that day
+        pct = run_symbol(self.algo(quantity=10, capital=2000, max_loss_day=2, max_loss_unit='percent'), b, '5m')[0]      # 2% of 2,000 = 40
+        self.assertEqual([(x['reason'], x['net']) for x in pct], [(x['reason'], x['net']) for x in t]); self.assertIn('2% (₹40)', pct[0]['exit_detail'])
+
+    def test_max_profit_per_day_in_percent_equals_rupees(self):
+        b = bars([99, 99, 101, 101, 106, 106, 101, 99, 101])
+        one, two = (run_symbol(self.algo(quantity=10, capital=2000, **k), b, '5m')[0] for k in (dict(max_profit_day=30), dict(max_profit_day=1.5, max_profit_unit='percent')))
+        self.assertEqual(one[0]['reason'], 'max profit per day'); self.assertEqual([x['net'] for x in one], [x['net'] for x in two])
+
+    def test_all_symbols_together_share_limits_and_money(self):
+        up = bars([99, 99, 101, 101, 96, 96, 101, 99, 101]); flat = bars([49, 49, 49, 101, 101, 101, 101, 101, 101])            # B's signal comes one candle later
+        both = lambda **kw: run_account(self.algo(limits_scope='all', capital=100000, quantity=10, **kw), [up, flat], '5m')
+        (a, b), missed = both(); self.assertEqual((len(a[0]) > 0, len(b[0]), missed), (True, 1, {}))
+        (a, b), missed = both(max_trades_day=1); self.assertEqual((len(a[0]), len(b[0])), (1, 0))                                # one trade for both, not one each
+        (a, b), _ = both(max_loss_day=40); self.assertEqual({(t['reason'], t['exit_time']) for t in a[0] + b[0]}, {('max loss per day', up[4]['t'])})      # A's loss closes B too
+        self.assertIn('for all symbols together', b[0][0]['exit_detail'])
+        (a, b), missed = both(max_open=1); self.assertEqual((len(b[0]), missed), (0, {SKIPPED['open']: 1}))
+        poor = dict(qty_mode='capital', allocation_pct=100, leverage=1)
+        (a, b), missed = run_account(self.algo(limits_scope='all', capital=5000, **poor), [up, flat], '5m'); self.assertEqual((len(b[0]), missed), (0, {SKIPPED['money']: 1}))
+        (a, b), missed = run_account(self.algo(limits_scope='all', capital=5000, **dict(poor, allocation_pct=50)), [up, flat], '5m'); self.assertEqual((len(b[0]), missed), (1, {}))
+
+    def test_together_report_counts_the_capital_once(self):
+        from datetime import date
+        from unittest.mock import patch
+        from app import nse_algo as A
+        book = bars([99, 99, 101] + [101 + i for i in range(40)], start=datetime(2026, 12, 1, 9, 15, tzinfo=IST))
+        with patch.object(A, 'backtest_candles', lambda *a: (book, 'x')), patch.object(A, 'db', lambda: dict(algos=[], screeners=[], backtests=[])):
+            run = lambda scope: A.backtest(A.BacktestRun(algo=self.algo(symbols=['AAA', 'BBB'], capital=50000, quantity=10, limits_scope=scope), start=date(2026, 12, 1), end=date(2026, 12, 1), save=False))
+            one, two = run('all'), run('symbol')
+        self.assertEqual((one['overall']['capital'], two['overall']['capital'], one['shared'], two['shared']), (50000, 100000, True, False)); self.assertEqual(one['overall']['total_pnl'], two['overall']['total_pnl'])
 
     def test_time_filter_reentry_block_and_pyramid(self):
         b = bars([99, 99, 101, 101, 101, 101])                         # entry candle opens 09:30

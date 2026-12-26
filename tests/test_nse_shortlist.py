@@ -131,6 +131,8 @@ class FollowTests(unittest.TestCase):
     def test_atr_stop_and_trailing_stop(self):
         self.assertEqual(self.run_one({60: (100, 100, 95.4, 96)}, stop_loss=dict(enabled=True, unit='atr', value=3)), (60, 95.5, 'stop loss'))
         got = self.run_one({60: (100, 103, 100, 103), 61: (103, 103, 101.4, 102)}, trailing_stop=dict(enabled=True, unit='atr', value=1)); self.assertEqual(got, (61, 101.5, 'trailing stop'))
+        rows = {60: (100, 103, 100, 103), 61: (103, 103, 101.4, 102)}; armed = lambda v: self.run_one(dict(rows), trailing_stop=dict(enabled=True, unit='atr', value=1), trail_arm=dict(enabled=True, unit='percent', value=v))
+        self.assertEqual(armed(2.9), got); self.assertNotEqual(armed(3.5)[2], 'trailing stop')                                      # the best profit was 3%
 
 
 class AccountTests(unittest.TestCase):
@@ -153,6 +155,7 @@ class AccountTests(unittest.TestCase):
     def test_daily_loss_limit_stops_new_trades_only_after_losses_are_closed(self):
         self.M[:2, 60, 2] = 97.0; algo = simple_algo(max_open=3, max_loss_day=2000); trades, skipped = N.trade(self.F, algo, [self.sig(0, 50), self.sig(1, 50), self.sig(2, 60), self.sig(3, 61), self.sig(4, 50, d=1)])
         self.assertEqual([t['symbol'] for t in trades], ['S0', 'S1', 'S4']); self.assertEqual(skipped[0], {N.SKIPS['loss']: 2})
+        algo = simple_algo(max_open=3, max_loss_day=2, max_loss_unit='percent'); self.assertEqual(N.trade(self.F, algo, [self.sig(0, 50), self.sig(1, 50), self.sig(2, 60), self.sig(3, 61), self.sig(4, 50, d=1)]), (trades, skipped))      # 2% of the 1,00,000 account
 
     def test_report_counts_every_day_and_is_plain_json(self):
         algo = simple_algo(); self.M[0, 60, 1] = 105.0; signals = [self.sig(0, 50)]; trades, skipped = N.trade(self.F, algo, signals); r = N.summarise(self.F, algo, signals, trades, skipped); json.dumps(r, allow_nan=False)

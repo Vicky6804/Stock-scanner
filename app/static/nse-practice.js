@@ -6,7 +6,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const fmt = (n, d = 2) => Number(n).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d}), money = n => (n > 0 ? '+' : n < 0 ? '−' : '') + '₹' + fmt(Math.abs(n)), cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
   let S = null, playing = false, speed = Number(localStorage.getItem('practice.speed')) || 6, since = 0, busy = false, next = 0, begin; const ready = new Promise(done => begin = done);
-  window.practice = true;
+  window.practice = true; window.realNow = () => RealDate.now();
   // chart settings start as a copy of the live chart; drawings do not, because a line from a later day would give the future away
   if (!localStorage.getItem('practice.copied')) { for (const k of Object.keys(localStorage)) if (k.startsWith('tv.nse.') && !k.includes('.draw.')) localStorage.setItem(k.replace('tv.nse.', 'tv.practice.'), localStorage.getItem(k)); localStorage.setItem('practice.copied', '1'); }
 
@@ -22,7 +22,9 @@
     await ready; const path = u.split('?')[0];
     if (keep.includes(path)) return realFetch(url, opts);
     if (path === '/api/scan') return realFetch(BASE + '/scan', opts);
-    if (path === '/api/nse/algos') return json([]);
+    if (path === '/api/nse/backtests' && opts?.method === 'POST') return realFetch(BASE + '/backtests', {...opts, body: JSON.stringify({...JSON.parse(opts.body), whole_day: $('b-until').value === 'day'})});
+    if (path === '/api/nse/shortlist/last-session') return json({date: S.day});
+    if (/^\/api\/nse\/(algos|backtests|charges|shortlist)(\/|$)/.test(path)) return realFetch(url, opts);           // your saved strategies and reports
     if (path.startsWith('/api/nse/paper/')) return realFetch(u.replace('/api/nse/paper', BASE + '/paper'), opts);
     if (moved.some(x => path === '/api/nse/' + x)) return realFetch(u.replace('/api/nse', BASE), opts);
     return json({detail: 'Not available on a practice day.'}, 404);
@@ -108,8 +110,12 @@
   // ---------------------------------------------------------- start
   addEventListener('DOMContentLoaded', async () => {
     document.body.classList.add('practice-page'); document.title = 'Practice day · Momentum Desk';
-    for (const t of ['screener', 'algo', 'backtest']) document.querySelector(`.tabs [data-tab=${t}]`).hidden = true;
-    document.querySelector('.practice-link').hidden = true; document.querySelectorAll('#o-pick button:not([data-v=dash-session])').forEach(b => b.hidden = true);
+    // the practice tab takes the place of Overview: it is the same page on the past day
+    const link = document.querySelector('.practice-link'), over = document.querySelector('.tabs [data-tab=chart]'), mark = () => { const on = over.classList.contains('active'); link.classList.toggle('active', on); link.toggleAttribute('aria-current', on); };
+    for (const t of ['screener', 'chart']) document.querySelector(`.tabs [data-tab=${t}]`).hidden = true;
+    link.onclick = e => { e.preventDefault(); over.click(); }; new MutationObserver(mark).observe(over, {attributes: true, attributeFilter: ['class']}); mark();
+    $('b-last-day').textContent = 'Practice day'; $('b-until-box').hidden = $('b-until-note').hidden = false; $('b-until').value = localStorage.getItem('practice.until') || 'day';
+    const until = () => { localStorage.setItem('practice.until', $('b-until').value); $('b-until-note').textContent = $('b-until').value === 'day' ? 'The report shows what happened after your practice clock.' : 'Only prices before your practice clock are used. Entries that start later give no trades.'; }; $('b-until').onchange = until; until(); document.querySelectorAll('#o-pick button:not([data-v=dash-session])').forEach(b => b.hidden = true);
     document.querySelector('.tabs [data-tab=paper]').textContent = 'Practice trading'; $('tab-paper').querySelector('h2').textContent = 'Practice trading'; $('tab-paper').querySelector('h2 + span').textContent = 'Simulated orders at the prices of this past day, with real NSE charges. Your paper account is not touched.';
     $('t-product').querySelector('[value=CNC]').remove(); $('t-foot').textContent = 'Fills at the first price traded after the practice clock, plus slippage. Nothing is sent to the exchange.';
     try { S = await call('/state'); if (!S.active) return setup(); await opening(); } catch (e) { S = null; await setup(); return toast(e.message); }

@@ -25,7 +25,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app import archive_nse, nse_desk, nse_paper as P, nse_shortlist as N, scanner
+from app import archive_nse, nse_algo as A, nse_desk, nse_paper as P, nse_shortlist as N, scanner
 
 IST, MINUTES = N.IST, N.MINUTES
 DB_PATH = P.DATA / 'nse_practice.sqlite3'
@@ -480,7 +480,19 @@ def api_lists():
 
 @router.get('/screeners')
 def api_screeners():
-    lists = api_lists()['lists']; return [dict(id=k, name=n, symbols=[r['symbol'] for r in lists[k]], timeframe='1d', conditions=[], live=True) for k, n in LISTS.items()]
+    """The day's own lists, then every other saved screener marked `other`, so an algo that uses one keeps it when edited here."""
+    rest = [dict(id=k, name=n, symbols=[], timeframe='1d', conditions=[], live=True, other=True) for k, n in A.DASH_LISTS.items() if k not in LISTS] + [dict(s, other=True) for s in A.db()['screeners']]
+    lists = api_lists()['lists']; return [dict(id=k, name=n, symbols=[r['symbol'] for r in lists[k]], timeframe='1d', conditions=[], live=True) for k, n in LISTS.items()] + rest
+
+
+class PracticeRun(A.BacktestRun):
+    whole_day: bool = True                                   # False = stop at the practice clock
+
+
+@router.post('/backtests')
+def api_backtest(req: PracticeRun):
+    """The strategy tester on the practice day: all of it, or up to the clock. Days after it are never used, and live lists stay as they were at the clock."""
+    s, box = session(); return A.backtest(req, until=at(s['day'], s['minute'] if not req.whole_day else MINUTES), lists=box.lists(s['minute']))
 
 
 @router.post('/screen')

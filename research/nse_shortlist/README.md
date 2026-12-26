@@ -12,6 +12,7 @@ The platform's own backtest does not need anything in this folder. It lives in `
 | `fresh/` | The frozen team, tested once on 187 unseen days, 1 Jan – 30 Sep 2025 | −0.43% a day |
 | `y25/` | The last search over all 265 days, with the method fixed first (`final_method.txt`) | −0.29% and −0.16% a day |
 | `plat/`, `try/` | The platform's backtest compared with the research engine, and browser checks of the pages | Matched |
+| `picks/` | Picking a few stocks from the list at 9:55 or every half hour, with SMA or MACD (26 December 2026) | Near zero before charges, a loss after; see its README |
 | `members/` | The NIFTY 500 lists used for each date | |
 
 The `.txt` files are the recorded outputs. The rules and yardsticks written down before each test are in `mom/frozen_v2.json`, `fresh/yardstick.txt`, `fresh/frozen_rules.json` and `y25/final_method.txt`.

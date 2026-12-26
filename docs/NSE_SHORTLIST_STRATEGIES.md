@@ -138,6 +138,7 @@ Shared by all five:
 - **1 Oct – 23 Dec 2025** was the unseen test, and was then used for the 377-variant comparison, so it is no longer unseen either.
 - Company announcements were downloaded for one extra day before each period (30 Sep 2025 and 24 Nov 2026) and not used.
 - **1 Jan – 30 Sep 2025** was used once to test the frozen team and then in the last search, both with the owner's yes. Candles before that, 1-minute from 27 November and daily from 4 November 2024, only fed indicators.
+- **28 Sep – 24 Nov 2026** was used for the tests in `research/nse_shortlist/picks`, at the owner's request.
 - **Still unseen:** 28 Dec 2026 onward (the "New days" button in Backtest). Days before 2025 and the rest of the locked year need a yes from the owner first.
 
 Code: `app/nse_shortlist.py` (replay and backtest), `app/nse_presets.py` (the strategies and their results), `tests/test_nse_shortlist.py`. Research scripts, with how to run them again: [research/nse_shortlist](../research/nse_shortlist/README.md).
